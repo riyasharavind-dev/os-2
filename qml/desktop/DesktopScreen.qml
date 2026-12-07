@@ -12,7 +12,6 @@ Rectangle {
     property bool filesIconSelected: false
     property bool settingsIconSelected: false
     property bool systemInfoVisible: false
-    property bool updateToastVisible: false
     property string iconViewMode: "medium"
     property string iconSortMode: "name"
     property var filesWindowInstance: null
@@ -343,36 +342,13 @@ Rectangle {
         onControlsClicked: desktopRoot.openSettingsWindow("update")
     }
 
-    Connections {
-        target: updateChecker
-        function onNewUpdateDetected() {
-            desktopRoot.updateToastVisible = true
-        }
-    }
-
-    Component.onCompleted: {
-        if (updateChecker.updateAvailable) {
-            desktopRoot.updateToastVisible = true
-        }
-    }
-
-    UpdateNotification {
-        id: updateNotification
-        z: 940
-        visible: desktopRoot.updateToastVisible
+    // Always-visible centralized Island notification pill
+    Island {
+        id: island
+        z: 960
         anchors.top: parent.top
-        anchors.right: parent.right
-        anchors.topMargin: 18
-        anchors.rightMargin: 18
-        onOpenUpdateSettings: {
-            desktopRoot.updateToastVisible = false
-            desktopRoot.openSettingsWindow("update")
-        }
-        onUpdateNowRequested: {
-            desktopRoot.updateToastVisible = false
-            desktopRoot.openSettingsWindow("update")
-            updateChecker.installUpdate()
-        }
-        onDismissed: desktopRoot.updateToastVisible = false
+        anchors.horizontalCenter: parent.horizontalCenter
+        anchors.topMargin: 12
+        maxWidth: Math.min(480, parent.width - 48)
     }
 }

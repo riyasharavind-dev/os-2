@@ -1,6 +1,7 @@
 #include "AppRegistry.hpp"
 #include "AuthIpc.hpp"
 #include "FilesController.hpp"
+#include "NotificationManager.hpp"
 #include "ShellController.hpp"
 #include "StorageMonitor.hpp"
 #include "UpdateChecker.hpp"
@@ -81,13 +82,23 @@ int runUiProcess(int argc,
     os::shell::AppRegistry appRegistry;
     os::shell::StorageMonitor storageMonitor;
     os::shell::FilesController filesController(&storageMonitor);
+    os::shell::NotificationManager notificationManager;
     os::shell::UpdateChecker updateChecker(initialStage == QStringLiteral("desktop"));
+
+    QObject::connect(&updateChecker, &os::shell::UpdateChecker::newUpdateDetected,
+                     &notificationManager, [&notificationManager]() {
+        notificationManager.notify(
+            QStringLiteral("System Update Available"),
+            QStringLiteral("A new update is available for your OS."),
+            QStringLiteral("System Update"));
+    });
 
     QQmlApplicationEngine engine;
     engine.rootContext()->setContextProperty("shellController", &controller);
     engine.rootContext()->setContextProperty("appRegistry", &appRegistry);
     engine.rootContext()->setContextProperty("storageMonitor", &storageMonitor);
     engine.rootContext()->setContextProperty("filesController", &filesController);
+    engine.rootContext()->setContextProperty("notificationManager", &notificationManager);
     engine.rootContext()->setContextProperty("updateChecker", &updateChecker);
 
     const QUrl url(QStringLiteral("qrc:/qml/Main.qml"));

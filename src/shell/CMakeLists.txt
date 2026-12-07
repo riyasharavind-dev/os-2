@@ -4,6 +4,8 @@ add_executable(os-shell
     AppRegistry.hpp
     FilesController.cpp
     FilesController.hpp
+    NotificationManager.cpp
+    NotificationManager.hpp
     ShellController.cpp
     ShellController.hpp
     StorageMonitor.cpp
