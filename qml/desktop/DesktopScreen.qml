@@ -134,7 +134,7 @@ Rectangle {
         id: appMenu
         z: 950
         visible: desktopRoot.appMenuOpen
-        apps: shellController.desktopApps
+        apps: appRegistry.apps
         anchors.left: launcherButton.left
         anchors.bottom: launcherButton.top
         anchors.bottomMargin: 10
@@ -151,6 +151,9 @@ Rectangle {
         anchors.bottomMargin: 16
         onToggled: {
             desktopRoot.contextMenuOpen = false
+            if (!desktopRoot.appMenuOpen) {
+                appRegistry.refresh()
+            }
             desktopRoot.appMenuOpen = !desktopRoot.appMenuOpen
         }
     }

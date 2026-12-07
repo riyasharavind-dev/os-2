@@ -1,7 +1,13 @@
 add_executable(os-shell
     main.cpp
+    AppRegistry.cpp
+    AppRegistry.hpp
+    FilesController.cpp
+    FilesController.hpp
     ShellController.cpp
     ShellController.hpp
+    StorageMonitor.cpp
+    StorageMonitor.hpp
     shell.qrc
 )
 

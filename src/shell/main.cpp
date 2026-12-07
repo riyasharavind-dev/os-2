@@ -1,5 +1,8 @@
+#include "AppRegistry.hpp"
 #include "AuthIpc.hpp"
+#include "FilesController.hpp"
 #include "ShellController.hpp"
+#include "StorageMonitor.hpp"
 #include "os/common/Config.hpp"
 #include "os/common/Logger.hpp"
 #include "os/display/DisplayManager.hpp"
@@ -74,9 +77,15 @@ int runUiProcess(int argc,
         resolveConfigPath("OS_DESKTOP_CONF_PATH", OS_DEFAULT_DESKTOP_CONF_PATH));
 
     os::shell::ShellController controller(shellConfig, std::move(wallpaperManager));
+    os::shell::AppRegistry appRegistry;
+    os::shell::StorageMonitor storageMonitor;
+    os::shell::FilesController filesController(&storageMonitor);
 
     QQmlApplicationEngine engine;
     engine.rootContext()->setContextProperty("shellController", &controller);
+    engine.rootContext()->setContextProperty("appRegistry", &appRegistry);
+    engine.rootContext()->setContextProperty("storageMonitor", &storageMonitor);
+    engine.rootContext()->setContextProperty("filesController", &filesController);
 
     const QUrl url(QStringLiteral("qrc:/qml/Main.qml"));
     QObject::connect(

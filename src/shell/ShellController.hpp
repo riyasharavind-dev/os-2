@@ -6,7 +6,6 @@
 #include <QObject>
 #include <QString>
 #include <QTimer>
-#include <QVariantList>
 #include <memory>
 
 namespace os::shell {
@@ -37,7 +36,6 @@ class ShellController : public QObject {
     Q_PROPERTY(QString authError READ authError NOTIFY authErrorChanged)
     Q_PROPERTY(bool authenticating READ authenticating NOTIFY authenticatingChanged)
     Q_PROPERTY(QString dateTimeText READ dateTimeText NOTIFY dateTimeTextChanged)
-    Q_PROPERTY(QVariantList desktopApps READ desktopApps CONSTANT)
 
 public:
     ShellController(ShellConfig shellConfig,
@@ -55,7 +53,6 @@ public:
     QString authError() const { return authError_; }
     bool authenticating() const { return authenticating_; }
     QString dateTimeText() const { return dateTimeText_; }
-    QVariantList desktopApps() const { return desktopApps_; }
 
     Q_INVOKABLE void finishBoot();
     Q_INVOKABLE void attemptLogin(const QString& username, const QString& password);
@@ -74,7 +71,6 @@ private:
     void setAuthError(const QString& message);
     void setAuthenticating(bool busy);
     void updateSystemClock();
-    void loadDesktopApps();
 
     ShellConfig shellConfig_;
     os::wallpaper::WallpaperManager wallpaperManager_;
@@ -86,7 +82,6 @@ private:
     bool authenticating_ = false;
     QString dateTimeText_;
     QTimer clockTimer_;
-    QVariantList desktopApps_;
 };
 
 } // namespace os::shell
