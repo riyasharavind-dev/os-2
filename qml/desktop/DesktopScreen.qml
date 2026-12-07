@@ -13,4 +13,12 @@ Rectangle {
         smooth: true
         asynchronous: false
     }
+
+    ControlBar {
+        id: controlBar
+        anchors.right: parent.right
+        anchors.bottom: parent.bottom
+        anchors.rightMargin: 18
+        anchors.bottomMargin: 16
+    }
 }

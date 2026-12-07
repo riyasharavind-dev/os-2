@@ -4,6 +4,8 @@
         <file alias="qml/boot/BootScreen.qml">../../qml/boot/BootScreen.qml</file>
         <file alias="qml/login/LoginScreen.qml">../../qml/login/LoginScreen.qml</file>
         <file alias="qml/desktop/DesktopScreen.qml">../../qml/desktop/DesktopScreen.qml</file>
+        <file alias="qml/desktop/ControlBar.qml">../../qml/desktop/ControlBar.qml</file>
+        <file alias="qml/desktop/ControlBarIcon.qml">../../qml/desktop/ControlBarIcon.qml</file>
         <file alias="assets/logo.png">../../assets/logo.png</file>
         <file alias="assets/wallpaper.png">../../assets/wallpaper.png</file>
     </qresource>
