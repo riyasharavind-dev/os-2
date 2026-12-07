@@ -1,4 +1,5 @@
 import QtQuick
+import "../apps"
 
 Rectangle {
     id: desktopRoot
@@ -7,9 +8,56 @@ Rectangle {
     focus: true
 
     property bool appMenuOpen: false
+    property bool contextMenuOpen: false
+    property bool filesIconSelected: false
+    property var filesWindowInstance: null
+    property int topZ: 10
+
+    function openFilesWindow() {
+        if (filesWindowInstance) {
+            filesWindowInstance.minimized = false
+            filesWindowInstance.active = true
+            topZ += 1
+            filesWindowInstance.z = topZ
+            return
+        }
+        var comp = Qt.createComponent("qrc:/qml/apps/FilesWindow.qml")
+        if (comp.status === Component.Ready) {
+            var win = comp.createObject(windowLayer, {
+                x: Math.max(40, Math.round((desktopRoot.width - 680) / 2)),
+                y: Math.max(40, Math.round((desktopRoot.height - 440) / 2)),
+                z: ++topZ,
+                active: true
+            })
+            if (win) {
+                filesWindowInstance = win
+                win.activated.connect(function() {
+                    topZ += 1
+                    win.z = topZ
+                    win.active = true
+                })
+                win.closeRequested.connect(function() {
+                    if (filesWindowInstance === win) {
+                        filesWindowInstance = null
+                    }
+                    win.destroy()
+                })
+            }
+        }
+    }
+
+    function refreshDesktop() {
+        filesIconSelected = false
+        appMenuOpen = false
+        contextMenuOpen = false
+        wallpaperImage.source = ""
+        wallpaperImage.source = shellController.wallpaperUrl
+    }
 
     Keys.onEscapePressed: {
-        if (appMenuOpen) {
+        if (contextMenuOpen) {
+            contextMenuOpen = false
+        } else if (appMenuOpen) {
             appMenuOpen = false
         }
     }
@@ -23,15 +71,68 @@ Rectangle {
         asynchronous: false
     }
 
-    // Dismiss App Menu when clicking anywhere on the wallpaper
+    // Desktop backdrop interaction (left-click clears/dismisses, right-click opens ContextMenu)
     MouseArea {
         anchors.fill: parent
-        enabled: desktopRoot.appMenuOpen
-        onClicked: desktopRoot.appMenuOpen = false
+        acceptedButtons: Qt.LeftButton | Qt.RightButton
+        onPressed: function(mouse) {
+            desktopRoot.forceActiveFocus()
+            desktopRoot.filesIconSelected = false
+            desktopRoot.appMenuOpen = false
+            if (mouse.button === Qt.RightButton) {
+                var clampedX = Math.max(8, Math.min(mouse.x, desktopRoot.width - contextMenu.width - 8))
+                var clampedY = Math.max(8, Math.min(mouse.y, desktopRoot.height - contextMenu.height - 8))
+                contextMenu.x = clampedX
+                contextMenu.y = clampedY
+                desktopRoot.contextMenuOpen = true
+            } else {
+                desktopRoot.contextMenuOpen = false
+            }
+        }
+    }
+
+    // Desktop icons
+    DesktopIcon {
+        id: filesDesktopIcon
+        x: 24
+        y: 24
+        label: "Files"
+        selected: desktopRoot.filesIconSelected
+        onClicked: {
+            desktopRoot.filesIconSelected = true
+            desktopRoot.contextMenuOpen = false
+            desktopRoot.appMenuOpen = false
+        }
+        onDoubleClicked: {
+            desktopRoot.contextMenuOpen = false
+            desktopRoot.appMenuOpen = false
+            desktopRoot.openFilesWindow()
+        }
+    }
+
+    // Application windows container
+    Item {
+        id: windowLayer
+        anchors.fill: parent
+        z: 5
+    }
+
+    // Right-click desktop context menu
+    ContextMenu {
+        id: contextMenu
+        z: 900
+        visible: desktopRoot.contextMenuOpen
+        onActionTriggered: function(actionId) {
+            if (actionId === "refresh") {
+                desktopRoot.refreshDesktop()
+            }
+        }
+        onCloseRequested: desktopRoot.contextMenuOpen = false
     }
 
     AppMenu {
         id: appMenu
+        z: 950
         visible: desktopRoot.appMenuOpen
         apps: shellController.desktopApps
         anchors.left: launcherButton.left
@@ -42,16 +143,21 @@ Rectangle {
 
     LauncherButton {
         id: launcherButton
+        z: 950
         active: desktopRoot.appMenuOpen
         anchors.left: parent.left
         anchors.bottom: parent.bottom
         anchors.leftMargin: 18
         anchors.bottomMargin: 16
-        onToggled: desktopRoot.appMenuOpen = !desktopRoot.appMenuOpen
+        onToggled: {
+            desktopRoot.contextMenuOpen = false
+            desktopRoot.appMenuOpen = !desktopRoot.appMenuOpen
+        }
     }
 
     ControlBar {
         id: controlBar
+        z: 950
         anchors.right: parent.right
         anchors.bottom: parent.bottom
         anchors.rightMargin: 18
