@@ -6,6 +6,8 @@
 #include <cstring>
 #include <dirent.h>
 #include <fcntl.h>
+#include <linux/vt.h>
+#include <sys/ioctl.h>
 #include <sys/stat.h>
 #include <unistd.h>
 #include <xf86drm.h>
@@ -128,6 +130,33 @@ bool DisplayManager::checkTtyAccess(std::string* outError) const {
         }
         return false;
     }
+    return true;
+}
+
+bool DisplayManager::activateVt(int vtNumber) const {
+    if (geteuid() != 0 || vtNumber <= 0) {
+        return false;
+    }
+    int fd = open("/dev/tty0", O_RDWR | O_CLOEXEC);
+    if (fd < 0) {
+        fd = open(config_.ttyDevice.c_str(), O_RDWR | O_CLOEXEC);
+    }
+    if (fd < 0) {
+        common::Logger::warn("DisplayManager",
+                             std::string("Unable to open TTY for VT activation: ") +
+                             std::strerror(errno));
+        return false;
+    }
+
+    if (ioctl(fd, VT_ACTIVATE, vtNumber) != 0) {
+        common::Logger::warn("DisplayManager",
+                             std::string("VT_ACTIVATE failed: ") + std::strerror(errno));
+        close(fd);
+        return false;
+    }
+    ioctl(fd, VT_WAITACTIVE, vtNumber);
+    close(fd);
+    common::Logger::info("DisplayManager", "Activated VT" + std::to_string(vtNumber));
     return true;
 }
 

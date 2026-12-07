@@ -54,6 +54,11 @@ public:
     bool checkTtyAccess(std::string* outError = nullptr) const;
 
     /**
+     * @brief Activates the target virtual terminal (e.g. VT1) so DRM Master is granted.
+     */
+    bool activateVt(int vtNumber = 1) const;
+
+    /**
      * @brief Grants an authenticated non-root user ownership of DRM, TTY, and input devices.
      */
     bool grantDisplayAccess(uid_t uid, gid_t gid, std::string* outError = nullptr);

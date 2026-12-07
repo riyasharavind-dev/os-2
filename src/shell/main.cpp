@@ -120,6 +120,8 @@ int runSupervisor(const char* selfPath,
     bool skipBoot = false;
 
     while (!g_stopRequested) {
+        displayManager.activateVt(1);
+
         int sv[2]{-1, -1};
         if (socketpair(AF_UNIX, SOCK_STREAM | SOCK_CLOEXEC, 0, sv) != 0) {
             os::common::Logger::error("os-shell", "Failed to create auth socketpair");
