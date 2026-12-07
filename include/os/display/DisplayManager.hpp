@@ -1,6 +1,8 @@
 #pragma once
 
 #include <string>
+#include <sys/types.h>
+#include <vector>
 
 namespace os::display {
 
@@ -24,8 +26,14 @@ struct DrmProbeResult {
     std::string errorMessage;
 };
 
+struct SavedDeviceOwnership {
+    std::string path;
+    uid_t uid = 0;
+    gid_t gid = 0;
+};
+
 /**
- * @brief Handles DRM/KMS inspection, VT checks, and Qt QPA environment setup.
+ * @brief Handles DRM/KMS inspection, VT/device ownership, and Qt QPA setup.
  *
  * Must be invoked before constructing QGuiApplication so Qt loads the intended
  * platform plugin (e.g., eglfs with eglfs_kms).
@@ -33,6 +41,7 @@ struct DrmProbeResult {
 class DisplayManager {
 public:
     explicit DisplayManager(DisplayConfig config = {});
+    ~DisplayManager();
 
     /**
      * @brief Probes the configured DRM/KMS device using libdrm.
@@ -45,6 +54,16 @@ public:
     bool checkTtyAccess(std::string* outError = nullptr) const;
 
     /**
+     * @brief Grants an authenticated non-root user ownership of DRM, TTY, and input devices.
+     */
+    bool grantDisplayAccess(uid_t uid, gid_t gid, std::string* outError = nullptr);
+
+    /**
+     * @brief Restores original ownership of devices modified by grantDisplayAccess().
+     */
+    void restoreDisplayAccess();
+
+    /**
      * @brief Configures Qt QPA environment variables if not already set.
      */
     void configureQtEnvironment() const;
@@ -52,7 +71,10 @@ public:
     const DisplayConfig& config() const { return config_; }
 
 private:
+    bool chownWithBackup(const std::string& path, uid_t uid, gid_t gid);
+
     DisplayConfig config_;
+    std::vector<SavedDeviceOwnership> savedOwnership_;
 };
 
 } // namespace os::display

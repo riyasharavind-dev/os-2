@@ -1,16 +1,35 @@
+#include "AuthIpc.hpp"
 #include "ShellController.hpp"
 #include "os/common/Config.hpp"
 #include "os/common/Logger.hpp"
 #include "os/display/DisplayManager.hpp"
+#include "os/session/SessionManager.hpp"
 #include "os/wallpaper/WallpaperManager.hpp"
 
 #include <QGuiApplication>
 #include <QQmlApplicationEngine>
 #include <QQmlContext>
+#include <csignal>
 #include <cstdlib>
+#include <cstring>
+#include <fcntl.h>
+#include <sys/socket.h>
+#include <sys/wait.h>
 #include <unistd.h>
+#include <vector>
 
 namespace {
+
+volatile sig_atomic_t g_stopRequested = 0;
+volatile pid_t g_activeChildPid = -1;
+
+void handleSignal(int sig) {
+    g_stopRequested = 1;
+    pid_t child = g_activeChildPid;
+    if (child > 0) {
+        kill(child, sig);
+    }
+}
 
 std::string resolveConfigPath(const char* envVar, const char* defaultPath) {
     if (const char* overridePath = std::getenv(envVar)) {
@@ -28,21 +47,13 @@ QString resolveAssetUrl(const std::string& filePath, const QString& fallbackQrc)
     return fallbackQrc;
 }
 
-} // namespace
-
-int main(int argc, char* argv[]) {
-    os::common::Logger::info("os-shell", "Starting OS Shell v0.1");
-
-    os::common::Config osConf;
-    osConf.loadFromFile(resolveConfigPath("OS_CONF_PATH", OS_DEFAULT_CONF_PATH));
-
-    os::display::DisplayConfig dispConf;
-    dispConf.qtPlatform = osConf.getString("qt_platform", "eglfs");
-    dispConf.eglfsIntegration = osConf.getString("eglfs_integration", "eglfs_kms");
-    dispConf.drmDevice = osConf.getString("drm_device", "/dev/dri/card0");
-    dispConf.ttyDevice = osConf.getString("tty_device", "/dev/tty1");
-
-    os::display::DisplayManager displayManager(dispConf);
+int runUiProcess(int argc,
+                 char* argv[],
+                 const os::common::Config& osConf,
+                 const os::display::DisplayManager& displayManager,
+                 const QString& initialStage,
+                 const QString& initialUsername,
+                 int authFd) {
     displayManager.configureQtEnvironment();
 
     QGuiApplication app(argc, argv);
@@ -54,6 +65,9 @@ int main(int argc, char* argv[]) {
         QStringLiteral("qrc:/assets/logo.png"));
     shellConfig.bootMinDurationMs = osConf.getInt("boot_min_duration_ms", 1500);
     shellConfig.pamService = QString::fromStdString(osConf.getString("pam_service", "os-login"));
+    shellConfig.initialStage = initialStage;
+    shellConfig.initialUsername = initialUsername;
+    shellConfig.authFd = authFd;
 
     os::wallpaper::WallpaperManager wallpaperManager;
     wallpaperManager.loadFromConfigFile(
@@ -79,4 +93,193 @@ int main(int argc, char* argv[]) {
 
     engine.load(url);
     return app.exec();
+}
+
+int runSupervisor(const char* selfPath,
+                  const os::common::Config& osConf,
+                  os::display::DisplayManager& displayManager) {
+    struct sigaction sa{};
+    sa.sa_handler = handleSignal;
+    sigemptyset(&sa.sa_mask);
+    sigaction(SIGTERM, &sa, nullptr);
+    sigaction(SIGINT, &sa, nullptr);
+
+    os::session::SessionManager sessionManager(osConf.getString("pam_service", "os-login"));
+    bool skipBoot = false;
+
+    while (!g_stopRequested) {
+        int sv[2]{-1, -1};
+        if (socketpair(AF_UNIX, SOCK_STREAM | SOCK_CLOEXEC, 0, sv) != 0) {
+            os::common::Logger::error("os-shell", "Failed to create auth socketpair");
+            return 1;
+        }
+
+        pid_t greeterPid = fork();
+        if (greeterPid < 0) {
+            close(sv[0]);
+            close(sv[1]);
+            os::common::Logger::error("os-shell", "Failed to fork greeter process");
+            return 1;
+        }
+
+        if (greeterPid == 0) {
+            close(sv[0]);
+            fcntl(sv[1], F_SETFD, 0);
+            std::string fdArg = std::to_string(sv[1]);
+            std::vector<char*> args;
+            args.push_back(const_cast<char*>(selfPath));
+            args.push_back(const_cast<char*>("--greeter"));
+            args.push_back(const_cast<char*>("--auth-fd"));
+            args.push_back(const_cast<char*>(fdArg.c_str()));
+            if (skipBoot) {
+                args.push_back(const_cast<char*>("--skip-boot"));
+            }
+            args.push_back(nullptr);
+            execv(selfPath, args.data());
+            _exit(127);
+        }
+
+        close(sv[1]);
+        g_activeChildPid = greeterPid;
+
+        // Serve authentication requests from greeter until it exits or closes the socket
+        while (!g_stopRequested) {
+            std::string username;
+            std::string password;
+            if (!os::shell::ipc::recvString(sv[0], username) ||
+                !os::shell::ipc::recvString(sv[0], password)) {
+                os::shell::ipc::wipeString(password);
+                break;
+            }
+
+            std::string authError;
+            bool ok = sessionManager.beginSession(username, password, &authError);
+            os::shell::ipc::wipeString(password);
+
+            if (ok) {
+                os::shell::ipc::sendString(sv[0], "OK");
+                break;
+            }
+            os::shell::ipc::sendString(
+                sv[0], "ERR:" + (authError.empty() ? "Authentication failed." : authError));
+        }
+
+        close(sv[0]);
+        int greeterStatus = 0;
+        waitpid(greeterPid, &greeterStatus, 0);
+        g_activeChildPid = -1;
+
+        if (g_stopRequested) {
+            sessionManager.endSession();
+            break;
+        }
+
+        if (!sessionManager.isActive() || !sessionManager.activeUser().has_value()) {
+            skipBoot = true;
+            sleep(1);
+            continue;
+        }
+
+        const auto user = *sessionManager.activeUser();
+        std::string devError;
+        if (!displayManager.grantDisplayAccess(user.uid, user.gid, &devError)) {
+            os::common::Logger::error("os-shell", devError);
+            sessionManager.endSession();
+            skipBoot = true;
+            sleep(1);
+            continue;
+        }
+
+        pid_t desktopPid = fork();
+        if (desktopPid < 0) {
+            displayManager.restoreDisplayAccess();
+            sessionManager.endSession();
+            os::common::Logger::error("os-shell", "Failed to fork desktop process");
+            return 1;
+        }
+
+        if (desktopPid == 0) {
+            std::string credError;
+            if (!os::session::SessionManager::applyChildProcessCredentials(user, &credError)) {
+                os::common::Logger::error("os-shell", "Credential drop failed: " + credError);
+                _exit(126);
+            }
+            std::vector<char*> args{
+                const_cast<char*>(selfPath),
+                const_cast<char*>("--desktop"),
+                const_cast<char*>("--user"),
+                const_cast<char*>(user.username.c_str()),
+                nullptr};
+            execv(selfPath, args.data());
+            _exit(127);
+        }
+
+        g_activeChildPid = desktopPid;
+        os::common::Logger::info("os-shell",
+                                 "Launched non-root desktop (pid=" + std::to_string(desktopPid) +
+                                 ", uid=" + std::to_string(user.uid) + ")");
+
+        int desktopStatus = 0;
+        waitpid(desktopPid, &desktopStatus, 0);
+        g_activeChildPid = -1;
+
+        displayManager.restoreDisplayAccess();
+        sessionManager.endSession();
+        skipBoot = true;
+    }
+
+    return 0;
+}
+
+} // namespace
+
+int main(int argc, char* argv[]) {
+    bool greeterMode = false;
+    bool desktopMode = false;
+    bool skipBoot = false;
+    int authFd = -1;
+    QString desktopUser;
+
+    for (int i = 1; i < argc; ++i) {
+        if (std::strcmp(argv[i], "--greeter") == 0) {
+            greeterMode = true;
+        } else if (std::strcmp(argv[i], "--desktop") == 0) {
+            desktopMode = true;
+        } else if (std::strcmp(argv[i], "--skip-boot") == 0) {
+            skipBoot = true;
+        } else if (std::strcmp(argv[i], "--auth-fd") == 0 && i + 1 < argc) {
+            authFd = std::atoi(argv[++i]);
+        } else if (std::strcmp(argv[i], "--user") == 0 && i + 1 < argc) {
+            desktopUser = QString::fromUtf8(argv[++i]);
+        }
+    }
+
+    os::common::Config osConf;
+    osConf.loadFromFile(resolveConfigPath("OS_CONF_PATH", OS_DEFAULT_CONF_PATH));
+
+    os::display::DisplayConfig dispConf;
+    dispConf.qtPlatform = osConf.getString("qt_platform", "eglfs");
+    dispConf.eglfsIntegration = osConf.getString("eglfs_integration", "eglfs_kms");
+    dispConf.drmDevice = osConf.getString("drm_device", "/dev/dri/card0");
+    dispConf.ttyDevice = osConf.getString("tty_device", "/dev/tty1");
+
+    os::display::DisplayManager displayManager(dispConf);
+
+    if (desktopMode) {
+        os::common::Logger::info("os-shell",
+                                 "Starting non-root desktop session (uid=" +
+                                 std::to_string(getuid()) + ")");
+        return runUiProcess(argc, argv, osConf, displayManager,
+                            QStringLiteral("desktop"), desktopUser, -1);
+    }
+
+    if (greeterMode || geteuid() != 0) {
+        os::common::Logger::info("os-shell", "Starting greeter UI");
+        return runUiProcess(argc, argv, osConf, displayManager,
+                            skipBoot ? QStringLiteral("login") : QStringLiteral("boot"),
+                            QString(), authFd);
+    }
+
+    os::common::Logger::info("os-shell", "Starting OS Shell supervisor v0.1");
+    return runSupervisor("/proc/self/exe", osConf, displayManager);
 }

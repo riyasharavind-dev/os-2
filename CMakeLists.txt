@@ -56,7 +56,14 @@ install(FILES
     DESTINATION ${OS_DATA_DIR}/assets
 )
 
+set(OS_SHELL_EXEC_PATH "${CMAKE_INSTALL_PREFIX}/bin/os-shell")
+configure_file(
+    ${CMAKE_CURRENT_SOURCE_DIR}/systemd/os-session.service.in
+    ${CMAKE_CURRENT_BINARY_DIR}/os-session.service
+    @ONLY
+)
+
 install(FILES
-    systemd/os-session.service
+    ${CMAKE_CURRENT_BINARY_DIR}/os-session.service
     DESTINATION /etc/systemd/system
 )

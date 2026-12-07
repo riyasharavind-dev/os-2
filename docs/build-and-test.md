@@ -1,55 +1,81 @@
-# Build and Test Instructions (Ubuntu Server 24.04.5 LTS)
+# Build, Installation, Boot-Test, and Recovery (Ubuntu Server 24.04.5 LTS)
 
-## 1. Install Build Dependencies
-
-```bash
-sudo apt update
-sudo apt install -y \
-  build-essential cmake ninja-build pkg-config git \
-  qt6-base-dev qt6-declarative-dev \
-  qml6-module-qtquick qml6-module-qtquick-controls \
-  qml6-module-qtquick-window libqt6opengl6-dev \
-  libdrm-dev libgbm-dev libegl1-mesa-dev libgles2-mesa-dev \
-  libinput-dev libudev-dev libpam0g-dev
-```
-
-## 2. Clone and Build
+## 1. Pull & Build
 
 ```bash
-git clone https://github.com/riyasharavind-dev/os-2.git
-cd os-2
-chmod +x scripts/build.sh
+cd ~/os-2
+git pull origin main
+chmod +x scripts/build.sh scripts/install.sh scripts/uninstall.sh
 ./scripts/build.sh
 ```
 
-## 3. Phase 0: Verify Display & Input on VT1
-
-Run the probe from the VM console (VT1) as root (or a user in `video` + `input` + `render` groups):
+## 2. Install & Enable Boot Integration
 
 ```bash
-sudo QT_QPA_PLATFORM=eglfs QT_QPA_EGLFS_INTEGRATION=eglfs_kms \
-  ./build/src/probe/os-display-probe
+sudo ./scripts/install.sh
+```
+
+This installs:
+- `/usr/local/bin/os-shell` and `/usr/local/bin/os-display-probe`
+- `/etc/os/os.conf` and `/etc/os/desktop.conf`
+- `/usr/share/os/assets/logo.png` and `/usr/share/os/assets/wallpaper.png`
+- `/etc/pam.d/os-login`
+- `/etc/systemd/system/os-session.service`
+
+It preserves SSH (`ssh.service`) and VT2–VT6 (`getty@tty2..6`), enables `os-session.service`, and sets the default target to `graphical.target` (backing up the previous target to `/etc/os/.previous-default-target`).
+
+## 3. Test Immediately & Verify Non-Root Desktop
+
+Start the service without rebooting first:
+
+```bash
+sudo systemctl start os-session.service
+```
+
+Then from SSH (`ssh -p 2222 os@127.0.0.1`) or VT2 (`Ctrl+Alt+F2`), verify after logging in:
+
+```bash
+ps -eo pid,ppid,user,uid,args | grep os-shell
+```
+
+Expected output:
+- Supervisor `os-shell` running as `root`
+- Desktop `os-shell --desktop --user os` running as **`os` (non-root)**
+
+Check logs if needed:
+
+```bash
+journalctl -u os-session.service -b --no-pager
+```
+
+## 4. Full Reboot Test
+
+```bash
+sudo reboot
 ```
 
 Verify:
-- DRM driver (`vmwgfx`), connector, and resolution print cleanly.
-- Keyboard key presses and mouse movement update on screen.
-- Press `Esc` or `Q` to exit.
+1. VM boots directly into our Boot Screen (no Ubuntu desktop/taskbar/DM).
+2. Transitions to the Login Screen.
+3. Invalid credentials are rejected with inline feedback.
+4. Valid Linux credentials transition to the wallpaper-only Desktop running as the non-root user.
 
-> If `eglfs_kms` fails on VirtualBox `vmsvga` with `accelerate3d=off`, capture the full console/journal output before changing any VirtualBox settings or selecting a fallback.
+## 5. Uninstall & Recovery
 
-## 4. Test `os-shell` Locally (Without Overwriting Ubuntu)
-
-Install PAM config temporarily or test with installed configs:
+### Normal Uninstall
+From VT2 (`Ctrl+Alt+F2`) or SSH:
 
 ```bash
-sudo cp config/pam/os-login /etc/pam.d/os-login
-sudo OS_CONF_PATH="$(pwd)/config/os.conf" \
-     OS_DESKTOP_CONF_PATH="$(pwd)/config/desktop.conf" \
-     ./build/src/shell/os-shell
+sudo ~/os-2/scripts/uninstall.sh
 ```
 
-Verify:
-1. Boot screen appears briefly and transitions to the Login screen.
-2. Invalid credentials show an authentication error.
-3. Valid Linux credentials (`os` + password) transition to the wallpaper-only desktop.
+To also remove installed binaries, configs, and assets:
+
+```bash
+sudo ~/os-2/scripts/uninstall.sh --purge
+```
+
+### Emergency Boot Recovery (If VT1/Display Hangs)
+1. **SSH Recovery**: Connect via `ssh -p 2222 os@127.0.0.1` and run `sudo ~/os-2/scripts/uninstall.sh`.
+2. **VT2 Recovery**: Press `Right Ctrl + F2` (VirtualBox Host+F2) or `Ctrl+Alt+F2`, log in on TTY2, and run `sudo ~/os-2/scripts/uninstall.sh`.
+3. **GRUB Single-Boot Override**: At the GRUB menu, press `e`, append `systemd.unit=multi-user.target` to the `linux` line, press `Ctrl+X` to boot to text console, then run `sudo ~/os-2/scripts/uninstall.sh`.

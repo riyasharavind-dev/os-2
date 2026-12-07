@@ -42,6 +42,12 @@ public:
     bool isActive() const { return activeInfo_.has_value(); }
     const std::optional<UserSessionInfo>& activeUser() const { return activeInfo_; }
 
+    /**
+     * @brief Drops root privileges in a forked child process and sets user environment.
+     */
+    static bool applyChildProcessCredentials(const UserSessionInfo& info,
+                                             std::string* outError = nullptr);
+
 private:
     std::string pamService_;
     std::optional<UserSessionInfo> activeInfo_;

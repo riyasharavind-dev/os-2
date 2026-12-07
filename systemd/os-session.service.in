@@ -6,7 +6,7 @@ Before=getty@tty1.service
 
 [Service]
 Type=simple
-ExecStart=/usr/local/bin/os-shell
+ExecStart=@OS_SHELL_EXEC_PATH@
 Restart=always
 RestartSec=2
 User=root

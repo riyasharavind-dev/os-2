@@ -1,7 +1,8 @@
 #include "ShellController.hpp"
+#include "AuthIpc.hpp"
 #include "os/common/Logger.hpp"
 
-#include <unistd.h>
+#include <QCoreApplication>
 
 namespace os::shell {
 
@@ -11,8 +12,13 @@ ShellController::ShellController(ShellConfig shellConfig,
     : QObject(parent),
       shellConfig_(std::move(shellConfig)),
       wallpaperManager_(std::move(wallpaperManager)),
-      sessionManager_(std::make_unique<os::session::SessionManager>(
-          shellConfig_.pamService.toStdString())) {}
+      stage_(shellConfig_.initialStage),
+      activeUsername_(shellConfig_.initialUsername) {
+    if (shellConfig_.authFd < 0 && stage_ != "desktop") {
+        sessionManager_ = std::make_unique<os::session::SessionManager>(
+            shellConfig_.pamService.toStdString());
+    }
+}
 
 ShellController::~ShellController() {
     if (sessionManager_) {
@@ -57,8 +63,40 @@ void ShellController::attemptLogin(const QString& username, const QString& passw
     setAuthError(QString());
     setAuthenticating(true);
 
+    // Supervised greeter mode: delegate PAM + session opening to root supervisor over authFd
+    if (shellConfig_.authFd >= 0) {
+        std::string userStr = trimmedUser.toStdString();
+        std::string passStr = password.toStdString();
+        bool sent = ipc::sendString(shellConfig_.authFd, userStr) &&
+                    ipc::sendString(shellConfig_.authFd, passStr);
+        ipc::wipeString(passStr);
+
+        std::string reply;
+        bool gotReply = sent && ipc::recvString(shellConfig_.authFd, reply);
+        setAuthenticating(false);
+
+        if (!gotReply) {
+            setAuthError("Authentication service unavailable.");
+            return;
+        }
+        if (reply != "OK") {
+            const std::string prefix = "ERR:";
+            std::string errText = reply.rfind(prefix, 0) == 0
+                                      ? reply.substr(prefix.size())
+                                      : "Authentication failed.";
+            setAuthError(QString::fromStdString(errText));
+            return;
+        }
+
+        common::Logger::info("ShellController",
+                             "Authentication accepted; exiting greeter for non-root desktop handoff");
+        QCoreApplication::quit();
+        return;
+    }
+
+    // Standalone fallback mode
     std::string errorMsg;
-    const bool ok = sessionManager_->beginSession(
+    const bool ok = sessionManager_ && sessionManager_->beginSession(
         trimmedUser.toStdString(),
         password.toStdString(),
         &errorMsg);
@@ -82,6 +120,10 @@ void ShellController::clearAuthError() {
 }
 
 void ShellController::logout() {
+    if (shellConfig_.initialStage == "desktop") {
+        QCoreApplication::quit();
+        return;
+    }
     if (sessionManager_) {
         sessionManager_->endSession();
     }

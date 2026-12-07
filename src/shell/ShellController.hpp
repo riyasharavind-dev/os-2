@@ -14,6 +14,9 @@ struct ShellConfig {
     QString logoUrl = "qrc:/assets/logo.png";
     int bootMinDurationMs = 1500;
     QString pamService = "os-login";
+    QString initialStage = "boot";
+    QString initialUsername;
+    int authFd = -1;
 };
 
 /**

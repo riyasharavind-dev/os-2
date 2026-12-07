@@ -2,7 +2,9 @@
 #include "os/common/Logger.hpp"
 
 #include <cerrno>
+#include <cstdlib>
 #include <cstring>
+#include <grp.h>
 #include <pwd.h>
 #include <sys/stat.h>
 #include <unistd.h>
@@ -119,6 +121,37 @@ void SessionManager::endSession() {
         pamSession_.reset();
     }
     activeInfo_.reset();
+}
+
+bool SessionManager::applyChildProcessCredentials(const UserSessionInfo& info,
+                                                  std::string* outError) {
+    if (initgroups(info.username.c_str(), info.gid) != 0) {
+        if (outError) *outError = std::string("initgroups failed: ") + std::strerror(errno);
+        return false;
+    }
+    if (setgid(info.gid) != 0) {
+        if (outError) *outError = std::string("setgid failed: ") + std::strerror(errno);
+        return false;
+    }
+    if (setuid(info.uid) != 0) {
+        if (outError) *outError = std::string("setuid failed: ") + std::strerror(errno);
+        return false;
+    }
+    if (geteuid() != info.uid || getuid() != info.uid) {
+        if (outError) *outError = "Privilege drop verification failed.";
+        return false;
+    }
+
+    setenv("HOME", info.homeDir.c_str(), 1);
+    setenv("USER", info.username.c_str(), 1);
+    setenv("LOGNAME", info.username.c_str(), 1);
+    setenv("SHELL", info.shell.c_str(), 1);
+    setenv("XDG_RUNTIME_DIR", info.runtimeDir.c_str(), 1);
+
+    if (chdir(info.homeDir.c_str()) != 0) {
+        chdir("/");
+    }
+    return true;
 }
 
 } // namespace os::session

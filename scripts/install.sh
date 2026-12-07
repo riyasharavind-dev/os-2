@@ -1,0 +1,73 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+if [[ "${EUID}" -ne 0 ]]; then
+    echo "Error: Please run as root (e.g. sudo ./scripts/install.sh)." >&2
+    exit 1
+fi
+
+ROOT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
+BUILD_DIR="${ROOT_DIR}/build"
+
+if [[ ! -x "${BUILD_DIR}/src/shell/os-shell" ]]; then
+    echo "Error: Build artifacts not found in ${BUILD_DIR}." >&2
+    echo "Run ./scripts/build.sh first as your regular user." >&2
+    exit 1
+fi
+
+echo "[1/5] Installing binaries, configs, assets, PAM, and systemd unit..."
+cmake --install "${BUILD_DIR}"
+
+echo "[2/5] Verifying installed files..."
+REQUIRED_FILES=(
+    "/usr/local/bin/os-shell"
+    "/etc/os/os.conf"
+    "/etc/os/desktop.conf"
+    "/usr/share/os/assets/logo.png"
+    "/usr/share/os/assets/wallpaper.png"
+    "/etc/pam.d/os-login"
+    "/etc/systemd/system/os-session.service"
+)
+
+for f in "${REQUIRED_FILES[@]}"; do
+    if [[ ! -e "${f}" ]]; then
+        echo "Error: Expected installed file missing: ${f}" >&2
+        exit 1
+    fi
+done
+
+chmod 0755 /usr/local/bin/os-shell
+chmod 0644 /etc/os/os.conf /etc/os/desktop.conf /etc/pam.d/os-login /etc/systemd/system/os-session.service
+
+echo "[3/5] Preserving existing default target and SSH access..."
+TARGET_BACKUP="/etc/os/.previous-default-target"
+if [[ ! -f "${TARGET_BACKUP}" ]]; then
+    systemctl get-default > "${TARGET_BACKUP}"
+fi
+
+if systemctl is-enabled ssh.service >/dev/null 2>&1 || systemctl is-enabled sshd.service >/dev/null 2>&1; then
+    echo "  SSH service detected and preserved."
+else
+    echo "  Note: SSH service is not enabled; VT2 (Ctrl+Alt+F2) remains available for recovery."
+fi
+
+echo "[4/5] Reloading systemd and enabling boot integration..."
+systemctl daemon-reload
+systemd-analyze verify /etc/systemd/system/os-session.service || true
+systemctl enable os-session.service
+systemctl set-default graphical.target
+
+echo "[5/5] Installation complete."
+echo ""
+echo "Verified:"
+echo "  - Binary:   /usr/local/bin/os-shell"
+echo "  - Configs:  /etc/os/os.conf, /etc/os/desktop.conf"
+echo "  - Assets:   /usr/share/os/assets/logo.png, wallpaper.png"
+echo "  - PAM:      /etc/pam.d/os-login"
+echo "  - Systemd:  os-session.service enabled (default target: graphical.target)"
+echo ""
+echo "Next steps:"
+echo "  1. Test immediately without rebooting: sudo systemctl start os-session.service"
+echo "  2. Test full boot-to-login flow:      sudo reboot"
+echo "  3. Recovery if needed:                Switch to VT2 (Ctrl+Alt+F2) or SSH and run:"
+echo "                                        sudo ${ROOT_DIR}/scripts/uninstall.sh"

@@ -1,0 +1,46 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+if [[ "${EUID}" -ne 0 ]]; then
+    echo "Error: Please run as root (e.g. sudo ./scripts/uninstall.sh)." >&2
+    exit 1
+fi
+
+PURGE=false
+if [[ "${1:-}" == "--purge" ]]; then
+    PURGE=true
+fi
+
+echo "[1/4] Stopping and disabling os-session.service..."
+systemctl stop os-session.service 2>/dev/null || true
+systemctl disable os-session.service 2>/dev/null || true
+
+echo "[2/4] Restoring VT1 getty and previous systemd default target..."
+systemctl enable getty@tty1.service 2>/dev/null || true
+
+PREV_TARGET="multi-user.target"
+TARGET_BACKUP="/etc/os/.previous-default-target"
+if [[ -f "${TARGET_BACKUP}" ]]; then
+    READ_TARGET="$(tr -d '[:space:]' < "${TARGET_BACKUP}")"
+    if [[ -n "${READ_TARGET}" ]]; then
+        PREV_TARGET="${READ_TARGET}"
+    fi
+fi
+systemctl set-default "${PREV_TARGET}"
+
+if [[ "${PURGE}" == "true" ]]; then
+    echo "[3/4] Removing installed OS shell files (--purge)..."
+    rm -f /usr/local/bin/os-shell /usr/local/bin/os-display-probe
+    rm -f /etc/systemd/system/os-session.service
+    rm -f /etc/pam.d/os-login
+    rm -rf /etc/os /usr/share/os
+else
+    echo "[3/4] Keeping installed files (pass --purge to remove binaries/configs)."
+fi
+
+echo "[4/4] Reloading systemd..."
+systemctl daemon-reload
+systemctl start getty@tty1.service 2>/dev/null || true
+
+echo ""
+echo "Recovery complete. Default target restored to: ${PREV_TARGET}"

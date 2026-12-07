@@ -4,7 +4,9 @@
 #include <cerrno>
 #include <cstdlib>
 #include <cstring>
+#include <dirent.h>
 #include <fcntl.h>
+#include <sys/stat.h>
 #include <unistd.h>
 #include <xf86drm.h>
 #include <xf86drmMode.h>
@@ -38,6 +40,10 @@ void setEnvIfUnset(const char* name, const std::string& value) {
 
 DisplayManager::DisplayManager(DisplayConfig config)
     : config_(std::move(config)) {}
+
+DisplayManager::~DisplayManager() {
+    restoreDisplayAccess();
+}
 
 DrmProbeResult DisplayManager::probeDrm() const {
     DrmProbeResult result;
@@ -123,6 +129,80 @@ bool DisplayManager::checkTtyAccess(std::string* outError) const {
         return false;
     }
     return true;
+}
+
+bool DisplayManager::chownWithBackup(const std::string& path, uid_t uid, gid_t gid) {
+    struct stat st{};
+    if (stat(path.c_str(), &st) != 0) {
+        return false;
+    }
+    if (chown(path.c_str(), uid, gid) != 0) {
+        common::Logger::warn("DisplayManager",
+                             "Failed to chown " + path + ": " + std::strerror(errno));
+        return false;
+    }
+    savedOwnership_.push_back({path, st.st_uid, st.st_gid});
+    return true;
+}
+
+bool DisplayManager::grantDisplayAccess(uid_t uid, gid_t gid, std::string* outError) {
+    if (geteuid() != 0) {
+        if (outError) {
+            *outError = "Root privileges required to transfer display device ownership.";
+        }
+        return false;
+    }
+
+    restoreDisplayAccess();
+
+    if (!chownWithBackup(config_.drmDevice, uid, gid)) {
+        if (outError) {
+            *outError = "Failed to grant access to DRM device " + config_.drmDevice;
+        }
+        return false;
+    }
+
+    // Optional render node
+    if (access("/dev/dri/renderD128", F_OK) == 0) {
+        chownWithBackup("/dev/dri/renderD128", uid, gid);
+    }
+
+    // TTY1 access for VT ownership
+    if (access(config_.ttyDevice.c_str(), F_OK) == 0) {
+        chownWithBackup(config_.ttyDevice, uid, gid);
+    }
+
+    // Input devices for libinput
+    if (DIR* dir = opendir("/dev/input")) {
+        struct dirent* entry = nullptr;
+        while ((entry = readdir(dir)) != nullptr) {
+            std::string name(entry->d_name);
+            if (name.rfind("event", 0) == 0 || name == "mice" || name.rfind("mouse", 0) == 0) {
+                chownWithBackup("/dev/input/" + name, uid, gid);
+            }
+        }
+        closedir(dir);
+    }
+
+    common::Logger::info("DisplayManager",
+                         "Granted DRM/TTY/input device access to uid=" + std::to_string(uid));
+    return true;
+}
+
+void DisplayManager::restoreDisplayAccess() {
+    if (geteuid() != 0 || savedOwnership_.empty()) {
+        savedOwnership_.clear();
+        return;
+    }
+    for (auto it = savedOwnership_.rbegin(); it != savedOwnership_.rend(); ++it) {
+        if (chown(it->path.c_str(), it->uid, it->gid) != 0) {
+            common::Logger::warn("DisplayManager",
+                                 "Failed to restore ownership on " + it->path + ": " +
+                                 std::strerror(errno));
+        }
+    }
+    savedOwnership_.clear();
+    common::Logger::info("DisplayManager", "Restored display/input device ownership");
 }
 
 void DisplayManager::configureQtEnvironment() const {
