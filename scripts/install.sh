@@ -9,14 +9,16 @@ fi
 ROOT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 BUILD_DIR="${ROOT_DIR}/build"
 
-if [[ ! -x "${BUILD_DIR}/src/shell/os-shell" ]]; then
-    echo "Error: Build artifacts not found in ${BUILD_DIR}." >&2
+if [[ ! -x "${BUILD_DIR}/src/shell/os-shell" ]] || [[ ! -s "${BUILD_DIR}/src/shell/os-shell" ]]; then
+    echo "Error: Build artifacts not found or empty in ${BUILD_DIR}." >&2
     echo "Run ./scripts/build.sh first as your regular user." >&2
     exit 1
 fi
 
-echo "[1/5] Installing binaries, configs, assets, PAM, and systemd unit..."
+echo "[1/5] Stopping active os-session.service (if running) and installing..."
+systemctl stop os-session.service 2>/dev/null || true
 cmake --install "${BUILD_DIR}"
+sync
 
 echo "[2/5] Verifying installed files..."
 REQUIRED_FILES=(
@@ -30,11 +32,16 @@ REQUIRED_FILES=(
 )
 
 for f in "${REQUIRED_FILES[@]}"; do
-    if [[ ! -e "${f}" ]]; then
-        echo "Error: Expected installed file missing: ${f}" >&2
+    if [[ ! -s "${f}" ]]; then
+        echo "Error: Expected installed file missing or empty: ${f}" >&2
         exit 1
     fi
 done
+
+if ! head -c 4 /usr/local/bin/os-shell | grep -q $'\x7fELF'; then
+    echo "Error: /usr/local/bin/os-shell is not a valid ELF executable." >&2
+    exit 1
+fi
 
 chmod 0755 /usr/local/bin/os-shell
 chmod 0644 /etc/os/os.conf /etc/os/desktop.conf /etc/pam.d/os-login /etc/systemd/system/os-session.service
