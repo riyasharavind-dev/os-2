@@ -1,0 +1,62 @@
+cmake_minimum_required(VERSION 3.22)
+
+project(os-desktop-v0.1 VERSION 0.1.0 LANGUAGES CXX)
+
+set(CMAKE_CXX_STANDARD 20)
+set(CMAKE_CXX_STANDARD_REQUIRED ON)
+set(CMAKE_CXX_EXTENSIONS OFF)
+
+set(CMAKE_AUTOMOC ON)
+set(CMAKE_AUTORCC ON)
+
+find_package(Qt6 REQUIRED COMPONENTS Core Gui Qml Quick)
+find_package(PkgConfig REQUIRED)
+pkg_check_modules(LIBDRM REQUIRED IMPORTED_TARGET libdrm)
+
+# PAM library
+find_library(PAM_LIBRARY pam REQUIRED)
+find_path(PAM_INCLUDE_DIR security/pam_appl.h REQUIRED)
+
+# Default installation paths (overridable at build/runtime)
+set(OS_SYSCONF_DIR "/etc/os" CACHE STRING "System configuration directory")
+set(OS_DATA_DIR "/usr/share/os" CACHE STRING "System data and assets directory")
+
+add_compile_definitions(
+    OS_DEFAULT_CONF_PATH="${OS_SYSCONF_DIR}/os.conf"
+    OS_DEFAULT_DESKTOP_CONF_PATH="${OS_SYSCONF_DIR}/desktop.conf"
+    OS_DEFAULT_DATA_DIR="${OS_DATA_DIR}"
+)
+
+# Modular libraries
+add_subdirectory(src/common)
+add_subdirectory(src/display)
+add_subdirectory(src/auth)
+add_subdirectory(src/session)
+add_subdirectory(src/wallpaper)
+
+# Executables
+add_subdirectory(src/probe)
+add_subdirectory(src/shell)
+
+# Install configuration, assets, and systemd unit
+install(FILES
+    config/os.conf
+    config/desktop.conf
+    DESTINATION ${OS_SYSCONF_DIR}
+)
+
+install(FILES
+    config/pam/os-login
+    DESTINATION /etc/pam.d
+)
+
+install(FILES
+    assets/logo.png
+    assets/wallpaper.png
+    DESTINATION ${OS_DATA_DIR}/assets
+)
+
+install(FILES
+    systemd/os-session.service
+    DESTINATION /etc/systemd/system
+)

@@ -1,0 +1,20 @@
+# Build directories
+build/
+cmake-build-*/
+out/
+
+# IDE / Editor files
+.vscode/
+.idea/
+*.user
+*.swp
+*~
+
+# OS artifacts
+.DS_Store
+Thumbs.db
+
+# Generated disk images
+*.img
+*.vdi
+*.iso

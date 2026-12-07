@@ -1,0 +1,28 @@
+[Unit]
+Description=OS Graphical Shell (Boot, Login, Wallpaper Desktop)
+After=systemd-user-sessions.service systemd-udev-settle.service
+Conflicts=getty@tty1.service
+Before=getty@tty1.service
+
+[Service]
+Type=simple
+ExecStart=/usr/local/bin/os-shell
+Restart=always
+RestartSec=2
+User=root
+Group=root
+
+# Claim VT1 exclusively so getty does not steal keyboard input
+TTYPath=/dev/tty1
+TTYReset=yes
+TTYVHangup=yes
+TTYVTDisallocate=yes
+StandardInput=tty
+StandardOutput=journal
+StandardError=journal
+
+# Clean environment for DRM/KMS + Qt6 EGLFS
+Environment=QT_LOGGING_RULES=qt.qpa.*=true
+
+[Install]
+WantedBy=graphical.target

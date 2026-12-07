@@ -1,0 +1,5 @@
+<RCC>
+    <qresource prefix="/">
+        <file alias="qml/ProbeScreen.qml">../../qml/probe/ProbeScreen.qml</file>
+    </qresource>
+</RCC>
