@@ -56,6 +56,7 @@ signals:
 
 private:
     void handleReply(class QNetworkReply* reply);
+    void fallbackGitLsRemote();
     void handleInstallOutput();
     void handleInstallFinished(int exitCode, QProcess::ExitStatus exitStatus);
 
@@ -72,6 +73,7 @@ private:
     QString lastCheckedText_;
     QString errorMessage_;
     QString lastNotifiedCommit_;
+    QString lastEtag_;
     QString updateStageText_;
 
     bool checking_ = false;

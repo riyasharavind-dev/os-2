@@ -78,6 +78,9 @@ void UpdateChecker::checkForUpdates() {
     QNetworkRequest request{QUrl{QString::fromLatin1(kGitHubCommitsApi)}};
     request.setRawHeader("User-Agent", "ProjectOS-UpdateChecker/0.1");
     request.setRawHeader("Accept", "application/vnd.github+json");
+    if (!lastEtag_.isEmpty()) {
+        request.setRawHeader("If-None-Match", lastEtag_.toUtf8());
+    }
     request.setTransferTimeout(10000);
 
     networkManager_.get(request);
@@ -85,16 +88,29 @@ void UpdateChecker::checkForUpdates() {
 
 void UpdateChecker::handleReply(QNetworkReply* reply) {
     reply->deleteLater();
-    checking_ = false;
     lastCheckedText_ = QLocale::c().toString(
         QDateTime::currentDateTime(), QStringLiteral("MMM d, yyyy  h:mm AP"));
 
-    if (reply->error() != QNetworkReply::NoError) {
-        errorMessage_ = reply->errorString();
-        common::Logger::warn("UpdateChecker",
-                             "GitHub check failed: " + errorMessage_.toStdString());
+    const int statusCode = reply->attribute(QNetworkRequest::HttpStatusCodeAttribute).toInt();
+    if (statusCode == 304) {
+        checking_ = false;
+        errorMessage_.clear();
         emit stateChanged();
         return;
+    }
+
+    if (reply->error() != QNetworkReply::NoError) {
+        common::Logger::warn("UpdateChecker",
+                             "GitHub API check failed (" + reply->errorString().toStdString() +
+                             "); falling back to git ls-remote");
+        fallbackGitLsRemote();
+        return;
+    }
+
+    checking_ = false;
+    const QByteArray etag = reply->rawHeader("ETag");
+    if (!etag.isEmpty()) {
+        lastEtag_ = QString::fromUtf8(etag);
     }
 
     const QByteArray payload = reply->readAll();
@@ -147,6 +163,48 @@ void UpdateChecker::handleReply(QNetworkReply* reply) {
         lastNotifiedCommit_ = sha;
         emit newUpdateDetected();
     }
+}
+
+void UpdateChecker::fallbackGitLsRemote() {
+    auto* proc = new QProcess(this);
+    connect(proc, QOverload<int, QProcess::ExitStatus>::of(&QProcess::finished),
+            this, [this, proc](int exitCode, QProcess::ExitStatus exitStatus) {
+        proc->deleteLater();
+        checking_ = false;
+
+        if (exitStatus != QProcess::NormalExit || exitCode != 0) {
+            errorMessage_ = QStringLiteral("Unable to reach GitHub.");
+            emit stateChanged();
+            return;
+        }
+
+        const QString out = QString::fromUtf8(proc->readAllStandardOutput()).trimmed();
+        const QString sha = out.section('\t', 0, 0).trimmed();
+        if (sha.size() < 7) {
+            errorMessage_ = QStringLiteral("Invalid response from GitHub.");
+            emit stateChanged();
+            return;
+        }
+
+        errorMessage_.clear();
+        latestCommit_ = sha;
+        const bool knownInstalled = !installedCommit_.isEmpty() &&
+                                    installedCommit_ != QStringLiteral("unknown");
+        updateAvailable_ = knownInstalled
+                               ? (sha.compare(installedCommit_, Qt::CaseInsensitive) != 0)
+                               : true;
+
+        emit stateChanged();
+        if (updateAvailable_ && lastNotifiedCommit_ != sha) {
+            lastNotifiedCommit_ = sha;
+            emit newUpdateDetected();
+        }
+    });
+
+    proc->start(QStringLiteral("git"),
+                {QStringLiteral("ls-remote"),
+                 QStringLiteral("https://github.com/riyasharavind-dev/os-2.git"),
+                 QStringLiteral("refs/heads/main")});
 }
 
 void UpdateChecker::installUpdate() {
