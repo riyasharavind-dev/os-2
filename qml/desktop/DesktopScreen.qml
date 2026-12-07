@@ -299,9 +299,11 @@ Rectangle {
         z: 950
         visible: desktopRoot.appMenuOpen
         apps: appRegistry.apps
-        anchors.left: launcherButton.left
-        anchors.bottom: launcherButton.top
-        anchors.bottomMargin: 10
+        anchors.fill: parent
+        anchors.topMargin: 28
+        anchors.leftMargin: 28
+        anchors.rightMargin: 28
+        anchors.bottomMargin: 66
         onOpenSettingsRequested: desktopRoot.openSettingsWindow("update")
         onCloseRequested: desktopRoot.appMenuOpen = false
     }
