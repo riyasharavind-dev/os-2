@@ -8,8 +8,6 @@ import QtQuick
 Rectangle {
     id: barRoot
 
-    property string formattedDateTime: ""
-
     signal wifiClicked()
     signal searchClicked()
     signal profileClicked()
@@ -28,19 +26,6 @@ Rectangle {
 
     border.width: 1
     border.color: "#99FFFFFF"
-
-    function updateDateTime() {
-        formattedDateTime = Qt.formatDateTime(new Date(), "ddd MMM d  h:mm AP")
-    }
-
-    Component.onCompleted: updateDateTime()
-
-    Timer {
-        interval: 1000
-        running: true
-        repeat: true
-        onTriggered: barRoot.updateDateTime()
-    }
 
     Row {
         id: contentRow
@@ -75,7 +60,7 @@ Rectangle {
             id: dateTimeText
             anchors.verticalCenter: parent.verticalCenter
             leftPadding: 6
-            text: barRoot.formattedDateTime
+            text: shellController.dateTimeText
             color: "#0f172a"
             font.pixelSize: 13
             font.weight: Font.Medium

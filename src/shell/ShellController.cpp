@@ -3,6 +3,16 @@
 #include "os/common/Logger.hpp"
 
 #include <QCoreApplication>
+#include <QDateTime>
+#include <QDir>
+#include <QFile>
+#include <QFileInfo>
+#include <QLocale>
+#include <QSet>
+#include <QTextStream>
+#include <QVariantMap>
+#include <algorithm>
+#include <ctime>
 
 namespace os::shell {
 
@@ -17,6 +27,15 @@ ShellController::ShellController(ShellConfig shellConfig,
     if (shellConfig_.authFd < 0 && stage_ != "desktop") {
         sessionManager_ = std::make_unique<os::session::SessionManager>(
             shellConfig_.pamService.toStdString());
+    }
+
+    updateSystemClock();
+    clockTimer_.setInterval(1000);
+    connect(&clockTimer_, &QTimer::timeout, this, &ShellController::updateSystemClock);
+    clockTimer_.start();
+
+    if (stage_ == "desktop") {
+        loadDesktopApps();
     }
 }
 
@@ -111,6 +130,7 @@ void ShellController::attemptLogin(const QString& username, const QString& passw
 
     activeUsername_ = trimmedUser;
     emit activeUsernameChanged();
+    loadDesktopApps();
     common::Logger::info("ShellController", "Login succeeded; transitioning to desktop");
     setStage("desktop");
 }
@@ -154,6 +174,133 @@ void ShellController::setAuthenticating(bool busy) {
     if (authenticating_ != busy) {
         authenticating_ = busy;
         emit authenticatingChanged();
+    }
+}
+
+void ShellController::updateSystemClock() {
+    tzset();
+    const QDateTime now = QDateTime::currentDateTime();
+    const QString formatted = QLocale::c().toString(now, QStringLiteral("ddd MMM d  h:mm AP"));
+    if (dateTimeText_ != formatted) {
+        dateTimeText_ = formatted;
+        emit dateTimeTextChanged();
+    }
+}
+
+namespace {
+
+QString resolveAppIconUrl(const QString& iconName) {
+    if (iconName.isEmpty()) {
+        return {};
+    }
+    if (iconName.startsWith('/')) {
+        return QFileInfo::exists(iconName) ? (QStringLiteral("file://") + iconName) : QString();
+    }
+
+    const QStringList searchDirs = {
+        QStringLiteral("/usr/share/pixmaps"),
+        QStringLiteral("/usr/share/icons/hicolor/48x48/apps"),
+        QStringLiteral("/usr/share/icons/hicolor/64x64/apps"),
+        QStringLiteral("/usr/share/icons/hicolor/128x128/apps"),
+        QStringLiteral("/usr/share/icons/hicolor/256x256/apps")
+    };
+    const QStringList exts = {QStringLiteral(".png"), QStringLiteral(".jpg"), QString()};
+
+    for (const QString& dir : searchDirs) {
+        for (const QString& ext : exts) {
+            const QString candidate = dir + QLatin1Char('/') + iconName + ext;
+            if (QFileInfo::exists(candidate)) {
+                return QStringLiteral("file://") + candidate;
+            }
+        }
+    }
+    return {};
+}
+
+} // namespace
+
+void ShellController::loadDesktopApps() {
+    QStringList appDirs = {
+        QStringLiteral("/usr/share/applications"),
+        QStringLiteral("/usr/local/share/applications")
+    };
+    const QString home = QDir::homePath();
+    if (!home.isEmpty()) {
+        appDirs.append(home + QStringLiteral("/.local/share/applications"));
+    }
+
+    QSet<QString> seenNames;
+    QList<QVariantMap> entries;
+
+    for (const QString& dirPath : appDirs) {
+        QDir dir(dirPath);
+        if (!dir.exists()) {
+            continue;
+        }
+        const QStringList files = dir.entryList({QStringLiteral("*.desktop")}, QDir::Files);
+        for (const QString& fileName : files) {
+            QFile file(dir.filePath(fileName));
+            if (!file.open(QIODevice::ReadOnly | QIODevice::Text)) {
+                continue;
+            }
+
+            QTextStream in(&file);
+            bool inDesktopEntry = false;
+            bool isApp = false;
+            bool hidden = false;
+            QString name;
+            QString icon;
+
+            while (!in.atEnd()) {
+                const QString line = in.readLine().trimmed();
+                if (line.isEmpty() || line.startsWith('#')) {
+                    continue;
+                }
+                if (line.startsWith('[')) {
+                    inDesktopEntry = (line == QStringLiteral("[Desktop Entry]"));
+                    continue;
+                }
+                if (!inDesktopEntry) {
+                    continue;
+                }
+                const int eq = line.indexOf('=');
+                if (eq <= 0) {
+                    continue;
+                }
+                const QString key = line.left(eq).trimmed();
+                const QString val = line.mid(eq + 1).trimmed();
+                if (key == QStringLiteral("Type")) {
+                    isApp = (val == QStringLiteral("Application"));
+                } else if (key == QStringLiteral("NoDisplay") || key == QStringLiteral("Hidden")) {
+                    if (val.compare(QStringLiteral("true"), Qt::CaseInsensitive) == 0) {
+                        hidden = true;
+                    }
+                } else if (key == QStringLiteral("Name") && name.isEmpty()) {
+                    name = val;
+                } else if (key == QStringLiteral("Icon") && icon.isEmpty()) {
+                    icon = val;
+                }
+            }
+
+            if (isApp && !hidden && !name.isEmpty() && !seenNames.contains(name)) {
+                seenNames.insert(name);
+                QVariantMap item;
+                item.insert(QStringLiteral("name"), name);
+                item.insert(QStringLiteral("iconUrl"), resolveAppIconUrl(icon));
+                entries.append(item);
+            }
+        }
+    }
+
+    std::sort(entries.begin(), entries.end(), [](const QVariantMap& a, const QVariantMap& b) {
+        return a.value(QStringLiteral("name")).toString().compare(
+                   b.value(QStringLiteral("name")).toString(), Qt::CaseInsensitive) < 0;
+    });
+
+    desktopApps_.clear();
+    const int limit = std::min(static_cast<int>(entries.size()), 16);
+    for (int i = 0; i < limit; ++i) {
+        desktopApps_.append(entries.at(i));
     }
 }
 
