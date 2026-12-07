@@ -8,9 +8,22 @@ Rectangle {
 
     property var apps: []
     signal closeRequested()
+    signal openSettingsRequested()
+
+    readonly property var combinedApps: {
+        var list = [
+            { name: "Settings", iconUrl: "", exec: "", builtInId: "settings" }
+        ]
+        if (apps && apps.length > 0) {
+            for (var i = 0; i < apps.length; ++i) {
+                list.push(apps[i])
+            }
+        }
+        return list
+    }
 
     width: 348
-    height: apps.length > 0 ? Math.min(360, appGrid.implicitHeight + 36) : 110
+    height: combinedApps.length > 0 ? Math.min(360, appGrid.implicitHeight + 36) : 110
     radius: 16
 
     gradient: Gradient {
@@ -29,7 +42,7 @@ Rectangle {
 
     Text {
         anchors.centerIn: parent
-        visible: menuRoot.apps.length === 0
+        visible: menuRoot.combinedApps.length === 0
         text: "No applications installed"
         color: "#334155"
         font.pixelSize: 13
@@ -42,7 +55,7 @@ Rectangle {
         contentWidth: width
         contentHeight: appGrid.implicitHeight
         clip: true
-        visible: menuRoot.apps.length > 0
+        visible: menuRoot.combinedApps.length > 0
 
         Grid {
             id: appGrid
@@ -52,7 +65,7 @@ Rectangle {
             rowSpacing: 14
 
             Repeater {
-                model: menuRoot.apps
+                model: menuRoot.combinedApps
 
                 Item {
                     width: (appGrid.width - (appGrid.columns - 1) * appGrid.columnSpacing) / appGrid.columns
@@ -69,13 +82,52 @@ Rectangle {
                         width: parent.width - 6
                         spacing: 6
 
+                        // Built-in Settings gear icon
+                        Canvas {
+                            width: 38
+                            height: 38
+                            anchors.horizontalCenter: parent.horizontalCenter
+                            antialiasing: true
+                            visible: modelData.builtInId === "settings"
+
+                            onPaint: {
+                                var ctx = getContext("2d")
+                                ctx.reset()
+                                var cx = 19
+                                var cy = 19
+                                ctx.fillStyle = "#475569"
+                                for (var i = 0; i < 8; ++i) {
+                                    ctx.save()
+                                    ctx.translate(cx, cy)
+                                    ctx.rotate(i * Math.PI / 4)
+                                    ctx.beginPath()
+                                    ctx.roundedRect(-2.6, -14.5, 5.2, 5, 1.5, 1.5)
+                                    ctx.fill()
+                                    ctx.restore()
+                                }
+                                var grad = ctx.createLinearGradient(0, 5, 0, 33)
+                                grad.addColorStop(0, "#e2e8f0")
+                                grad.addColorStop(1, "#94a3b8")
+                                ctx.fillStyle = grad
+                                ctx.beginPath()
+                                ctx.arc(cx, cy, 11, 0, Math.PI * 2, false)
+                                ctx.fill()
+
+                                ctx.fillStyle = "#334155"
+                                ctx.beginPath()
+                                ctx.arc(cx, cy, 4.5, 0, Math.PI * 2, false)
+                                ctx.fill()
+                            }
+                        }
+
                         Rectangle {
                             width: 38
                             height: 38
                             radius: 10
                             anchors.horizontalCenter: parent.horizontalCenter
                             color: "#330f172a"
-                            visible: !modelData.iconUrl || modelData.iconUrl.length === 0
+                            visible: modelData.builtInId !== "settings" &&
+                                     (!modelData.iconUrl || modelData.iconUrl.length === 0)
 
                             Text {
                                 anchors.centerIn: parent
@@ -113,7 +165,9 @@ Rectangle {
                         hoverEnabled: true
                         cursorShape: Qt.PointingHandCursor
                         onClicked: {
-                            if (modelData.exec) {
+                            if (modelData.builtInId === "settings") {
+                                menuRoot.openSettingsRequested()
+                            } else if (modelData.exec) {
                                 appRegistry.launch(modelData.exec)
                             }
                             menuRoot.closeRequested()

@@ -302,6 +302,7 @@ Rectangle {
         anchors.left: launcherButton.left
         anchors.bottom: launcherButton.top
         anchors.bottomMargin: 10
+        onOpenSettingsRequested: desktopRoot.openSettingsWindow("update")
         onCloseRequested: desktopRoot.appMenuOpen = false
     }
 
