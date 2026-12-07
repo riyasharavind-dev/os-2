@@ -10,6 +10,7 @@ Rectangle {
     property bool appMenuOpen: false
     property bool contextMenuOpen: false
     property bool filesIconSelected: false
+    property bool settingsIconSelected: false
     property bool systemInfoVisible: false
     property bool updateToastVisible: false
     property string iconViewMode: "medium"
@@ -89,6 +90,7 @@ Rectangle {
 
     function refreshDesktop() {
         filesIconSelected = false
+        settingsIconSelected = false
         appMenuOpen = false
         contextMenuOpen = false
         wallpaperImage.source = ""
@@ -121,6 +123,7 @@ Rectangle {
         onPressed: function(mouse) {
             desktopRoot.forceActiveFocus()
             desktopRoot.filesIconSelected = false
+            desktopRoot.settingsIconSelected = false
             desktopRoot.appMenuOpen = false
             if (mouse.button === Qt.RightButton) {
                 var clampedX = Math.max(8, Math.min(mouse.x, desktopRoot.width - contextMenu.width - 8))
@@ -140,10 +143,12 @@ Rectangle {
         x: 24
         y: 24
         label: "Files"
+        iconType: "folder"
         sizeMode: desktopRoot.iconViewMode
         selected: desktopRoot.filesIconSelected
         onClicked: {
             desktopRoot.filesIconSelected = true
+            desktopRoot.settingsIconSelected = false
             desktopRoot.contextMenuOpen = false
             desktopRoot.appMenuOpen = false
         }
@@ -151,6 +156,27 @@ Rectangle {
             desktopRoot.contextMenuOpen = false
             desktopRoot.appMenuOpen = false
             desktopRoot.openFilesWindow()
+        }
+    }
+
+    DesktopIcon {
+        id: settingsDesktopIcon
+        x: 24
+        y: filesDesktopIcon.y + filesDesktopIcon.height + 16
+        label: "Settings"
+        iconType: "settings"
+        sizeMode: desktopRoot.iconViewMode
+        selected: desktopRoot.settingsIconSelected
+        onClicked: {
+            desktopRoot.settingsIconSelected = true
+            desktopRoot.filesIconSelected = false
+            desktopRoot.contextMenuOpen = false
+            desktopRoot.appMenuOpen = false
+        }
+        onDoubleClicked: {
+            desktopRoot.contextMenuOpen = false
+            desktopRoot.appMenuOpen = false
+            desktopRoot.openSettingsWindow("update")
         }
     }
 

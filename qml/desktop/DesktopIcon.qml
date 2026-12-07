@@ -7,6 +7,7 @@ Item {
     id: iconRoot
 
     property string label: "Files"
+    property string iconType: "folder"
     property bool selected: false
     property string sizeMode: "medium"
 
@@ -43,6 +44,38 @@ Item {
                 ctx.reset()
                 ctx.save()
                 ctx.scale(width / 52.0, height / 44.0)
+
+                if (iconRoot.iconType === "settings") {
+                    var cx = 26
+                    var cy = 22
+                    // Outer gear teeth
+                    ctx.fillStyle = "#64748b"
+                    for (var i = 0; i < 8; ++i) {
+                        ctx.save()
+                        ctx.translate(cx, cy)
+                        ctx.rotate(i * Math.PI / 4)
+                        ctx.beginPath()
+                        ctx.roundedRect(-3.5, -18, 7, 6, 2, 2)
+                        ctx.fill()
+                        ctx.restore()
+                    }
+                    // Main gear body
+                    var gearGrad = ctx.createLinearGradient(0, 6, 0, 38)
+                    gearGrad.addColorStop(0, "#e2e8f0")
+                    gearGrad.addColorStop(1, "#94a3b8")
+                    ctx.fillStyle = gearGrad
+                    ctx.beginPath()
+                    ctx.arc(cx, cy, 13.5, 0, Math.PI * 2, false)
+                    ctx.fill()
+
+                    // Inner ring
+                    ctx.fillStyle = "#334155"
+                    ctx.beginPath()
+                    ctx.arc(cx, cy, 5.5, 0, Math.PI * 2, false)
+                    ctx.fill()
+                    ctx.restore()
+                    return
+                }
 
                 // Back folder tab
                 ctx.fillStyle = "#3b82f6"
