@@ -10,14 +10,6 @@ REPO_URL="https://github.com/riyasharavind-dev/os-2.git"
 CACHE_DIR="/var/cache/os-update"
 SRC_DIR="${CACHE_DIR}/os-2"
 
-# Prefer existing user checkout if present so local dev repo stays in sync
-for candidate in /home/*/os-2; do
-    if [[ -d "${candidate}/.git" ]]; then
-        SRC_DIR="${candidate}"
-        break
-    fi
-done
-
 echo "[STAGE:15] Downloading latest OS source from GitHub..."
 mkdir -p "${CACHE_DIR}"
 if [[ ! -d "${SRC_DIR}/.git" ]]; then
