@@ -10,6 +10,9 @@ Rectangle {
     property bool appMenuOpen: false
     property bool contextMenuOpen: false
     property bool filesIconSelected: false
+    property bool systemInfoVisible: false
+    property string iconViewMode: "medium"
+    property string iconSortMode: "name"
     property var filesWindowInstance: null
     property int topZ: 10
 
@@ -59,6 +62,8 @@ Rectangle {
             contextMenuOpen = false
         } else if (appMenuOpen) {
             appMenuOpen = false
+        } else if (systemInfoVisible) {
+            systemInfoVisible = false
         }
     }
 
@@ -97,6 +102,7 @@ Rectangle {
         x: 24
         y: 24
         label: "Files"
+        sizeMode: desktopRoot.iconViewMode
         selected: desktopRoot.filesIconSelected
         onClicked: {
             desktopRoot.filesIconSelected = true
@@ -122,12 +128,102 @@ Rectangle {
         id: contextMenu
         z: 900
         visible: desktopRoot.contextMenuOpen
+        viewMode: desktopRoot.iconViewMode
+        sortMode: desktopRoot.iconSortMode
         onActionTriggered: function(actionId) {
-            if (actionId === "refresh") {
+            if (actionId === "view_large") {
+                desktopRoot.iconViewMode = "large"
+            } else if (actionId === "view_medium") {
+                desktopRoot.iconViewMode = "medium"
+            } else if (actionId === "view_small") {
+                desktopRoot.iconViewMode = "small"
+            } else if (actionId === "sort_name") {
+                desktopRoot.iconSortMode = "name"
+            } else if (actionId === "sort_type") {
+                desktopRoot.iconSortMode = "type"
+            } else if (actionId === "sort_date") {
+                desktopRoot.iconSortMode = "date"
+            } else if (actionId === "refresh") {
                 desktopRoot.refreshDesktop()
+            } else if (actionId === "terminal") {
+                shellController.launchTerminal()
+            } else if (actionId === "system_info") {
+                desktopRoot.systemInfoVisible = true
             }
         }
         onCloseRequested: desktopRoot.contextMenuOpen = false
+    }
+
+    // Minimal System Information dialog
+    Rectangle {
+        id: systemInfoCard
+        z: 920
+        visible: desktopRoot.systemInfoVisible
+        anchors.centerIn: parent
+        width: 340
+        height: sysCol.implicitHeight + 36
+        radius: 14
+
+        gradient: Gradient {
+            orientation: Gradient.Vertical
+            GradientStop { position: 0.0; color: "#F2F6FAFF" }
+            GradientStop { position: 1.0; color: "#E6E4F0FC" }
+        }
+        border.width: 1
+        border.color: "#B3FFFFFF"
+
+        MouseArea {
+            anchors.fill: parent
+        }
+
+        Column {
+            id: sysCol
+            anchors.left: parent.left
+            anchors.right: parent.right
+            anchors.top: parent.top
+            anchors.margins: 18
+            spacing: 12
+
+            Text {
+                text: "System Information"
+                color: "#0f172a"
+                font.pixelSize: 15
+                font.weight: Font.DemiBold
+            }
+
+            Text {
+                width: parent.width
+                text: shellController.systemInfoSummary()
+                color: "#334155"
+                font.pixelSize: 13
+                lineHeight: 1.4
+                wrapMode: Text.WordWrap
+            }
+
+            Rectangle {
+                anchors.right: parent.right
+                width: 72
+                height: 28
+                radius: 7
+                color: sysCloseMouse.containsMouse ? "#0066d6" : "#007aff"
+
+                Text {
+                    anchors.centerIn: parent
+                    text: "Close"
+                    color: "#ffffff"
+                    font.pixelSize: 12
+                    font.weight: Font.Medium
+                }
+
+                MouseArea {
+                    id: sysCloseMouse
+                    anchors.fill: parent
+                    hoverEnabled: true
+                    cursorShape: Qt.PointingHandCursor
+                    onClicked: desktopRoot.systemInfoVisible = false
+                }
+            }
+        }
     }
 
     AppMenu {

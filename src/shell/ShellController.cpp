@@ -5,6 +5,9 @@
 #include <QCoreApplication>
 #include <QDateTime>
 #include <QLocale>
+#include <QProcess>
+#include <QStandardPaths>
+#include <QSysInfo>
 #include <ctime>
 
 namespace os::shell {
@@ -173,6 +176,38 @@ void ShellController::updateSystemClock() {
         dateTimeText_ = formatted;
         emit dateTimeTextChanged();
     }
+}
+
+bool ShellController::launchTerminal() const {
+    const QStringList candidates = {
+        QStringLiteral("x-terminal-emulator"),
+        QStringLiteral("gnome-terminal"),
+        QStringLiteral("konsole"),
+        QStringLiteral("xfce4-terminal"),
+        QStringLiteral("foot"),
+        QStringLiteral("kitty"),
+        QStringLiteral("alacritty"),
+        QStringLiteral("xterm")
+    };
+    for (const QString& term : candidates) {
+        const QString exe = QStandardPaths::findExecutable(term);
+        if (!exe.isEmpty()) {
+            common::Logger::info("ShellController", "Launching terminal: " + exe.toStdString());
+            return QProcess::startDetached(exe, {});
+        }
+    }
+    common::Logger::warn("ShellController", "No terminal emulator found in PATH");
+    return false;
+}
+
+QString ShellController::systemInfoSummary() const {
+    return QStringLiteral("%1\nBase: %2\nKernel: %3 %4\nArchitecture: %5\nHost: %6")
+        .arg(shellConfig_.osName,
+             QSysInfo::prettyProductName(),
+             QSysInfo::kernelType(),
+             QSysInfo::kernelVersion(),
+             QSysInfo::currentCpuArchitecture(),
+             QSysInfo::machineHostName());
 }
 
 } // namespace os::shell

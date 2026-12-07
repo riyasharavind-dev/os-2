@@ -58,6 +58,8 @@ public:
     Q_INVOKABLE void attemptLogin(const QString& username, const QString& password);
     Q_INVOKABLE void clearAuthError();
     Q_INVOKABLE void logout();
+    Q_INVOKABLE bool launchTerminal() const;
+    Q_INVOKABLE QString systemInfoSummary() const;
 
 signals:
     void stageChanged();

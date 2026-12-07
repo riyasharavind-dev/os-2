@@ -8,12 +8,13 @@ Item {
 
     property string label: "Files"
     property bool selected: false
+    property string sizeMode: "medium"
 
     signal clicked()
     signal doubleClicked()
 
-    width: 84
-    height: 92
+    width: sizeMode === "large" ? 104 : (sizeMode === "small" ? 68 : 84)
+    height: sizeMode === "large" ? 112 : (sizeMode === "small" ? 76 : 92)
 
     Rectangle {
         anchors.fill: parent
@@ -31,14 +32,17 @@ Item {
 
         Canvas {
             id: folderCanvas
-            width: 52
-            height: 44
+            width: iconRoot.sizeMode === "large" ? 64 : (iconRoot.sizeMode === "small" ? 40 : 52)
+            height: iconRoot.sizeMode === "large" ? 54 : (iconRoot.sizeMode === "small" ? 34 : 44)
             anchors.horizontalCenter: parent.horizontalCenter
             antialiasing: true
+            onWidthChanged: requestPaint()
 
             onPaint: {
                 var ctx = getContext("2d")
                 ctx.reset()
+                ctx.save()
+                ctx.scale(width / 52.0, height / 44.0)
 
                 // Back folder tab
                 ctx.fillStyle = "#3b82f6"
@@ -68,6 +72,7 @@ Item {
                 ctx.moveTo(7, 14)
                 ctx.lineTo(45, 14)
                 ctx.stroke()
+                ctx.restore()
             }
         }
 
