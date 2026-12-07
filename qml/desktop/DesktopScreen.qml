@@ -11,9 +11,11 @@ Rectangle {
     property bool contextMenuOpen: false
     property bool filesIconSelected: false
     property bool systemInfoVisible: false
+    property bool updateToastVisible: false
     property string iconViewMode: "medium"
     property string iconSortMode: "name"
     property var filesWindowInstance: null
+    property var settingsWindowInstance: null
     property int topZ: 10
 
     function openFilesWindow() {
@@ -42,6 +44,42 @@ Rectangle {
                 win.closeRequested.connect(function() {
                     if (filesWindowInstance === win) {
                         filesWindowInstance = null
+                    }
+                    win.destroy()
+                })
+            }
+        }
+    }
+
+    function openSettingsWindow(sectionId) {
+        var targetSection = sectionId ? sectionId : "update"
+        if (settingsWindowInstance) {
+            settingsWindowInstance.activeSection = targetSection
+            settingsWindowInstance.minimized = false
+            settingsWindowInstance.active = true
+            topZ += 1
+            settingsWindowInstance.z = topZ
+            return
+        }
+        var comp = Qt.createComponent("qrc:/qml/apps/SettingsWindow.qml")
+        if (comp.status === Component.Ready) {
+            var win = comp.createObject(windowLayer, {
+                x: Math.max(40, Math.round((desktopRoot.width - 720) / 2)),
+                y: Math.max(40, Math.round((desktopRoot.height - 480) / 2)),
+                z: ++topZ,
+                active: true,
+                activeSection: targetSection
+            })
+            if (win) {
+                settingsWindowInstance = win
+                win.activated.connect(function() {
+                    topZ += 1
+                    win.z = topZ
+                    win.active = true
+                })
+                win.closeRequested.connect(function() {
+                    if (settingsWindowInstance === win) {
+                        settingsWindowInstance = null
                     }
                     win.destroy()
                 })
@@ -145,6 +183,10 @@ Rectangle {
                 desktopRoot.iconSortMode = "date"
             } else if (actionId === "refresh") {
                 desktopRoot.refreshDesktop()
+            } else if (actionId === "display_settings") {
+                desktopRoot.openSettingsWindow("display")
+            } else if (actionId === "personalize") {
+                desktopRoot.openSettingsWindow("appearance")
             } else if (actionId === "terminal") {
                 shellController.launchTerminal()
             } else if (actionId === "system_info") {
@@ -261,5 +303,28 @@ Rectangle {
         anchors.bottom: parent.bottom
         anchors.rightMargin: 18
         anchors.bottomMargin: 16
+        onControlsClicked: desktopRoot.openSettingsWindow("update")
+    }
+
+    Connections {
+        target: updateChecker
+        function onNewUpdateDetected() {
+            desktopRoot.updateToastVisible = true
+        }
+    }
+
+    UpdateNotification {
+        id: updateNotification
+        z: 940
+        visible: desktopRoot.updateToastVisible
+        anchors.top: parent.top
+        anchors.right: parent.right
+        anchors.topMargin: 18
+        anchors.rightMargin: 18
+        onOpenUpdateSettings: {
+            desktopRoot.updateToastVisible = false
+            desktopRoot.openSettingsWindow("update")
+        }
+        onDismissed: desktopRoot.updateToastVisible = false
     }
 }

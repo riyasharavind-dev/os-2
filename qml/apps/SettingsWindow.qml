@@ -1,0 +1,367 @@
+import QtQuick
+import "../components"
+
+/**
+ * @brief System Settings window built on the reusable Screen component.
+ */
+Screen {
+    id: settingsRoot
+    windowTitle: "Settings"
+    width: 720
+    height: 480
+    minWidth: 520
+    minHeight: 360
+
+    property string activeSection: "update"
+
+    readonly property var sidebarItems: [
+        { id: "display",    label: "Display" },
+        { id: "appearance", label: "Appearance" },
+        { id: "system",     label: "System" },
+        { id: "update",     label: "Update" }
+    ]
+
+    Row {
+        anchors.fill: parent
+
+        // Left Sidebar
+        Rectangle {
+            id: sidebar
+            width: 184
+            height: parent.height
+            color: "#f8fafc"
+
+            Column {
+                anchors.fill: parent
+                anchors.margins: 10
+                spacing: 4
+
+                Repeater {
+                    model: settingsRoot.sidebarItems
+
+                    Rectangle {
+                        width: parent.width
+                        height: 32
+                        radius: 8
+                        readonly property bool isSelected: settingsRoot.activeSection === modelData.id
+                        color: isSelected
+                               ? "#dbeafe"
+                               : (navMouse.containsMouse ? "#e2e8f0" : "transparent")
+
+                        Row {
+                            anchors.verticalCenter: parent.verticalCenter
+                            anchors.left: parent.left
+                            anchors.leftMargin: 10
+                            spacing: 9
+
+                            Rectangle {
+                                width: 8
+                                height: 8
+                                radius: 4
+                                anchors.verticalCenter: parent.verticalCenter
+                                color: parent.parent.isSelected ? "#2563eb" : "#64748b"
+                            }
+
+                            Text {
+                                anchors.verticalCenter: parent.verticalCenter
+                                text: modelData.label
+                                color: parent.parent.isSelected ? "#1e40af" : "#334155"
+                                font.pixelSize: 13
+                                font.weight: parent.parent.isSelected ? Font.DemiBold : Font.Medium
+                            }
+                        }
+
+                        MouseArea {
+                            id: navMouse
+                            anchors.fill: parent
+                            hoverEnabled: true
+                            cursorShape: Qt.PointingHandCursor
+                            onClicked: settingsRoot.activeSection = modelData.id
+                        }
+                    }
+                }
+            }
+
+            Rectangle {
+                anchors.top: parent.top
+                anchors.bottom: parent.bottom
+                anchors.right: parent.right
+                width: 1
+                color: "#e2e8f0"
+            }
+        }
+
+        // Main Content Area
+        Rectangle {
+            width: parent.width - sidebar.width
+            height: parent.height
+            color: "#ffffff"
+
+            // Display Placeholder
+            Column {
+                visible: settingsRoot.activeSection === "display"
+                anchors.fill: parent
+                anchors.margins: 24
+                spacing: 12
+
+                Text {
+                    text: "Display"
+                    color: "#0f172a"
+                    font.pixelSize: 18
+                    font.weight: Font.DemiBold
+                }
+                Text {
+                    text: "Display resolution and scaling configuration will appear here."
+                    color: "#64748b"
+                    font.pixelSize: 13
+                }
+            }
+
+            // Appearance Placeholder
+            Column {
+                visible: settingsRoot.activeSection === "appearance"
+                anchors.fill: parent
+                anchors.margins: 24
+                spacing: 12
+
+                Text {
+                    text: "Appearance"
+                    color: "#0f172a"
+                    font.pixelSize: 18
+                    font.weight: Font.DemiBold
+                }
+                Text {
+                    text: "Wallpaper and theme customization options will appear here."
+                    color: "#64748b"
+                    font.pixelSize: 13
+                }
+            }
+
+            // System Overview
+            Column {
+                visible: settingsRoot.activeSection === "system"
+                anchors.fill: parent
+                anchors.margins: 24
+                spacing: 12
+
+                Text {
+                    text: "System"
+                    color: "#0f172a"
+                    font.pixelSize: 18
+                    font.weight: Font.DemiBold
+                }
+                Rectangle {
+                    width: parent.width
+                    height: sysInfoText.implicitHeight + 24
+                    radius: 10
+                    color: "#f8fafc"
+                    border.width: 1
+                    border.color: "#e2e8f0"
+
+                    Text {
+                        id: sysInfoText
+                        anchors.fill: parent
+                        anchors.margins: 12
+                        text: shellController.systemInfoSummary()
+                        color: "#334155"
+                        font.pixelSize: 13
+                        lineHeight: 1.45
+                        wrapMode: Text.WordWrap
+                    }
+                }
+            }
+
+            // Update Page
+            Flickable {
+                visible: settingsRoot.activeSection === "update"
+                anchors.fill: parent
+                anchors.margins: 24
+                contentWidth: width
+                contentHeight: updateCol.implicitHeight
+                clip: true
+
+                Column {
+                    id: updateCol
+                    width: parent.width
+                    spacing: 16
+
+                    Text {
+                        text: "System Update"
+                        color: "#0f172a"
+                        font.pixelSize: 18
+                        font.weight: Font.DemiBold
+                    }
+
+                    // Status Card
+                    Rectangle {
+                        width: parent.width
+                        height: statusRow.implicitHeight + 28
+                        radius: 12
+                        color: updateChecker.updateAvailable ? "#eff6ff" : "#f8fafc"
+                        border.width: 1
+                        border.color: updateChecker.updateAvailable ? "#bfdbfe" : "#e2e8f0"
+
+                        Row {
+                            id: statusRow
+                            anchors.verticalCenter: parent.verticalCenter
+                            anchors.left: parent.left
+                            anchors.right: parent.right
+                            anchors.margins: 16
+                            spacing: 14
+
+                            Rectangle {
+                                width: 12
+                                height: 12
+                                radius: 6
+                                anchors.verticalCenter: parent.verticalCenter
+                                color: updateChecker.checking
+                                       ? "#94a3b8"
+                                       : (updateChecker.updateAvailable ? "#2563eb" : "#16a34a")
+                            }
+
+                            Column {
+                                width: Math.max(120, parent.width - 170)
+                                spacing: 3
+
+                                Text {
+                                    text: updateChecker.statusText
+                                    color: "#0f172a"
+                                    font.pixelSize: 15
+                                    font.weight: Font.DemiBold
+                                }
+
+                                Text {
+                                    text: "Last checked: " + updateChecker.lastCheckedText
+                                    color: "#64748b"
+                                    font.pixelSize: 12
+                                }
+                            }
+
+                            Rectangle {
+                                anchors.verticalCenter: parent.verticalCenter
+                                width: 132
+                                height: 32
+                                radius: 8
+                                color: updateChecker.checking
+                                       ? "#cbd5e1"
+                                       : (checkMouse.containsMouse ? "#0066d6" : "#007aff")
+
+                                Text {
+                                    anchors.centerIn: parent
+                                    text: updateChecker.checking ? "Checking..." : "Check for Updates"
+                                    color: "#ffffff"
+                                    font.pixelSize: 12
+                                    font.weight: Font.Medium
+                                }
+
+                                MouseArea {
+                                    id: checkMouse
+                                    anchors.fill: parent
+                                    hoverEnabled: true
+                                    enabled: !updateChecker.checking
+                                    cursorShape: Qt.PointingHandCursor
+                                    onClicked: updateChecker.checkForUpdates()
+                                }
+                            }
+                        }
+                    }
+
+                    // Network / Error feedback if any
+                    Text {
+                        visible: updateChecker.errorMessage.length > 0
+                        width: parent.width
+                        wrapMode: Text.WordWrap
+                        text: "Check note: " + updateChecker.errorMessage
+                        color: "#dc2626"
+                        font.pixelSize: 12
+                    }
+
+                    // Version & Commit Details
+                    Rectangle {
+                        width: parent.width
+                        height: detailsCol.implicitHeight + 28
+                        radius: 12
+                        color: "#f8fafc"
+                        border.width: 1
+                        border.color: "#e2e8f0"
+
+                        Column {
+                            id: detailsCol
+                            anchors.left: parent.left
+                            anchors.right: parent.right
+                            anchors.top: parent.top
+                            anchors.margins: 16
+                            spacing: 10
+
+                            Row {
+                                width: parent.width
+                                Text {
+                                    width: 160
+                                    text: "Installed Build"
+                                    color: "#64748b"
+                                    font.pixelSize: 13
+                                }
+                                Text {
+                                    text: "v" + updateChecker.installedVersion +
+                                          " (" + updateChecker.installedCommitShort + ")"
+                                    color: "#0f172a"
+                                    font.pixelSize: 13
+                                    font.weight: Font.Medium
+                                }
+                            }
+
+                            Row {
+                                width: parent.width
+                                Text {
+                                    width: 160
+                                    text: "Latest on GitHub"
+                                    color: "#64748b"
+                                    font.pixelSize: 13
+                                }
+                                Text {
+                                    text: updateChecker.latestCommitShort + " (main)"
+                                    color: "#0f172a"
+                                    font.pixelSize: 13
+                                    font.weight: Font.Medium
+                                }
+                            }
+
+                            Row {
+                                width: parent.width
+                                visible: updateChecker.latestCommitMessage.length > 0
+                                Text {
+                                    width: 160
+                                    text: "Latest Commit"
+                                    color: "#64748b"
+                                    font.pixelSize: 13
+                                }
+                                Text {
+                                    width: Math.max(120, parent.width - 160)
+                                    wrapMode: Text.WordWrap
+                                    text: updateChecker.latestCommitMessage +
+                                          (updateChecker.latestCommitDate.length > 0
+                                           ? "\n" + updateChecker.latestCommitAuthor + " • " +
+                                             updateChecker.latestCommitDate
+                                           : "")
+                                    color: "#334155"
+                                    font.pixelSize: 12
+                                    lineHeight: 1.35
+                                }
+                            }
+                        }
+                    }
+
+                    // Future-ready package delivery note
+                    Text {
+                        width: parent.width
+                        wrapMode: Text.WordWrap
+                        text: "Update delivery is currently in detection-only mode. Future releases will install via signed OS packages with integrity verification and rollback."
+                        color: "#94a3b8"
+                        font.pixelSize: 11
+                        lineHeight: 1.35
+                    }
+                }
+            }
+        }
+    }
+}

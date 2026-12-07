@@ -3,6 +3,7 @@
 #include "FilesController.hpp"
 #include "ShellController.hpp"
 #include "StorageMonitor.hpp"
+#include "UpdateChecker.hpp"
 #include "os/common/Config.hpp"
 #include "os/common/Logger.hpp"
 #include "os/display/DisplayManager.hpp"
@@ -80,12 +81,14 @@ int runUiProcess(int argc,
     os::shell::AppRegistry appRegistry;
     os::shell::StorageMonitor storageMonitor;
     os::shell::FilesController filesController(&storageMonitor);
+    os::shell::UpdateChecker updateChecker(initialStage == QStringLiteral("desktop"));
 
     QQmlApplicationEngine engine;
     engine.rootContext()->setContextProperty("shellController", &controller);
     engine.rootContext()->setContextProperty("appRegistry", &appRegistry);
     engine.rootContext()->setContextProperty("storageMonitor", &storageMonitor);
     engine.rootContext()->setContextProperty("filesController", &filesController);
+    engine.rootContext()->setContextProperty("updateChecker", &updateChecker);
 
     const QUrl url(QStringLiteral("qrc:/qml/Main.qml"));
     QObject::connect(

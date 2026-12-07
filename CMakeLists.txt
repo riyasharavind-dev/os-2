@@ -9,9 +9,22 @@ set(CMAKE_CXX_EXTENSIONS OFF)
 set(CMAKE_AUTOMOC ON)
 set(CMAKE_AUTORCC ON)
 
-find_package(Qt6 REQUIRED COMPONENTS Core Gui Qml Quick)
+find_package(Qt6 REQUIRED COMPONENTS Core Gui Qml Quick Network)
 find_package(PkgConfig REQUIRED)
 pkg_check_modules(LIBDRM REQUIRED IMPORTED_TARGET libdrm)
+
+# Capture installed Git commit at build time for update comparison
+set(OS_BUILD_COMMIT "unknown")
+execute_process(
+    COMMAND git rev-parse HEAD
+    WORKING_DIRECTORY ${CMAKE_CURRENT_SOURCE_DIR}
+    OUTPUT_VARIABLE OS_GIT_COMMIT_RAW
+    OUTPUT_STRIP_TRAILING_WHITESPACE
+    ERROR_QUIET
+)
+if(OS_GIT_COMMIT_RAW)
+    set(OS_BUILD_COMMIT "${OS_GIT_COMMIT_RAW}")
+endif()
 
 # PAM library
 find_library(PAM_LIBRARY pam REQUIRED)
@@ -25,6 +38,8 @@ add_compile_definitions(
     OS_DEFAULT_CONF_PATH="${OS_SYSCONF_DIR}/os.conf"
     OS_DEFAULT_DESKTOP_CONF_PATH="${OS_SYSCONF_DIR}/desktop.conf"
     OS_DEFAULT_DATA_DIR="${OS_DATA_DIR}"
+    OS_BUILD_VERSION="${PROJECT_VERSION}"
+    OS_BUILD_COMMIT="${OS_BUILD_COMMIT}"
 )
 
 # Modular libraries
