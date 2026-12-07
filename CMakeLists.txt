@@ -68,7 +68,13 @@ install(FILES
 install(FILES
     assets/logo.png
     assets/wallpaper.png
+    assets/settings.png
     DESTINATION ${OS_DATA_DIR}/assets
+)
+
+install(FILES
+    config/applications/os-settings.desktop
+    DESTINATION /usr/share/applications
 )
 
 set(OS_SHELL_EXEC_PATH "${CMAKE_INSTALL_PREFIX}/bin/os-shell")

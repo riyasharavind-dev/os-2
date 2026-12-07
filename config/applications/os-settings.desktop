@@ -1,0 +1,8 @@
+[Desktop Entry]
+Type=Application
+Name=Settings
+Comment=System Settings and Updates
+Icon=/usr/share/os/assets/settings.png
+Exec=os-shell --desktop
+X-OS-Internal=settings
+Categories=Settings;System;

@@ -8,19 +8,6 @@ Rectangle {
 
     property var apps: []
     signal closeRequested()
-    signal openSettingsRequested()
-
-    readonly property var combinedApps: {
-        var list = [
-            { name: "Settings", iconUrl: "", exec: "", builtInId: "settings" }
-        ]
-        if (apps && apps.length > 0) {
-            for (var i = 0; i < apps.length; ++i) {
-                list.push(apps[i])
-            }
-        }
-        return list
-    }
 
     radius: 24
 
@@ -61,6 +48,15 @@ Rectangle {
         font.weight: Font.DemiBold
     }
 
+    Text {
+        anchors.centerIn: parent
+        visible: !menuRoot.apps || menuRoot.apps.length === 0
+        text: "No applications installed"
+        color: "#334155"
+        font.pixelSize: 14
+        font.weight: Font.Medium
+    }
+
     Flickable {
         id: gridArea
         anchors.top: headerTitle.bottom
@@ -74,6 +70,7 @@ Rectangle {
         contentWidth: width
         contentHeight: appGrid.implicitHeight
         clip: true
+        visible: menuRoot.apps && menuRoot.apps.length > 0
 
         readonly property int targetCellWidth: 144
         readonly property int colGap: 20
@@ -87,7 +84,7 @@ Rectangle {
             rowSpacing: 24
 
             Repeater {
-                model: menuRoot.combinedApps
+                model: menuRoot.apps
 
                 Item {
                     width: (appGrid.width - (appGrid.columns - 1) * appGrid.columnSpacing) / appGrid.columns
@@ -104,44 +101,6 @@ Rectangle {
                         width: parent.width - 12
                         spacing: 10
 
-                        // Built-in Settings gear icon (64x64)
-                        Canvas {
-                            width: 64
-                            height: 64
-                            anchors.horizontalCenter: parent.horizontalCenter
-                            antialiasing: true
-                            visible: modelData.builtInId === "settings"
-
-                            onPaint: {
-                                var ctx = getContext("2d")
-                                ctx.reset()
-                                var cx = 32
-                                var cy = 32
-                                ctx.fillStyle = "#475569"
-                                for (var i = 0; i < 8; ++i) {
-                                    ctx.save()
-                                    ctx.translate(cx, cy)
-                                    ctx.rotate(i * Math.PI / 4)
-                                    ctx.beginPath()
-                                    ctx.roundedRect(-4.2, -24.5, 8.4, 8.5, 2.5, 2.5)
-                                    ctx.fill()
-                                    ctx.restore()
-                                }
-                                var grad = ctx.createLinearGradient(0, 8, 0, 56)
-                                grad.addColorStop(0, "#f1f5f9")
-                                grad.addColorStop(1, "#94a3b8")
-                                ctx.fillStyle = grad
-                                ctx.beginPath()
-                                ctx.arc(cx, cy, 18.5, 0, Math.PI * 2, false)
-                                ctx.fill()
-
-                                ctx.fillStyle = "#334155"
-                                ctx.beginPath()
-                                ctx.arc(cx, cy, 7.5, 0, Math.PI * 2, false)
-                                ctx.fill()
-                            }
-                        }
-
                         // Fallback monogram tile for apps without a raster icon
                         Rectangle {
                             width: 64
@@ -149,8 +108,7 @@ Rectangle {
                             radius: 16
                             anchors.horizontalCenter: parent.horizontalCenter
                             color: "#2B0f172a"
-                            visible: modelData.builtInId !== "settings" &&
-                                     (!modelData.iconUrl || modelData.iconUrl.length === 0)
+                            visible: !modelData.iconUrl || modelData.iconUrl.length === 0
 
                             Text {
                                 anchors.centerIn: parent
@@ -161,7 +119,7 @@ Rectangle {
                             }
                         }
 
-                        // Installed application icon
+                        // Discovered application icon
                         Image {
                             width: 64
                             height: 64
@@ -189,11 +147,7 @@ Rectangle {
                         hoverEnabled: true
                         cursorShape: Qt.PointingHandCursor
                         onClicked: {
-                            if (modelData.builtInId === "settings") {
-                                menuRoot.openSettingsRequested()
-                            } else if (modelData.exec) {
-                                appRegistry.launch(modelData.exec)
-                            }
+                            appRegistry.launchEntry(modelData)
                             menuRoot.closeRequested()
                         }
                     }

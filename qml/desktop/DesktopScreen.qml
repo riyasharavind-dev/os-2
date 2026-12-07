@@ -304,8 +304,16 @@ Rectangle {
         anchors.leftMargin: 28
         anchors.rightMargin: 28
         anchors.bottomMargin: 66
-        onOpenSettingsRequested: desktopRoot.openSettingsWindow("update")
         onCloseRequested: desktopRoot.appMenuOpen = false
+    }
+
+    Connections {
+        target: appRegistry
+        function onInternalAppRequested(internalId) {
+            if (internalId === "settings") {
+                desktopRoot.openSettingsWindow("update")
+            }
+        }
     }
 
     LauncherButton {
