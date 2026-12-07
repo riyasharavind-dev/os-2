@@ -2,6 +2,7 @@
 #include "os/common/Logger.hpp"
 
 #include <QDateTime>
+#include <QFileInfo>
 #include <QJsonDocument>
 #include <QJsonObject>
 #include <QLocale>
@@ -14,6 +15,7 @@ namespace os::shell {
 namespace {
 constexpr const char* kGitHubCommitsApi =
     "https://api.github.com/repos/riyasharavind-dev/os-2/commits/main";
+constexpr const char* kUpdateHelperPath = "/usr/local/bin/os-apply-update";
 } // namespace
 
 UpdateChecker::UpdateChecker(bool enableAutoCheck, QObject* parent)
@@ -25,13 +27,13 @@ UpdateChecker::UpdateChecker(bool enableAutoCheck, QObject* parent)
             this, &UpdateChecker::handleReply);
 
     if (enableAutoCheck) {
-        // Periodic background check every 5 minutes
-        periodicTimer_.setInterval(300000);
+        // Check every 60 seconds so newly pushed updates trigger a popup promptly
+        periodicTimer_.setInterval(60000);
         connect(&periodicTimer_, &QTimer::timeout, this, &UpdateChecker::checkForUpdates);
         periodicTimer_.start();
 
-        // Initial check shortly after startup
-        QTimer::singleShot(4000, this, &UpdateChecker::checkForUpdates);
+        // Initial check shortly after desktop startup
+        QTimer::singleShot(3000, this, &UpdateChecker::checkForUpdates);
     }
 }
 
@@ -50,6 +52,9 @@ QString UpdateChecker::latestCommitShort() const {
 }
 
 QString UpdateChecker::statusText() const {
+    if (updating_) {
+        return QStringLiteral("Updating OS...");
+    }
     if (checking_) {
         return QStringLiteral("Checking for updates...");
     }
@@ -62,7 +67,7 @@ QString UpdateChecker::statusText() const {
 }
 
 void UpdateChecker::checkForUpdates() {
-    if (checking_) {
+    if (checking_ || updating_) {
         return;
     }
 
@@ -142,6 +147,79 @@ void UpdateChecker::handleReply(QNetworkReply* reply) {
         lastNotifiedCommit_ = sha;
         emit newUpdateDetected();
     }
+}
+
+void UpdateChecker::installUpdate() {
+    if (updating_ || checking_) {
+        return;
+    }
+    if (!QFileInfo::exists(QString::fromLatin1(kUpdateHelperPath))) {
+        errorMessage_ = QStringLiteral("Update helper not installed. Run sudo ./scripts/install.sh once.");
+        emit stateChanged();
+        return;
+    }
+
+    errorMessage_.clear();
+    updating_ = true;
+    updateProgress_ = 0.05;
+    updateStageText_ = QStringLiteral("Preparing update...");
+    emit stateChanged();
+
+    if (installProcess_) {
+        installProcess_->deleteLater();
+        installProcess_ = nullptr;
+    }
+
+    installProcess_ = new QProcess(this);
+    installProcess_->setProcessChannelMode(QProcess::MergedChannels);
+    connect(installProcess_, &QProcess::readyReadStandardOutput,
+            this, &UpdateChecker::handleInstallOutput);
+    connect(installProcess_,
+            QOverload<int, QProcess::ExitStatus>::of(&QProcess::finished),
+            this, &UpdateChecker::handleInstallFinished);
+
+    installProcess_->start(QStringLiteral("sudo"),
+                           {QStringLiteral("-n"), QString::fromLatin1(kUpdateHelperPath)});
+}
+
+void UpdateChecker::handleInstallOutput() {
+    if (!installProcess_) {
+        return;
+    }
+    const QString chunk = QString::fromUtf8(installProcess_->readAllStandardOutput());
+    const QStringList lines = chunk.split('\n', Qt::SkipEmptyParts);
+    for (const QString& rawLine : lines) {
+        const QString line = rawLine.trimmed();
+        if (line.startsWith(QStringLiteral("[STAGE:"))) {
+            const int endBracket = line.indexOf(']');
+            if (endBracket > 7) {
+                bool ok = false;
+                const int pct = line.mid(7, endBracket - 7).toInt(&ok);
+                if (ok) {
+                    updateProgress_ = qBound(0.0, pct / 100.0, 1.0);
+                }
+                updateStageText_ = line.mid(endBracket + 1).trimmed();
+                emit stateChanged();
+            }
+        }
+    }
+}
+
+void UpdateChecker::handleInstallFinished(int exitCode, QProcess::ExitStatus exitStatus) {
+    updating_ = false;
+    if (exitStatus != QProcess::NormalExit || exitCode != 0) {
+        errorMessage_ = QStringLiteral("Update failed (exit %1). Previous OS version preserved.")
+                            .arg(exitCode);
+        updateStageText_.clear();
+        common::Logger::error("UpdateChecker", errorMessage_.toStdString());
+        emit stateChanged();
+        return;
+    }
+
+    updateProgress_ = 1.0;
+    updateStageText_ = QStringLiteral("Update installed.");
+    updateAvailable_ = false;
+    emit stateChanged();
 }
 
 } // namespace os::shell

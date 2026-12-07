@@ -7,9 +7,10 @@ Rectangle {
     id: toastRoot
 
     signal openUpdateSettings()
+    signal updateNowRequested()
     signal dismissed()
 
-    width: 328
+    width: 348
     height: toastCol.implicitHeight + 24
     radius: 14
 
@@ -92,15 +93,15 @@ Rectangle {
             }
 
             Rectangle {
-                width: 106
+                width: 96
                 height: 26
                 radius: 7
-                color: openMouse.containsMouse ? "#0066d6" : "#007aff"
+                color: openMouse.containsMouse ? "#220f172a" : "#140f172a"
 
                 Text {
                     anchors.centerIn: parent
                     text: "Open Settings"
-                    color: "#ffffff"
+                    color: "#0f172a"
                     font.pixelSize: 12
                     font.weight: Font.Medium
                 }
@@ -111,6 +112,29 @@ Rectangle {
                     hoverEnabled: true
                     cursorShape: Qt.PointingHandCursor
                     onClicked: toastRoot.openUpdateSettings()
+                }
+            }
+
+            Rectangle {
+                width: 92
+                height: 26
+                radius: 7
+                color: updateNowMouse.containsMouse ? "#0066d6" : "#007aff"
+
+                Text {
+                    anchors.centerIn: parent
+                    text: "Update Now"
+                    color: "#ffffff"
+                    font.pixelSize: 12
+                    font.weight: Font.Medium
+                }
+
+                MouseArea {
+                    id: updateNowMouse
+                    anchors.fill: parent
+                    hoverEnabled: true
+                    cursorShape: Qt.PointingHandCursor
+                    onClicked: toastRoot.updateNowRequested()
                 }
             }
         }

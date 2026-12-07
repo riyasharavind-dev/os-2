@@ -82,3 +82,9 @@ install(FILES
     ${CMAKE_CURRENT_BINARY_DIR}/os-session.service
     DESTINATION /etc/systemd/system
 )
+
+install(PROGRAMS
+    scripts/apply-update.sh
+    DESTINATION bin
+    RENAME os-apply-update
+)

@@ -220,7 +220,7 @@ Screen {
                             }
 
                             Column {
-                                width: Math.max(120, parent.width - 170)
+                                width: Math.max(120, parent.width - (updateChecker.updateAvailable && !updateChecker.updating ? 302 : 164))
                                 spacing: 3
 
                                 Text {
@@ -231,18 +231,47 @@ Screen {
                                 }
 
                                 Text {
-                                    text: "Last checked: " + updateChecker.lastCheckedText
+                                    text: updateChecker.updating
+                                          ? updateChecker.updateStageText
+                                          : ("Last checked: " + updateChecker.lastCheckedText)
                                     color: "#64748b"
                                     font.pixelSize: 12
+                                    elide: Text.ElideRight
+                                    width: parent.width
+                                }
+                            }
+
+                            Rectangle {
+                                visible: updateChecker.updateAvailable && !updateChecker.updating
+                                anchors.verticalCenter: parent.verticalCenter
+                                width: 128
+                                height: 32
+                                radius: 8
+                                color: installMouse.containsMouse ? "#15803d" : "#16a34a"
+
+                                Text {
+                                    anchors.centerIn: parent
+                                    text: "Download & Update"
+                                    color: "#ffffff"
+                                    font.pixelSize: 12
+                                    font.weight: Font.Medium
+                                }
+
+                                MouseArea {
+                                    id: installMouse
+                                    anchors.fill: parent
+                                    hoverEnabled: true
+                                    cursorShape: Qt.PointingHandCursor
+                                    onClicked: updateChecker.installUpdate()
                                 }
                             }
 
                             Rectangle {
                                 anchors.verticalCenter: parent.verticalCenter
-                                width: 132
+                                width: 126
                                 height: 32
                                 radius: 8
-                                color: updateChecker.checking
+                                color: (updateChecker.checking || updateChecker.updating)
                                        ? "#cbd5e1"
                                        : (checkMouse.containsMouse ? "#0066d6" : "#007aff")
 
@@ -258,10 +287,30 @@ Screen {
                                     id: checkMouse
                                     anchors.fill: parent
                                     hoverEnabled: true
-                                    enabled: !updateChecker.checking
+                                    enabled: !updateChecker.checking && !updateChecker.updating
                                     cursorShape: Qt.PointingHandCursor
                                     onClicked: updateChecker.checkForUpdates()
                                 }
+                            }
+                        }
+                    }
+
+                    // Live download & install progress bar
+                    Rectangle {
+                        visible: updateChecker.updating
+                        width: parent.width
+                        height: 8
+                        radius: 4
+                        color: "#e2e8f0"
+
+                        Rectangle {
+                            width: parent.width * updateChecker.updateProgress
+                            height: parent.height
+                            radius: 4
+                            color: "#007aff"
+
+                            Behavior on width {
+                                NumberAnimation { duration: 220 }
                             }
                         }
                     }

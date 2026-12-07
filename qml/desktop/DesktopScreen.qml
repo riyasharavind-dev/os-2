@@ -342,6 +342,12 @@ Rectangle {
         }
     }
 
+    Component.onCompleted: {
+        if (updateChecker.updateAvailable) {
+            desktopRoot.updateToastVisible = true
+        }
+    }
+
     UpdateNotification {
         id: updateNotification
         z: 940
@@ -353,6 +359,11 @@ Rectangle {
         onOpenUpdateSettings: {
             desktopRoot.updateToastVisible = false
             desktopRoot.openSettingsWindow("update")
+        }
+        onUpdateNowRequested: {
+            desktopRoot.updateToastVisible = false
+            desktopRoot.openSettingsWindow("update")
+            updateChecker.installUpdate()
         }
         onDismissed: desktopRoot.updateToastVisible = false
     }

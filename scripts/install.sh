@@ -44,6 +44,15 @@ if ! head -c 4 /usr/local/bin/os-shell | grep -q $'\x7fELF'; then
 fi
 
 chmod 0755 /usr/local/bin/os-shell
+if [[ -f /usr/local/bin/os-apply-update ]]; then
+    chmod 0755 /usr/local/bin/os-apply-update
+    SUDOERS_FILE="/etc/sudoers.d/os-update"
+    printf '%%sudo ALL=(root) NOPASSWD: /usr/local/bin/os-apply-update\n' > "${SUDOERS_FILE}"
+    chmod 0440 "${SUDOERS_FILE}"
+    if command -v visudo >/dev/null 2>&1; then
+        visudo -cf "${SUDOERS_FILE}" >/dev/null
+    fi
+fi
 chmod 0644 /etc/os/os.conf /etc/os/desktop.conf /etc/pam.d/os-login /etc/systemd/system/os-session.service
 
 echo "[3/5] Preserving existing default target and SSH access..."

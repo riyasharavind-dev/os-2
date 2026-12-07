@@ -30,7 +30,8 @@ systemctl set-default "${PREV_TARGET}"
 
 if [[ "${PURGE}" == "true" ]]; then
     echo "[3/4] Removing installed OS shell files (--purge)..."
-    rm -f /usr/local/bin/os-shell /usr/local/bin/os-display-probe
+    rm -f /usr/local/bin/os-shell /usr/local/bin/os-display-probe /usr/local/bin/os-apply-update
+    rm -f /etc/sudoers.d/os-update
     rm -f /etc/systemd/system/os-session.service
     rm -f /etc/pam.d/os-login
     rm -rf /etc/os /usr/share/os
