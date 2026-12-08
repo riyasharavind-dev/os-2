@@ -44,7 +44,9 @@ D:\os-dev/
 | `searchService` | `os::shell::SearchService` | Modular `ISearchProvider` query engine (apps) |
 | `storageMonitor` | `os::shell::StorageMonitor` | Block/mounted storage monitoring, partition/USB capacity, and `ejectVolume()` |
 | `batteryMonitor` | `os::shell::BatteryMonitor` | Real `/sys/class/power_supply` battery percentage, status, and hardware telemetry |
+| `fileIndexService` | `os::shell::FileIndexService` | Centralized XDG Downloads & single-file smart categorization (`videos`, `music`, `documents`, `pictures`) |
 | `filesController` | `os::shell::FilesController` | File Manager navigation, search, sort, selection, trash, and file operations |
+| `browserController` | `os::shell::BrowserController` | Multi-tab HTTP/HTTPS browser and centralized streaming download manager |
 | `notificationManager` | `os::shell::NotificationManager` | Island preview queue + Notification Center history + action navigation |
 | `userAccounts` | `os::shell::UserAccounts` | Local user discovery (`/etc/passwd`) and avatar resolution |
 | `lockScreenSettings` | `os::shell::LockScreenSettings` | Lock Screen wallpaper & privacy/clock/control persistence |

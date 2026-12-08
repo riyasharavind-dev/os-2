@@ -9,6 +9,10 @@ All notable changes to **Project OS (`os-2`)** are documented in this file.
   - Fixed synthetic face contrast in `biometric_auth_test` (`src/shell/tests/test_biometric_auth.cpp`) so `detectFaceRegion` passes deterministically (`meanEdge >= 3.2`), resolving `Update failed (exit 8): Errors while running CTest`.
   - Hardened `scripts/apply-update.sh` with pre-flight disk space (`>= 256 MB`) and toolchain checks, explicit `Building` (`[STAGE:45]`) and `Testing` (`[STAGE:60]`) phases, `Verifying` (`[STAGE:90]`), and CTest failure surfacing in `UpdateChecker.cpp`.
 ### Added
+- **Native OS Browser & Centralized File Categorization**:
+  - Added `BrowserController` (`src/shell/BrowserController.{hpp,cpp}`), `BrowserWindow.qml`, and `config/applications/os-browser.desktop` with multi-tab browsing, URL/search navigation, and streaming downloads into XDG `Downloads` (`.part` staging, unique filenames, no auto-execution).
+  - Added `FileIndexService` (`src/shell/FileIndexService.{hpp,cpp}`) integrated with `FilesController` so files downloaded once into `Downloads` appear in **Videos**, **Music**, **Documents**, and **Pictures** without physical duplication.
+  - Added `browser_and_index_test` (`src/shell/tests/test_browser_and_index.cpp`) and updated engineering docs.
 - **Windows 11-Style Screen Window & File Manager Redesign**:
   - Redesigned `Screen.qml` (`qml/components/Screen.qml`) with Windows 11 window chrome (left-aligned icon + title, right-aligned Minimize, Maximize/Restore, and red-hover Close caption buttons).
   - Redesigned `FilesWindow.qml` to match Windows 11 File Explorer (Command toolbar, Navigation/Address bar, reused `SearchBar.qml` with `lightStyle: true` scoped to current folder, left navigation pane, and **This PC** view with `Folders (6)` + `Devices and drives`).

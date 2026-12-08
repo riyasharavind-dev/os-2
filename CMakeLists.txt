@@ -78,6 +78,7 @@ install(FILES
 install(FILES
     config/applications/os-settings.desktop
     config/applications/os-files.desktop
+    config/applications/os-browser.desktop
     DESTINATION /usr/share/applications
 )
 

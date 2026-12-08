@@ -2,6 +2,8 @@
 #include "AuthIpc.hpp"
 #include "BatteryMonitor.hpp"
 #include "BiometricAuthManager.hpp"
+#include "BrowserController.hpp"
+#include "FileIndexService.hpp"
 #include "FilesController.hpp"
 #include "LockScreenSettings.hpp"
 #include "NotificationManager.hpp"
@@ -89,7 +91,9 @@ int runUiProcess(int argc,
     os::shell::SearchService searchService(&appRegistry);
     os::shell::StorageMonitor storageMonitor;
     os::shell::BatteryMonitor batteryMonitor;
-    os::shell::FilesController filesController(&storageMonitor);
+    os::shell::FileIndexService fileIndexService;
+    os::shell::FilesController filesController(&storageMonitor, &fileIndexService);
+    os::shell::BrowserController browserController(&fileIndexService, &filesController);
     os::shell::NotificationManager notificationManager;
     os::shell::UserAccounts userAccounts;
     os::shell::LockScreenSettings lockScreenSettings;
@@ -130,7 +134,9 @@ int runUiProcess(int argc,
     engine.rootContext()->setContextProperty("searchService", &searchService);
     engine.rootContext()->setContextProperty("storageMonitor", &storageMonitor);
     engine.rootContext()->setContextProperty("batteryMonitor", &batteryMonitor);
+    engine.rootContext()->setContextProperty("fileIndexService", &fileIndexService);
     engine.rootContext()->setContextProperty("filesController", &filesController);
+    engine.rootContext()->setContextProperty("browserController", &browserController);
     engine.rootContext()->setContextProperty("notificationManager", &notificationManager);
     engine.rootContext()->setContextProperty("userAccounts", &userAccounts);
     engine.rootContext()->setContextProperty("lockScreenSettings", &lockScreenSettings);

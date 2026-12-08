@@ -1,0 +1,8 @@
+[Desktop Entry]
+Type=Application
+Name=Browser
+Comment=Browse the web and download files
+Icon=/usr/share/os/assets/logo.png
+Exec=os-shell --desktop
+X-OS-Internal=browser
+Categories=Network;WebBrowser;

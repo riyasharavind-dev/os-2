@@ -1,4 +1,5 @@
 #include "FilesController.hpp"
+#include "FileIndexService.hpp"
 #include "StorageMonitor.hpp"
 
 #include <QDateTime>
@@ -47,14 +48,31 @@ QString formatPermissions(const QFileInfo& fi) {
 
 } // namespace
 
-FilesController::FilesController(StorageMonitor* storageMonitor, QObject* parent)
+FilesController::FilesController(StorageMonitor* storageMonitor,
+                                 FileIndexService* fileIndex,
+                                 QObject* parent)
     : QObject(parent),
-      storageMonitor_(storageMonitor) {
+      storageMonitor_(storageMonitor),
+      fileIndex_(fileIndex) {
+    if (fileIndex_) {
+        connect(fileIndex_, &FileIndexService::indexChanged, this, [this]() {
+            if (activeSection_ == QStringLiteral("downloads") ||
+                activeSection_ == QStringLiteral("videos") ||
+                activeSection_ == QStringLiteral("music") ||
+                activeSection_ == QStringLiteral("documents") ||
+                activeSection_ == QStringLiteral("pictures")) {
+                refresh();
+            }
+        });
+    }
     selectSection(QStringLiteral("home"));
 }
 
 void FilesController::setHomeRootForTesting(const QString& rootDir) {
     homeRootOverride_ = rootDir;
+    if (fileIndex_) {
+        fileIndex_->setHomeRootForTesting(rootDir);
+    }
     backHistory_.clear();
     forwardHistory_.clear();
     selectedPaths_.clear();
@@ -304,6 +322,9 @@ void FilesController::goUp() {
 }
 
 void FilesController::refresh() {
+    if (fileIndex_) {
+        fileIndex_->refresh();
+    }
     if (activeSection_ == QStringLiteral("storage")) {
         if (storageMonitor_) {
             storageMonitor_->refresh();
@@ -810,6 +831,28 @@ void FilesController::loadDirectory(const QString& path) {
     currentPath_ = path;
     allEntries_.clear();
     filteredEntries_.clear();
+
+    const bool isSmartCategory =
+        fileIndex_ &&
+        (activeSection_ == QStringLiteral("downloads") ||
+         activeSection_ == QStringLiteral("videos") ||
+         activeSection_ == QStringLiteral("music") ||
+         activeSection_ == QStringLiteral("documents") ||
+         activeSection_ == QStringLiteral("pictures")) &&
+        path == resolveSectionPath(activeSection_);
+
+    if (isSmartCategory) {
+        directoryMissing_ = false;
+        const QVariantList indexed = fileIndex_->entriesForCategory(activeSection_);
+        for (const QVariant& v : indexed) {
+            QVariantMap item = v.toMap();
+            const QFileInfo fi(item.value(QStringLiteral("path")).toString());
+            item.insert(QStringLiteral("fileType"), classifyFileType(fi));
+            allEntries_.append(item);
+        }
+        rebuildFilteredEntries();
+        return;
+    }
 
     QDir dir(path);
     if (!dir.exists()) {

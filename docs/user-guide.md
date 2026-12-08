@@ -15,7 +15,8 @@ Welcome to **Project OS**. This guide covers everyday usage of the operating sys
 ## 2. Desktop, Control Panel & Launcher
 - **Unified Bottom Control Panel**: Runs permanently along the bottom edge of the screen. The left side holds the **Launcher** button and icons for currently open or minimized applications; the right side holds Wi-Fi, Controls, **Circular Battery Indicator** (ring + percentage), Notifications, and Date/Time.
 - **Full-Screen App Launcher**: Click the Launcher button at the bottom-left to view all installed apps (including **File Manager** and **Settings**). Use the **Search** bar in the top-left corner to filter apps by name or category.
-- **File Manager**: Browse Home, Desktop, Documents, Downloads, Pictures, Music, Videos, **Trash**, and **Storage / Devices**. Supports Back/Forward/Up navigation, editable address bar, search, Grid/List view, sorting, multi-select (`Ctrl`/`Shift`), drag-and-drop, right-click actions (New Folder, Rename, Copy/Cut/Paste, Move, Trash/Restore, Properties, Open With), and Safe Eject for USB drives.
+- **File Manager**: Browse Home, Desktop, Documents, Downloads, Pictures, Music, Videos, **Trash**, and **This PC**. Downloaded files are stored once in **Downloads** and automatically appear in Videos, Music, Documents, or Pictures without taking extra disk space.
+- **Browser**: Multi-tab web browser with address/search bar, Back/Forward/Reload/Home, and a Downloads drawer that saves files directly to your centralized Downloads folder.
 
 ---
 

@@ -6,6 +6,10 @@ add_executable(os-shell
     BatteryMonitor.hpp
     BiometricAuthManager.cpp
     BiometricAuthManager.hpp
+    BrowserController.cpp
+    BrowserController.hpp
+    FileIndexService.cpp
+    FileIndexService.hpp
     FilesController.cpp
     FilesController.hpp
     LockScreenSettings.cpp
@@ -97,6 +101,8 @@ add_test(NAME biometric_auth_test COMMAND os-biometric-auth-test)
 
 add_executable(os-files-controller-test
     tests/test_files_controller.cpp
+    FileIndexService.cpp
+    FileIndexService.hpp
     FilesController.cpp
     FilesController.hpp
     StorageMonitor.cpp
@@ -135,3 +141,30 @@ target_link_libraries(os-battery-monitor-test
 )
 
 add_test(NAME battery_monitor_test COMMAND os-battery-monitor-test)
+
+add_executable(os-browser-and-index-test
+    tests/test_browser_and_index.cpp
+    BrowserController.cpp
+    BrowserController.hpp
+    FileIndexService.cpp
+    FileIndexService.hpp
+    FilesController.cpp
+    FilesController.hpp
+    StorageMonitor.cpp
+    StorageMonitor.hpp
+)
+
+target_include_directories(os-browser-and-index-test
+    PRIVATE
+        ${CMAKE_CURRENT_SOURCE_DIR}
+        ${CMAKE_SOURCE_DIR}/include
+)
+
+target_link_libraries(os-browser-and-index-test
+    PRIVATE
+        Qt6::Core
+        Qt6::Gui
+        Qt6::Network
+)
+
+add_test(NAME browser_and_index_test COMMAND os-browser-and-index-test)

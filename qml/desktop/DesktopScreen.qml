@@ -17,6 +17,7 @@ Rectangle {
     property string iconSortMode: "name"
     property var filesWindowInstance: null
     property var settingsWindowInstance: null
+    property var browserWindowInstance: null
     property var runningWindows: []
     property int nextWindowId: 1
     property int topZ: 10
@@ -113,8 +114,31 @@ Rectangle {
             if (settingsWindowInstance === win) {
                 settingsWindowInstance = null
             }
+            if (browserWindowInstance === win) {
+                browserWindowInstance = null
+            }
             win.destroy()
         })
+    }
+
+    function openBrowserWindow() {
+        if (browserWindowInstance) {
+            activateWindow(browserWindowInstance)
+            return
+        }
+        var comp = Qt.createComponent("qrc:/qml/apps/BrowserWindow.qml")
+        if (comp.status === Component.Ready) {
+            var win = comp.createObject(windowLayer, {
+                x: Math.max(24, Math.round((windowLayer.width - 920) / 2)),
+                y: Math.max(16, Math.round((windowLayer.height - 580) / 2)),
+                z: ++topZ,
+                active: true
+            })
+            if (win) {
+                browserWindowInstance = win
+                registerWindow(win, "browser")
+            }
+        }
     }
 
     function openFilesWindow(sectionId) {
@@ -401,6 +425,8 @@ Rectangle {
                 desktopRoot.openSettingsWindow("update")
             } else if (internalId === "files") {
                 desktopRoot.openFilesWindow("")
+            } else if (internalId === "browser") {
+                desktopRoot.openBrowserWindow()
             }
         }
         function onAppsChanged() {

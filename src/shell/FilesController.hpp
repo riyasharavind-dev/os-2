@@ -9,6 +9,7 @@
 
 namespace os::shell {
 
+class FileIndexService;
 class StorageMonitor;
 
 /**
@@ -38,7 +39,9 @@ class FilesController : public QObject {
     Q_PROPERTY(QString statusMessage READ statusMessage NOTIFY feedbackChanged)
 
 public:
-    explicit FilesController(StorageMonitor* storageMonitor, QObject* parent = nullptr);
+    explicit FilesController(StorageMonitor* storageMonitor,
+                             FileIndexService* fileIndex = nullptr,
+                             QObject* parent = nullptr);
 
     void setHomeRootForTesting(const QString& rootDir);
 
@@ -124,6 +127,7 @@ private:
     static bool removeRecursive(const QString& path, QString* outError);
 
     StorageMonitor* storageMonitor_ = nullptr;
+    FileIndexService* fileIndex_ = nullptr;
     QString homeRootOverride_;
     QString activeSection_ = QStringLiteral("home");
     QString currentPath_;
