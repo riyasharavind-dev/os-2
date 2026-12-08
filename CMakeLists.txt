@@ -48,6 +48,8 @@ add_subdirectory(src/display)
 add_subdirectory(src/auth)
 add_subdirectory(src/session)
 add_subdirectory(src/wallpaper)
+enable_testing()
+add_subdirectory(src/bootgfx)
 
 # Executables
 add_subdirectory(src/probe)

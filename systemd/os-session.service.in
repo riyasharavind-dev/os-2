@@ -6,7 +6,7 @@ Before=getty@tty1.service
 
 [Service]
 Type=simple
-ExecStartPre=-/bin/sh -c 'if command -v plymouth >/dev/null 2>&1 && plymouth --ping >/dev/null 2>&1; then plymouth quit --retain-splash || true; fi'
+ExecStartPre=-/bin/sh -c 'if [ -f /run/os-boot-renderer.pid ]; then PID=$(cat /run/os-boot-renderer.pid 2>/dev/null); if [ -n "$PID" ] && kill -0 "$PID" 2>/dev/null; then kill -TERM "$PID"; i=0; while kill -0 "$PID" 2>/dev/null && [ $i -lt 20 ]; do sleep 0.1; i=$((i+1)); done; fi; rm -f /run/os-boot-renderer.pid; fi; if command -v plymouth >/dev/null 2>&1 && plymouth --ping >/dev/null 2>&1; then plymouth quit --retain-splash || true; fi'
 ExecStart=@OS_SHELL_EXEC_PATH@
 Restart=always
 RestartSec=2

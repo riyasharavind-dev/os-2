@@ -1,0 +1,21 @@
+#!/bin/sh
+PREREQ="udev"
+prereqs() {
+    echo "$PREREQ"
+}
+
+case "$1" in
+    prereqs)
+        prereqs
+        exit 0
+        ;;
+esac
+
+if ! grep -qw "os_bootgfx=1" /proc/cmdline; then
+    exit 0
+fi
+
+if [ -x /bin/os-boot-renderer ]; then
+    modprobe vmwgfx 2>/dev/null || true
+    /bin/os-boot-renderer --pid-file /run/os-boot-renderer.pid >/dev/null 2>&1 &
+fi

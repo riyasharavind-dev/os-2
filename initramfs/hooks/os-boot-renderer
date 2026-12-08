@@ -1,0 +1,25 @@
+#!/bin/sh
+PREREQ=""
+prereqs() {
+    echo "$PREREQ"
+}
+
+case "$1" in
+    prereqs)
+        prereqs
+        exit 0
+        ;;
+esac
+
+. /usr/share/initramfs-tools/hook-functions
+
+if [ -x /usr/local/bin/os-boot-renderer ]; then
+    copy_exec /usr/local/bin/os-boot-renderer /bin/os-boot-renderer
+fi
+
+if [ -f /etc/os/os.conf ]; then
+    mkdir -p "${DESTDIR}/etc/os"
+    cp -p /etc/os/os.conf "${DESTDIR}/etc/os/os.conf"
+fi
+
+manual_add_modules vmwgfx

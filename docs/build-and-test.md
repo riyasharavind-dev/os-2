@@ -61,6 +61,25 @@ Verify:
 3. Invalid credentials are rejected with inline feedback.
 4. Valid Linux credentials transition to the wallpaper-only Desktop running as the non-root user.
 
+## 4b. Testing & Enabling the Independent Boot Graphics Renderer (`os-boot-renderer`)
+
+1. Run the core unit test and standalone DRM/KMS test (while Plymouth remains as fallback):
+   ```bash
+   ctest --test-dir build --output-on-failure
+   sudo systemctl stop os-session.service
+   sudo /usr/local/bin/os-boot-renderer --test-seconds 4
+   sudo systemctl start os-session.service
+   ```
+2. After verifying the pure black screen + thin white loading bar renders and hands back cleanly to `os-shell`, migrate early boot from Plymouth to `os-boot-renderer`:
+   ```bash
+   sudo ./scripts/enable-boot-renderer.sh
+   sudo reboot
+   ```
+3. To revert to Plymouth fallback at any time:
+   ```bash
+   sudo ./scripts/disable-boot-renderer.sh
+   ```
+
 ## 5. Uninstall & Recovery
 
 ### Normal Uninstall

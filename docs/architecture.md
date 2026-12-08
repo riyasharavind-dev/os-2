@@ -19,5 +19,8 @@
 | `os_auth` | `include/os/auth/PamAuthenticator.hpp` | PAM authentication & RAII session handle |
 | `os_session` | `include/os/session/SessionManager.hpp` | User lookup, `/run/user/<uid>`, PAM session lifecycle, child privilege drop |
 | `os_wallpaper` | `include/os/wallpaper/WallpaperManager.hpp` | Wallpaper file resolution & QML URL |
+| `os_bootgfx_core` | `include/os/bootgfx/BootGraphicsTypes.hpp`, `BootRenderer.hpp` | OS-independent pure-black + white bar boot renderer & animation |
+| `os_bootgfx_drm` | `include/os/bootgfx/DrmDisplayBackend.hpp` | Linux DRM/KMS dumb-buffer display backend for `os-boot-renderer` |
+| `os-boot-renderer` | `src/bootgfx/main.cpp` | Early-boot pure C++ loading renderer with clean DRM handover |
 | `os-display-probe` | `src/probe/main.cpp` | Phase 0 VirtualBox DRM/KMS & input check |
 | `os-shell` | `src/shell/ShellController.hpp`, `main.cpp` | Supervisor + `--greeter` + non-root `--desktop` host |
