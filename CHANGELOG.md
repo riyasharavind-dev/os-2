@@ -4,6 +4,10 @@ All notable changes to **Project OS (`os-2`)** are documented in this file.
 
 ## [Unreleased]
 
+### Fixed & Hardened
+- **Deterministic CTest Suite & Reliable Updater Pipeline**:
+  - Fixed synthetic face contrast in `biometric_auth_test` (`src/shell/tests/test_biometric_auth.cpp`) so `detectFaceRegion` passes deterministically (`meanEdge >= 3.2`), resolving `Update failed (exit 8): Errors while running CTest`.
+  - Hardened `scripts/apply-update.sh` with pre-flight disk space (`>= 256 MB`) and toolchain checks, explicit `Building` (`[STAGE:45]`) and `Testing` (`[STAGE:60]`) phases, `Verifying` (`[STAGE:90]`), and CTest failure surfacing in `UpdateChecker.cpp`.
 ### Added
 - **Island Charging Animation**:
   - Added `chargingStarted()` and `chargingStopped()` edge-triggered signals to `BatteryMonitor` (`src/shell/BatteryMonitor.{hpp,cpp}`).

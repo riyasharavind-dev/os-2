@@ -15,17 +15,28 @@ namespace {
 
 void testStageAndRebootParsing() {
     UpdateChecker checker(false);
-    checker.processInstallLine(QStringLiteral("[STAGE:15] Downloading update..."));
+    checker.processInstallLine(QStringLiteral("[STAGE:20] Downloading update..."));
     assert(checker.phase() == UpdateChecker::Phase::Downloading);
     assert(checker.statusText() == QStringLiteral("Downloading update..."));
 
-    checker.processInstallLine(QStringLiteral("[STAGE:35] Verifying update package and compatibility..."));
+    checker.processInstallLine(QStringLiteral("[STAGE:30] Verifying source and commit..."));
     assert(checker.phase() == UpdateChecker::Phase::Verifying);
     assert(checker.statusText() == QStringLiteral("Verifying update..."));
 
-    checker.processInstallLine(QStringLiteral("[STAGE:80] Installing updated OS binaries and configuration..."));
+    checker.processInstallLine(QStringLiteral("[STAGE:45] Configuring and building OS components..."));
+    assert(checker.phase() == UpdateChecker::Phase::Building);
+    assert(checker.statusText() == QStringLiteral("Building update..."));
+
+    checker.processInstallLine(QStringLiteral("[STAGE:60] Running all automated tests..."));
+    assert(checker.phase() == UpdateChecker::Phase::Testing);
+    assert(checker.statusText() == QStringLiteral("Testing update..."));
+
+    checker.processInstallLine(QStringLiteral("[STAGE:80] Installing verified update..."));
     assert(checker.phase() == UpdateChecker::Phase::Installing);
     assert(checker.statusText() == QStringLiteral("Installing update..."));
+
+    checker.processInstallLine(QStringLiteral("[STAGE:90] Verifying installed components and services..."));
+    assert(checker.phase() == UpdateChecker::Phase::Verifying);
 
     checker.processInstallLine(QStringLiteral("[REBOOT_REQUIRED:1]"));
     assert(checker.rebootRequired());

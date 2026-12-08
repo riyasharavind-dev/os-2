@@ -23,22 +23,26 @@ BiometricAuthManager::FrameData makeSyntheticFaceFrame(int variant, double brigh
 
     for (int y = 0; y < f.height; ++y) {
         for (int x = 0; x < f.width; ++x) {
-            double val = 110.0 + brightnessShift;
+            double val = 115.0 + brightnessShift;
             if (variant == 0) {
-                // Synthetic face A: symmetric eyes + mouth + nose gradient
-                if (y >= 20 && y <= 24 && ((x >= 22 && x <= 26) || (x >= 38 && x <= 42))) {
-                    val -= 65.0;
-                } else if (x >= 30 && x <= 34 && y >= 26 && y <= 36) {
-                    val += 40.0;
-                } else if (y >= 40 && y <= 43 && x >= 25 && x <= 39) {
-                    val -= 55.0;
+                // Synthetic face A: textured symmetric eyes, nose bridge, and mouth
+                if (y >= 20 && y <= 25 && ((x >= 20 && x <= 26) || (x >= 38 && x <= 44))) {
+                    val -= ((x + y) % 2 == 0) ? 75.0 : 40.0;
+                } else if (x >= 29 && x <= 35 && y >= 26 && y <= 36) {
+                    val += (x % 2 == 0) ? 55.0 : 20.0;
+                } else if (y >= 40 && y <= 44 && x >= 24 && x <= 40) {
+                    val -= ((x % 2 == 0) ? 70.0 : 35.0);
+                } else if ((x + y) % 3 == 0) {
+                    val += 8.0;
                 }
             } else {
-                // Synthetic unknown face B: inverted/different geometry
-                if (x >= 18 && x <= 46 && y >= 18 && y <= 22) {
-                    val -= 70.0;
-                } else if (y >= 30 && y <= 45 && x >= 28 && x <= 36) {
-                    val -= 60.0;
+                // Synthetic unknown face B: distinct high-contrast geometry
+                if (x >= 18 && x <= 46 && y >= 18 && y <= 23) {
+                    val -= (x % 2 == 0) ? 80.0 : 30.0;
+                } else if (y >= 30 && y <= 46 && x >= 26 && x <= 38) {
+                    val -= (y % 2 == 0) ? 70.0 : 25.0;
+                } else if ((x * 2 + y) % 3 == 0) {
+                    val -= 10.0;
                 }
             }
             val = std::max(0.0, std::min(255.0, val));

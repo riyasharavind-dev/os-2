@@ -28,11 +28,14 @@ flowchart LR
 ## 3. System Updates & Automatic Reboot (`os-apply-update`)
 
 1. `UpdateChecker` checks GitHub `main` (HTTPS API with `git ls-remote` fallback).
-2. `os-apply-update` (`scripts/apply-update.sh`) logs to `/var/log/os-update.log` under `/run/os-update.lock`:
-   - Downloads `origin/main` into `/var/cache/os-update/os-2`.
-   - Verifies commit SHA (`OS_UPDATE_EXPECTED_COMMIT`), `git fsck`, required files, and build tools.
-   - Builds in `/var/cache/os-update/os-2/build`, runs `ctest`, and verifies ELF binaries.
+2. `os-apply-update` (`scripts/apply-update.sh`) logs to `/var/log/os-update.log` under `/run/os-update.lock` in a strict 10-step sequence:
+   - Checks dependencies (`cmake`, `git`, `c++`, `ctest`) and free disk space (`>= 256 MB`).
+   - Downloads `origin/main` into `/var/cache/os-update/os-2` (`-c safe.directory`).
+   - Verifies commit SHA (`OS_UPDATE_EXPECTED_COMMIT`), `git fsck`, and required source files.
+   - Configures and builds in `/var/cache/os-update/os-2/build` (auto-cleaning stale build caches).
+   - Runs all `ctest --output-on-failure` tests and verifies built ELF binaries before touching the running OS.
    - Snapshots current OS files to `/var/cache/os-update/backup` and installs with `ERR`-trap rollback protection.
+   - Verifies installed binaries, `os-session.service`, PAM config, sudoers, and initramfs.
    - Detects whether reboot is required (`/run/reboot-required` or changes to `src/`, `qml/`, `systemd/`, `initramfs/`, `plymouth/`, `config/`, `CMakeLists.txt`, or update/install scripts).
 3. If reboot is required, writes `/var/lib/os-update/pending-verification` and emits `[REBOOT_REQUIRED:1]`. `UpdateChecker` displays `"Restart required"` → `"Restarting..."` and initiates `systemctl reboot`.
 4. After reboot (`Boot Renderer → Login → Desktop`), `UpdateChecker::verifyPendingUpdateOnBoot()` verifies `OS_BUILD_COMMIT` matches `TARGET_COMMIT`, clears `pending-verification`, writes `last-completed`, and notifies the user.

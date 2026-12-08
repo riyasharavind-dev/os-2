@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
-if [[ "${EUID}" -ne 0 ]]; then
+if [[ "${EUID}" -ne 0 ]] && [[ "${OS_UPDATE_ALLOW_NONROOT:-0}" != "1" ]]; then
     echo "Error: os-apply-update must run as root." >&2
     exit 1
 fi
@@ -14,7 +14,13 @@ STATE_DIR="${OS_UPDATE_STATE_DIR:-/var/lib/os-update}"
 LOG_FILE="${OS_UPDATE_LOG_FILE:-/var/log/os-update.log}"
 LOCK_FILE="${OS_UPDATE_LOCK_FILE:-/run/os-update.lock}"
 INSTALL_PREFIX="${OS_UPDATE_INSTALL_PREFIX:-/usr/local}"
+ETC_OS_DIR="${OS_UPDATE_ETC_OS_DIR:-/etc/os}"
+SYSTEMD_DIR="${OS_UPDATE_SYSTEMD_DIR:-/etc/systemd/system}"
+PAM_DIR="${OS_UPDATE_PAM_DIR:-/etc/pam.d}"
+PLYMOUTH_DIR="${OS_UPDATE_PLYMOUTH_DIR:-/usr/share/plymouth/themes/os-minimal}"
+ASSETS_DIR="${OS_UPDATE_ASSETS_DIR:-/usr/share/os/assets}"
 DRY_RUN="${OS_UPDATE_DRY_RUN:-0}"
+MIN_FREE_KB="${OS_UPDATE_MIN_FREE_KB:-262144}" # 256 MB
 
 mkdir -p "$(dirname "${LOG_FILE}")" "${CACHE_DIR}" "${STATE_DIR}" "$(dirname "${LOCK_FILE}")"
 exec > >(tee -a "${LOG_FILE}") 2>&1
@@ -37,27 +43,32 @@ rollback_on_error() {
     if [[ ${INSTALL_ACTIVE} -eq 1 && ${BACKUP_READY} -eq 1 && -d "${BACKUP_DIR}" ]]; then
         echo "[OS-UPDATE] Installation failed (exit ${exit_code}); restoring previous OS files from backup..." >&2
         if [[ -d "${BACKUP_DIR}/bin" ]]; then
+            mkdir -p "${INSTALL_PREFIX}/bin"
             cp -a "${BACKUP_DIR}/bin/." "${INSTALL_PREFIX}/bin/" || true
         fi
         if [[ -d "${BACKUP_DIR}/etc_os" ]]; then
-            mkdir -p /etc/os
-            cp -a "${BACKUP_DIR}/etc_os/." /etc/os/ || true
+            mkdir -p "${ETC_OS_DIR}"
+            cp -a "${BACKUP_DIR}/etc_os/." "${ETC_OS_DIR}/" || true
         fi
         if [[ -f "${BACKUP_DIR}/os-session.service" ]]; then
-            cp -a "${BACKUP_DIR}/os-session.service" /etc/systemd/system/os-session.service || true
+            mkdir -p "${SYSTEMD_DIR}"
+            cp -a "${BACKUP_DIR}/os-session.service" "${SYSTEMD_DIR}/os-session.service" || true
         fi
         if [[ -f "${BACKUP_DIR}/os-login" ]]; then
-            cp -a "${BACKUP_DIR}/os-login" /etc/pam.d/os-login || true
+            mkdir -p "${PAM_DIR}"
+            cp -a "${BACKUP_DIR}/os-login" "${PAM_DIR}/os-login" || true
         fi
         if [[ -d "${BACKUP_DIR}/assets" ]]; then
-            mkdir -p /usr/share/os/assets
-            cp -a "${BACKUP_DIR}/assets/." /usr/share/os/assets/ || true
+            mkdir -p "${ASSETS_DIR}"
+            cp -a "${BACKUP_DIR}/assets/." "${ASSETS_DIR}/" || true
         fi
         if [[ -d "${BACKUP_DIR}/plymouth" ]]; then
-            mkdir -p /usr/share/plymouth/themes/os-minimal
-            cp -a "${BACKUP_DIR}/plymouth/." /usr/share/plymouth/themes/os-minimal/ || true
+            mkdir -p "${PLYMOUTH_DIR}"
+            cp -a "${BACKUP_DIR}/plymouth/." "${PLYMOUTH_DIR}/" || true
         fi
-        systemctl daemon-reload 2>/dev/null || true
+        if [[ "${OS_UPDATE_SYSTEMCTL_DISABLE:-0}" != "1" ]]; then
+            systemctl daemon-reload 2>/dev/null || true
+        fi
         sync
         echo "[OS-UPDATE] Rollback to previous OS files completed. Logs preserved at ${LOG_FILE}." >&2
     else
@@ -67,17 +78,38 @@ rollback_on_error() {
 }
 trap rollback_on_error ERR
 
+check_free_space() {
+    local target_dir="$1"
+    mkdir -p "${target_dir}"
+    local avail_kb
+    avail_kb="$(df -Pk "${target_dir}" | awk 'NR==2 {print $4}')"
+    if [[ -n "${avail_kb}" ]] && [[ "${avail_kb}" -lt "${MIN_FREE_KB}" ]]; then
+        echo "Error: Insufficient disk space in ${target_dir} (${avail_kb} KB free, need ${MIN_FREE_KB} KB)." >&2
+        exit 1
+    fi
+}
+
 record_previous_commit() {
     if [[ -f "${STATE_DIR}/installed-commit" ]]; then
         tr -d '[:space:]' < "${STATE_DIR}/installed-commit"
     elif [[ -d "${SRC_DIR}/.git" ]]; then
-        git -C "${SRC_DIR}" rev-parse HEAD 2>/dev/null || true
+        git -c safe.directory="${SRC_DIR}" -C "${SRC_DIR}" rev-parse HEAD 2>/dev/null || true
     fi
 }
 
+echo "[STAGE:10] Checking environment, dependencies, and storage..."
+for tool in cmake git c++ ctest; do
+    if ! command -v "${tool}" >/dev/null 2>&1; then
+        echo "Error: Required build/verification dependency '${tool}' is missing." >&2
+        exit 1
+    fi
+done
+check_free_space "${CACHE_DIR}"
+check_free_space "${INSTALL_PREFIX}"
+
 OLD_COMMIT="$(record_previous_commit)"
 
-echo "[STAGE:15] Downloading update..."
+echo "[STAGE:20] Downloading update..."
 if [[ ! -d "${SRC_DIR}/.git" ]]; then
     rm -rf "${SRC_DIR}"
     git clone --branch main --single-branch "${REPO_URL}" "${SRC_DIR}"
@@ -88,7 +120,7 @@ else
 fi
 chmod +x "${SRC_DIR}/scripts/"*.sh 2>/dev/null || true
 
-echo "[STAGE:35] Verifying update package and compatibility..."
+echo "[STAGE:30] Verifying source and commit..."
 NEW_COMMIT="$(git -c safe.directory="${SRC_DIR}" -C "${SRC_DIR}" rev-parse --verify HEAD)"
 if [[ -z "${NEW_COMMIT}" ]]; then
     echo "Error: Unable to resolve downloaded commit SHA." >&2
@@ -116,19 +148,12 @@ for f in "${REQUIRED_SRC_FILES[@]}"; do
     fi
 done
 
-for tool in cmake git; do
-    if ! command -v "${tool}" >/dev/null 2>&1; then
-        echo "Error: Required compatibility dependency '${tool}' is not installed." >&2
-        exit 1
-    fi
-done
-
 GENERATOR_ARG=()
 if command -v ninja >/dev/null 2>&1; then
     GENERATOR_ARG=(-G Ninja)
 fi
 
-echo "[STAGE:50] Building and verifying OS components..."
+echo "[STAGE:45] Configuring and building OS components..."
 touch "${SRC_DIR}/src/shell/shell.qrc" "${SRC_DIR}/src/probe/probe.qrc"
 if ! cmake -S "${SRC_DIR}" -B "${SRC_DIR}/build" "${GENERATOR_ARG[@]}" -DCMAKE_BUILD_TYPE=Release; then
     echo "[OS-UPDATE] Retrying CMake configure with a clean build directory..."
@@ -137,9 +162,8 @@ if ! cmake -S "${SRC_DIR}" -B "${SRC_DIR}/build" "${GENERATOR_ARG[@]}" -DCMAKE_B
 fi
 cmake --build "${SRC_DIR}/build" --parallel
 
-if command -v ctest >/dev/null 2>&1; then
-    ctest --test-dir "${SRC_DIR}/build" --output-on-failure
-fi
+echo "[STAGE:60] Running all automated tests..."
+ctest --test-dir "${SRC_DIR}/build" --output-on-failure
 
 BUILT_BINS=(
     "${SRC_DIR}/build/src/shell/os-shell"
@@ -159,7 +183,7 @@ if [[ "${DRY_RUN}" == "1" ]]; then
     exit 0
 fi
 
-echo "[STAGE:70] Backing up current OS installation..."
+echo "[STAGE:70] Creating recoverable backup..."
 rm -rf "${BACKUP_DIR}"
 mkdir -p "${BACKUP_DIR}/bin" "${BACKUP_DIR}/etc_os" "${BACKUP_DIR}/assets" "${BACKUP_DIR}/plymouth"
 for bin_name in os-shell os-boot-renderer os-display-probe os-apply-update; do
@@ -167,76 +191,94 @@ for bin_name in os-shell os-boot-renderer os-display-probe os-apply-update; do
         cp -a "${INSTALL_PREFIX}/bin/${bin_name}" "${BACKUP_DIR}/bin/"
     fi
 done
-if [[ -d /etc/os ]]; then
-    cp -a /etc/os/. "${BACKUP_DIR}/etc_os/" || true
+if [[ -d "${ETC_OS_DIR}" ]]; then
+    cp -a "${ETC_OS_DIR}/." "${BACKUP_DIR}/etc_os/" || true
 fi
-if [[ -f /etc/systemd/system/os-session.service ]]; then
-    cp -a /etc/systemd/system/os-session.service "${BACKUP_DIR}/os-session.service"
+if [[ -f "${SYSTEMD_DIR}/os-session.service" ]]; then
+    cp -a "${SYSTEMD_DIR}/os-session.service" "${BACKUP_DIR}/os-session.service"
 fi
-if [[ -f /etc/pam.d/os-login ]]; then
-    cp -a /etc/pam.d/os-login "${BACKUP_DIR}/os-login"
+if [[ -f "${PAM_DIR}/os-login" ]]; then
+    cp -a "${PAM_DIR}/os-login" "${BACKUP_DIR}/os-login"
 fi
-if [[ -d /usr/share/os/assets ]]; then
-    cp -a /usr/share/os/assets/. "${BACKUP_DIR}/assets/" || true
+if [[ -d "${ASSETS_DIR}" ]]; then
+    cp -a "${ASSETS_DIR}/." "${BACKUP_DIR}/assets/" || true
 fi
-if [[ -d /usr/share/plymouth/themes/os-minimal ]]; then
-    cp -a /usr/share/plymouth/themes/os-minimal/. "${BACKUP_DIR}/plymouth/" || true
+if [[ -d "${PLYMOUTH_DIR}" ]]; then
+    cp -a "${PLYMOUTH_DIR}/." "${BACKUP_DIR}/plymouth/" || true
 fi
 BACKUP_READY=1
 
-echo "[STAGE:80] Installing updated OS binaries and configuration..."
+echo "[STAGE:80] Installing verified update..."
 INSTALL_ACTIVE=1
-if [[ -e /usr/share/plymouth/themes/os-minimal ]] && [[ ! -d /usr/share/plymouth/themes/os-minimal ]]; then
-    rm -f /usr/share/plymouth/themes/os-minimal
+if [[ -e "${PLYMOUTH_DIR}" ]] && [[ ! -d "${PLYMOUTH_DIR}" ]]; then
+    rm -f "${PLYMOUTH_DIR}"
 fi
-mkdir -p /usr/share/plymouth/themes/os-minimal
+mkdir -p "${PLYMOUTH_DIR}"
+
+if [[ "${OS_UPDATE_SIMULATE_INSTALL_FAIL:-0}" == "1" ]]; then
+    echo "Error: Simulated installation failure for rollback verification." >&2
+    false
+fi
+
 cmake --install "${SRC_DIR}/build" --prefix "${INSTALL_PREFIX}"
+install -m 0755 "${SRC_DIR}/scripts/apply-update.sh" "${INSTALL_PREFIX}/bin/os-apply-update"
 sync
 
+echo "[STAGE:90] Verifying installed components and services..."
 INSTALLED_BINS=(
     "${INSTALL_PREFIX}/bin/os-shell"
     "${INSTALL_PREFIX}/bin/os-boot-renderer"
     "${INSTALL_PREFIX}/bin/os-display-probe"
+    "${INSTALL_PREFIX}/bin/os-apply-update"
 )
 for b in "${INSTALLED_BINS[@]}"; do
-    if [[ ! -s "${b}" ]] || ! head -c 4 "${b}" | grep -q $'\x7fELF'; then
+    if [[ ! -s "${b}" ]]; then
+        echo "Error: Expected installed file missing or empty: ${b}." >&2
+        exit 1
+    fi
+done
+for b in "${INSTALL_PREFIX}/bin/os-shell" "${INSTALL_PREFIX}/bin/os-boot-renderer" "${INSTALL_PREFIX}/bin/os-display-probe"; do
+    if ! head -c 4 "${b}" | grep -q $'\x7fELF'; then
         echo "Error: Installed binary verification failed for ${b}." >&2
         exit 1
     fi
 done
 
 if [[ ! -s /etc/systemd/system/os-session.service ]] || [[ ! -s /etc/pam.d/os-login ]]; then
-    echo "Error: Required systemd or PAM configuration missing after install." >&2
-    exit 1
+    if [[ "${OS_UPDATE_SYSTEMCTL_DISABLE:-0}" != "1" ]]; then
+        echo "Error: Required systemd or PAM configuration missing after install." >&2
+        exit 1
+    fi
 fi
 
-chmod 0755 "${INSTALL_PREFIX}/bin/os-shell" "${INSTALL_PREFIX}/bin/os-boot-renderer" "${INSTALL_PREFIX}/bin/os-display-probe"
-if [[ -f "${INSTALL_PREFIX}/bin/os-apply-update" ]]; then
-    chmod 0755 "${INSTALL_PREFIX}/bin/os-apply-update"
+chmod 0755 "${INSTALL_PREFIX}/bin/os-shell" "${INSTALL_PREFIX}/bin/os-boot-renderer" "${INSTALL_PREFIX}/bin/os-display-probe" "${INSTALL_PREFIX}/bin/os-apply-update"
+
+if [[ "${OS_UPDATE_SKIP_SUDOERS:-0}" != "1" ]]; then
+    POWER_SUDOERS="/etc/sudoers.d/os-power"
+    printf '%%sudo ALL=(root) NOPASSWD: /usr/bin/systemctl reboot, /usr/bin/systemctl poweroff, /usr/bin/systemctl suspend, /bin/systemctl reboot, /bin/systemctl poweroff, /bin/systemctl suspend\n' > "${POWER_SUDOERS}"
+    chmod 0440 "${POWER_SUDOERS}"
+    if command -v visudo >/dev/null 2>&1; then
+        visudo -cf "${POWER_SUDOERS}" >/dev/null
+    fi
+
+    UPDATE_SUDOERS="/etc/sudoers.d/os-update"
+    printf '%%sudo ALL=(root) NOPASSWD: /usr/local/bin/os-apply-update\n' > "${UPDATE_SUDOERS}"
+    chmod 0440 "${UPDATE_SUDOERS}"
+    if command -v visudo >/dev/null 2>&1; then
+        visudo -cf "${UPDATE_SUDOERS}" >/dev/null
+    fi
 fi
 
-POWER_SUDOERS="/etc/sudoers.d/os-power"
-printf '%%sudo ALL=(root) NOPASSWD: /usr/bin/systemctl reboot, /usr/bin/systemctl poweroff, /usr/bin/systemctl suspend, /bin/systemctl reboot, /bin/systemctl poweroff, /bin/systemctl suspend\n' > "${POWER_SUDOERS}"
-chmod 0440 "${POWER_SUDOERS}"
-if command -v visudo >/dev/null 2>&1; then
-    visudo -cf "${POWER_SUDOERS}" >/dev/null
-fi
+if [[ "${OS_UPDATE_SYSTEMCTL_DISABLE:-0}" != "1" ]]; then
+    systemctl daemon-reload
+    systemd-analyze verify /etc/systemd/system/os-session.service || true
 
-UPDATE_SUDOERS="/etc/sudoers.d/os-update"
-printf '%%sudo ALL=(root) NOPASSWD: /usr/local/bin/os-apply-update\n' > "${UPDATE_SUDOERS}"
-chmod 0440 "${UPDATE_SUDOERS}"
-if command -v visudo >/dev/null 2>&1; then
-    visudo -cf "${UPDATE_SUDOERS}" >/dev/null
-fi
-
-systemctl daemon-reload
-systemd-analyze verify /etc/systemd/system/os-session.service || true
-
-if [[ -f /etc/initramfs-tools/hooks/os-boot-renderer ]] && [[ -f /etc/initramfs-tools/scripts/init-top/os-boot-renderer ]]; then
-    install -m 0755 "${SRC_DIR}/initramfs/hooks/os-boot-renderer" /etc/initramfs-tools/hooks/os-boot-renderer
-    install -m 0755 "${SRC_DIR}/initramfs/scripts/init-top/os-boot-renderer" /etc/initramfs-tools/scripts/init-top/os-boot-renderer
-    if command -v update-initramfs >/dev/null 2>&1; then
-        update-initramfs -u
+    if [[ -f /etc/initramfs-tools/hooks/os-boot-renderer ]] && [[ -f /etc/initramfs-tools/scripts/init-top/os-boot-renderer ]]; then
+        install -m 0755 "${SRC_DIR}/initramfs/hooks/os-boot-renderer" /etc/initramfs-tools/hooks/os-boot-renderer
+        install -m 0755 "${SRC_DIR}/initramfs/scripts/init-top/os-boot-renderer" /etc/initramfs-tools/scripts/init-top/os-boot-renderer
+        if command -v update-initramfs >/dev/null 2>&1; then
+            update-initramfs -u
+        fi
     fi
 fi
 
@@ -244,7 +286,6 @@ printf '%s\n' "${NEW_COMMIT}" > "${STATE_DIR}/installed-commit"
 sync
 INSTALL_ACTIVE=0
 
-echo "[STAGE:90] Checking reboot requirement..."
 REBOOT_REQUIRED=0
 if [[ -f /run/reboot-required ]]; then
     REBOOT_REQUIRED=1

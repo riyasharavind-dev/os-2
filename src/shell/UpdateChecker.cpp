@@ -81,10 +81,14 @@ QString UpdateChecker::statusText() const {
         return QStringLiteral("Checking for updates...");
     case Phase::Downloading:
         return QStringLiteral("Downloading update...");
-    case Phase::Verifying:
-        return QStringLiteral("Verifying update...");
+    case Phase::Building:
+        return QStringLiteral("Building update...");
+    case Phase::Testing:
+        return QStringLiteral("Testing update...");
     case Phase::Installing:
         return QStringLiteral("Installing update...");
+    case Phase::Verifying:
+        return QStringLiteral("Verifying update...");
     case Phase::RestartRequired:
         return QStringLiteral("Restart required");
     case Phase::Restarting:
@@ -348,14 +352,20 @@ void UpdateChecker::processInstallLine(const QString& rawLine) {
             const int pct = line.mid(7, endBracket - 7).toInt(&ok);
             if (ok) {
                 updateProgress_ = qBound(0.0, pct / 100.0, 1.0);
-                if (pct < 35) {
+                if (pct < 30) {
                     phase_ = Phase::Downloading;
-                } else if (pct < 70) {
+                } else if (pct < 45) {
                     phase_ = Phase::Verifying;
-                } else if (pct < 95) {
+                } else if (pct < 60) {
+                    phase_ = Phase::Building;
+                } else if (pct < 70) {
+                    phase_ = Phase::Testing;
+                } else if (pct < 90) {
                     phase_ = Phase::Installing;
+                } else if (pct < 95) {
+                    phase_ = Phase::Verifying;
                 } else if (pct < 100) {
-                    phase_ = rebootRequired_ ? Phase::RestartRequired : Phase::Installing;
+                    phase_ = rebootRequired_ ? Phase::RestartRequired : Phase::Verifying;
                 } else {
                     phase_ = rebootRequired_ ? Phase::RestartRequired : Phase::Completed;
                 }
@@ -372,7 +382,10 @@ void UpdateChecker::processInstallLine(const QString& rawLine) {
 
     if (line.contains(QStringLiteral("error:"), Qt::CaseInsensitive) ||
         line.contains(QStringLiteral("Error:"), Qt::CaseSensitive) ||
-        line.contains(QStringLiteral("fatal:"), Qt::CaseInsensitive)) {
+        line.contains(QStringLiteral("fatal:"), Qt::CaseInsensitive) ||
+        line.contains(QStringLiteral("***Failed"), Qt::CaseSensitive) ||
+        line.contains(QStringLiteral("(Failed)"), Qt::CaseSensitive) ||
+        line.contains(QStringLiteral("(Subprocess aborted)"), Qt::CaseSensitive)) {
         lastInstallErrorLine_ = line;
         return;
     }
