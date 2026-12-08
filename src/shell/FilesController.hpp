@@ -1,5 +1,6 @@
 #pragma once
 
+#include <QFileInfo>
 #include <QObject>
 #include <QString>
 #include <QStringList>
@@ -117,7 +118,7 @@ private:
     void rebuildFilteredEntries();
     void setError(const QString& msg);
     void setStatus(const QString& msg);
-    static QString classifyFileType(const class QFileInfo& fi);
+    static QString classifyFileType(const QFileInfo& fi);
     static QString uniqueDestPath(const QString& destDir, const QString& fileName);
     static bool copyRecursive(const QString& src, const QString& dst, QString* outError);
     static bool removeRecursive(const QString& path, QString* outError);

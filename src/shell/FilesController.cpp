@@ -681,7 +681,7 @@ bool FilesController::openFile(const QString& path) {
     if (QDesktopServices::openUrl(QUrl::fromLocalFile(fi.absoluteFilePath()))) {
         return true;
     }
-    if (QProcess::startDetached(QStringLiteral("xdg-open"), {fi.absoluteFilePath()})) {
+    if (QProcess::startDetached(QStringLiteral("xdg-open"), QStringList{fi.absoluteFilePath()})) {
         return true;
     }
     setError(QStringLiteral("No default application available to open '%1'.").arg(fi.fileName()));
