@@ -19,8 +19,8 @@ Rectangle {
     anchors.top: parent ? parent.top : undefined
     anchors.bottom: parent ? parent.bottom : undefined
     anchors.right: parent ? parent.right : undefined
-    anchors.topMargin: 16
-    anchors.bottomMargin: 66
+    anchors.topMargin: 58
+    anchors.bottomMargin: 62
     anchors.rightMargin: open ? 16 : -(width + 24)
 
     Behavior on anchors.rightMargin {

@@ -371,4 +371,16 @@ bool AppRegistry::launchEntry(const QVariantMap& entry) {
     return launch(entry.value(QStringLiteral("exec")).toString());
 }
 
+QString AppRegistry::iconUrlForApp(const QString& appId) const {
+    for (const QVariant& v : apps_) {
+        const QVariantMap m = v.toMap();
+        if (m.value(QStringLiteral("internalId")).toString() == appId ||
+            m.value(QStringLiteral("id")).toString() == appId ||
+            m.value(QStringLiteral("name")).toString().compare(appId, Qt::CaseInsensitive) == 0) {
+            return m.value(QStringLiteral("iconUrl")).toString();
+        }
+    }
+    return {};
+}
+
 } // namespace os::shell

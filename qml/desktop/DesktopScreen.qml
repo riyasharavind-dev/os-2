@@ -17,40 +17,125 @@ Rectangle {
     property string iconSortMode: "name"
     property var filesWindowInstance: null
     property var settingsWindowInstance: null
+    property var runningWindows: []
+    property int nextWindowId: 1
     property int topZ: 10
+
+    function syncRunningWindows() {
+        var next = []
+        for (var i = 0; i < runningWindows.length; ++i) {
+            var item = runningWindows[i]
+            if (!item || !item.windowRef) {
+                continue
+            }
+            next.push({
+                windowId: item.windowId,
+                appId: item.appId,
+                title: item.windowRef.windowTitle,
+                iconUrl: appRegistry.iconUrlForApp(item.appId),
+                windowRef: item.windowRef,
+                active: item.windowRef.active,
+                minimized: item.windowRef.minimized
+            })
+        }
+        runningWindows = next
+    }
+
+    function activateWindow(win) {
+        if (!win) {
+            return
+        }
+        for (var i = 0; i < runningWindows.length; ++i) {
+            var w = runningWindows[i].windowRef
+            if (w && w !== win) {
+                w.active = false
+            }
+        }
+        win.minimized = false
+        win.active = true
+        topZ += 1
+        win.z = topZ
+        syncRunningWindows()
+    }
+
+    function toggleOrFocusWindow(windowId) {
+        for (var i = 0; i < runningWindows.length; ++i) {
+            if (runningWindows[i].windowId === windowId) {
+                var w = runningWindows[i].windowRef
+                if (!w) {
+                    return
+                }
+                if (w.minimized || !w.active) {
+                    activateWindow(w)
+                } else {
+                    w.minimized = true
+                    w.active = false
+                    syncRunningWindows()
+                }
+                return
+            }
+        }
+    }
+
+    function registerWindow(win, appId) {
+        var wid = nextWindowId++
+        var list = runningWindows.slice(0)
+        list.push({
+            windowId: wid,
+            appId: appId,
+            title: win.windowTitle,
+            iconUrl: appRegistry.iconUrlForApp(appId),
+            windowRef: win,
+            active: true,
+            minimized: false
+        })
+        runningWindows = list
+        activateWindow(win)
+
+        win.activated.connect(function() {
+            desktopRoot.activateWindow(win)
+        })
+        win.minimizeRequested.connect(function() {
+            win.active = false
+            desktopRoot.syncRunningWindows()
+        })
+        win.closeRequested.connect(function() {
+            var filtered = []
+            for (var i = 0; i < desktopRoot.runningWindows.length; ++i) {
+                if (desktopRoot.runningWindows[i].windowId !== wid) {
+                    filtered.push(desktopRoot.runningWindows[i])
+                }
+            }
+            desktopRoot.runningWindows = filtered
+            if (filesWindowInstance === win) {
+                filesWindowInstance = null
+            }
+            if (settingsWindowInstance === win) {
+                settingsWindowInstance = null
+            }
+            win.destroy()
+        })
+    }
 
     function openFilesWindow(sectionId) {
         if (sectionId && sectionId.length > 0) {
             filesController.selectSection(sectionId)
         }
         if (filesWindowInstance) {
-            filesWindowInstance.minimized = false
-            filesWindowInstance.active = true
-            topZ += 1
-            filesWindowInstance.z = topZ
+            activateWindow(filesWindowInstance)
             return
         }
         var comp = Qt.createComponent("qrc:/qml/apps/FilesWindow.qml")
         if (comp.status === Component.Ready) {
             var win = comp.createObject(windowLayer, {
-                x: Math.max(40, Math.round((desktopRoot.width - 680) / 2)),
-                y: Math.max(40, Math.round((desktopRoot.height - 440) / 2)),
+                x: Math.max(24, Math.round((windowLayer.width - 780) / 2)),
+                y: Math.max(16, Math.round((windowLayer.height - 500) / 2)),
                 z: ++topZ,
                 active: true
             })
             if (win) {
                 filesWindowInstance = win
-                win.activated.connect(function() {
-                    topZ += 1
-                    win.z = topZ
-                    win.active = true
-                })
-                win.closeRequested.connect(function() {
-                    if (filesWindowInstance === win) {
-                        filesWindowInstance = null
-                    }
-                    win.destroy()
-                })
+                registerWindow(win, "files")
             }
         }
     }
@@ -59,34 +144,21 @@ Rectangle {
         var targetSection = sectionId ? sectionId : "update"
         if (settingsWindowInstance) {
             settingsWindowInstance.activeSection = targetSection
-            settingsWindowInstance.minimized = false
-            settingsWindowInstance.active = true
-            topZ += 1
-            settingsWindowInstance.z = topZ
+            activateWindow(settingsWindowInstance)
             return
         }
         var comp = Qt.createComponent("qrc:/qml/apps/SettingsWindow.qml")
         if (comp.status === Component.Ready) {
             var win = comp.createObject(windowLayer, {
-                x: Math.max(40, Math.round((desktopRoot.width - 720) / 2)),
-                y: Math.max(40, Math.round((desktopRoot.height - 480) / 2)),
+                x: Math.max(24, Math.round((windowLayer.width - 720) / 2)),
+                y: Math.max(16, Math.round((windowLayer.height - 480) / 2)),
                 z: ++topZ,
                 active: true,
                 activeSection: targetSection
             })
             if (win) {
                 settingsWindowInstance = win
-                win.activated.connect(function() {
-                    topZ += 1
-                    win.z = topZ
-                    win.active = true
-                })
-                win.closeRequested.connect(function() {
-                    if (settingsWindowInstance === win) {
-                        settingsWindowInstance = null
-                    }
-                    win.destroy()
-                })
+                registerWindow(win, "settings")
             }
         }
     }
@@ -150,11 +222,11 @@ Rectangle {
         }
     }
 
-    // Desktop icons
+    // Desktop icons (positioned cleanly below Top Bar / Island row)
     DesktopIcon {
         id: filesDesktopIcon
         x: 24
-        y: 24
+        y: 62
         label: "Files"
         iconType: "folder"
         sizeMode: desktopRoot.iconViewMode
@@ -193,10 +265,15 @@ Rectangle {
         }
     }
 
-    // Application windows container
+    // Application windows workspace between Top Control Bar and Bottom Control Bar
     Item {
         id: windowLayer
-        anchors.fill: parent
+        anchors.top: parent.top
+        anchors.bottom: parent.bottom
+        anchors.left: parent.left
+        anchors.right: parent.right
+        anchors.topMargin: 56
+        anchors.bottomMargin: 60
         z: 5
     }
 
@@ -326,39 +403,55 @@ Rectangle {
                 desktopRoot.openFilesWindow("")
             }
         }
-    }
-
-    LauncherButton {
-        id: launcherButton
-        z: 950
-        visible: !desktopRoot.appMenuOpen
-        active: desktopRoot.appMenuOpen
-        anchors.left: parent.left
-        anchors.bottom: parent.bottom
-        anchors.leftMargin: 18
-        anchors.bottomMargin: 16
-        onToggled: {
-            desktopRoot.contextMenuOpen = false
-            if (!desktopRoot.appMenuOpen) {
-                appRegistry.refresh()
-            }
-            desktopRoot.appMenuOpen = !desktopRoot.appMenuOpen
+        function onAppsChanged() {
+            desktopRoot.syncRunningWindows()
         }
     }
 
+    // Top System Control Bar (moved to top-right, alongside top-center Island)
     ControlBar {
         id: controlBar
         z: 950
+        visible: !desktopRoot.appMenuOpen
+        anchors.top: parent.top
         anchors.right: parent.right
-        anchors.bottom: parent.bottom
+        anchors.topMargin: 12
         anchors.rightMargin: 18
-        anchors.bottomMargin: 16
         hasUnreadNotifications: notificationManager.unreadCount > 0
+        onSearchClicked: {
+            desktopRoot.contextMenuOpen = false
+            desktopRoot.notificationCenterOpen = false
+            appRegistry.refresh()
+            desktopRoot.appMenuOpen = true
+        }
         onControlsClicked: desktopRoot.openSettingsWindow("update")
         onBellClicked: {
             desktopRoot.contextMenuOpen = false
             desktopRoot.appMenuOpen = false
             desktopRoot.notificationCenterOpen = !desktopRoot.notificationCenterOpen
+        }
+    }
+
+    // Bottom Control Bar (Launcher + Running Applications)
+    BottomControlBar {
+        id: bottomControlBar
+        z: 950
+        visible: !desktopRoot.appMenuOpen
+        launcherActive: desktopRoot.appMenuOpen
+        runningWindows: desktopRoot.runningWindows
+        anchors.bottom: parent.bottom
+        anchors.horizontalCenter: parent.horizontalCenter
+        anchors.bottomMargin: 14
+        onLauncherClicked: {
+            desktopRoot.contextMenuOpen = false
+            desktopRoot.notificationCenterOpen = false
+            if (!desktopRoot.appMenuOpen) {
+                appRegistry.refresh()
+            }
+            desktopRoot.appMenuOpen = !desktopRoot.appMenuOpen
+        }
+        onWindowClicked: function(windowId) {
+            desktopRoot.toggleOrFocusWindow(windowId)
         }
     }
 
