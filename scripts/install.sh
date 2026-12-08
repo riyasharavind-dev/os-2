@@ -65,6 +65,12 @@ if command -v visudo >/dev/null 2>&1; then
 fi
 chmod 0644 /etc/os/os.conf /etc/os/desktop.conf /etc/pam.d/os-login /etc/systemd/system/os-session.service
 
+mkdir -p /var/lib/os-update
+touch /var/log/os-update.log
+if command -v git >/dev/null 2>&1 && git -C "${ROOT_DIR}" rev-parse --verify HEAD >/dev/null 2>&1; then
+    git -C "${ROOT_DIR}" rev-parse HEAD > /var/lib/os-update/installed-commit
+fi
+
 echo "[3/5] Preserving existing default target and SSH access..."
 TARGET_BACKUP="/etc/os/.previous-default-target"
 if [[ ! -f "${TARGET_BACKUP}" ]]; then

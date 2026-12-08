@@ -37,3 +37,30 @@ target_link_libraries(os-shell
 install(TARGETS os-shell
     RUNTIME DESTINATION bin
 )
+
+add_executable(os-update-checker-test
+    tests/test_update_checker.cpp
+    UpdateChecker.cpp
+    UpdateChecker.hpp
+    ShellController.cpp
+    ShellController.hpp
+)
+
+target_include_directories(os-update-checker-test
+    PRIVATE
+        ${CMAKE_CURRENT_SOURCE_DIR}
+        ${CMAKE_SOURCE_DIR}/include
+)
+
+target_link_libraries(os-update-checker-test
+    PRIVATE
+        os_common
+        os_display
+        os_session
+        os_wallpaper
+        Qt6::Core
+        Qt6::Gui
+        Qt6::Network
+)
+
+add_test(NAME update_checker_test COMMAND os-update-checker-test)

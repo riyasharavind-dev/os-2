@@ -90,12 +90,24 @@ int runUiProcess(int argc,
     os::shell::UserAccounts userAccounts;
     os::shell::LockScreenSettings lockScreenSettings;
     os::shell::UpdateChecker updateChecker(initialStage == QStringLiteral("desktop"));
+    updateChecker.setShellController(&controller);
 
     QObject::connect(&updateChecker, &os::shell::UpdateChecker::newUpdateDetected,
                      &notificationManager, [&notificationManager]() {
         notificationManager.notifyWithAction(
             QStringLiteral("System Update Available"),
             QStringLiteral("A new update is available for your OS."),
+            QStringLiteral("SYSTEM UPDATE"),
+            QStringLiteral("settings"),
+            QStringLiteral("update"));
+    });
+
+    QObject::connect(&updateChecker, &os::shell::UpdateChecker::updateCompletedAfterReboot,
+                     &notificationManager, [&notificationManager, &updateChecker]() {
+        notificationManager.notifyWithAction(
+            QStringLiteral("OS Update Completed"),
+            QStringLiteral("Your OS is now running build %1.")
+                .arg(updateChecker.installedCommitShort()),
             QStringLiteral("SYSTEM UPDATE"),
             QStringLiteral("settings"),
             QStringLiteral("update"));

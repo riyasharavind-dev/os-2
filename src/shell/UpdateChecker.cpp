@@ -1,13 +1,18 @@
 #include "UpdateChecker.hpp"
+#include "ShellController.hpp"
 #include "os/common/Logger.hpp"
 
 #include <QDateTime>
+#include <QDir>
+#include <QFile>
 #include <QFileInfo>
 #include <QJsonDocument>
 #include <QJsonObject>
 #include <QLocale>
 #include <QNetworkReply>
 #include <QNetworkRequest>
+#include <QProcessEnvironment>
+#include <QTextStream>
 #include <QUrl>
 
 namespace os::shell {
@@ -16,10 +21,13 @@ namespace {
 constexpr const char* kGitHubCommitsApi =
     "https://api.github.com/repos/riyasharavind-dev/os-2/commits/main";
 constexpr const char* kUpdateHelperPath = "/usr/local/bin/os-apply-update";
+constexpr const char* kDefaultStateDir = "/var/lib/os-update";
+constexpr const char* kDefaultLogFile = "/var/log/os-update.log";
 } // namespace
 
 UpdateChecker::UpdateChecker(bool enableAutoCheck, QObject* parent)
     : QObject(parent),
+      stateDir_(QString::fromLatin1(kDefaultStateDir)),
       installedVersion_(QStringLiteral(OS_BUILD_VERSION)),
       installedCommit_(QStringLiteral(OS_BUILD_COMMIT)),
       lastCheckedText_(QStringLiteral("Never")) {
@@ -27,6 +35,8 @@ UpdateChecker::UpdateChecker(bool enableAutoCheck, QObject* parent)
             this, &UpdateChecker::handleReply);
 
     if (enableAutoCheck) {
+        QTimer::singleShot(1500, this, &UpdateChecker::verifyPendingUpdateOnBoot);
+
         // Check every 60 seconds so newly pushed updates trigger a popup promptly
         periodicTimer_.setInterval(60000);
         connect(&periodicTimer_, &QTimer::timeout, this, &UpdateChecker::checkForUpdates);
@@ -51,9 +61,35 @@ QString UpdateChecker::latestCommitShort() const {
     return latestCommit_.left(7);
 }
 
+QString UpdateChecker::logFilePath() const {
+    return QString::fromLatin1(kDefaultLogFile);
+}
+
 QString UpdateChecker::statusText() const {
+    switch (phase_) {
+    case Phase::Checking:
+        return QStringLiteral("Checking for updates...");
+    case Phase::Downloading:
+        return QStringLiteral("Downloading update...");
+    case Phase::Verifying:
+        return QStringLiteral("Verifying update...");
+    case Phase::Installing:
+        return QStringLiteral("Installing update...");
+    case Phase::RestartRequired:
+        return QStringLiteral("Restart required");
+    case Phase::Restarting:
+        return QStringLiteral("Restarting...");
+    case Phase::Completed:
+        return QStringLiteral("Update completed");
+    case Phase::Failed:
+        return QStringLiteral("Update failed");
+    case Phase::Idle:
+    default:
+        break;
+    }
+
     if (updating_) {
-        return QStringLiteral("Updating OS...");
+        return QStringLiteral("Installing update...");
     }
     if (checking_) {
         return QStringLiteral("Checking for updates...");
@@ -67,11 +103,12 @@ QString UpdateChecker::statusText() const {
 }
 
 void UpdateChecker::checkForUpdates() {
-    if (checking_ || updating_) {
+    if (checking_ || updating_ || restarting_) {
         return;
     }
 
     checking_ = true;
+    phase_ = Phase::Checking;
     errorMessage_.clear();
     emit stateChanged();
 
@@ -94,6 +131,9 @@ void UpdateChecker::handleReply(QNetworkReply* reply) {
     const int statusCode = reply->attribute(QNetworkRequest::HttpStatusCodeAttribute).toInt();
     if (statusCode == 304) {
         checking_ = false;
+        if (!updating_ && !restarting_) {
+            phase_ = updateCompleted_ ? Phase::Completed : Phase::Idle;
+        }
         errorMessage_.clear();
         emit stateChanged();
         return;
@@ -108,6 +148,10 @@ void UpdateChecker::handleReply(QNetworkReply* reply) {
     }
 
     checking_ = false;
+    if (!updating_ && !restarting_) {
+        phase_ = updateCompleted_ ? Phase::Completed : Phase::Idle;
+    }
+
     const QByteArray etag = reply->rawHeader("ETag");
     if (!etag.isEmpty()) {
         lastEtag_ = QString::fromUtf8(etag);
@@ -152,6 +196,13 @@ void UpdateChecker::handleReply(QNetworkReply* reply) {
                            ? (sha.compare(installedCommit_, Qt::CaseInsensitive) != 0)
                            : true;
 
+    if (updateAvailable_) {
+        updateCompleted_ = false;
+        if (phase_ == Phase::Completed) {
+            phase_ = Phase::Idle;
+        }
+    }
+
     common::Logger::info("UpdateChecker",
                          "Checked main: installed=" + installedCommitShort().toStdString() +
                          ", latest=" + latestCommitShort().toStdString() +
@@ -171,6 +222,9 @@ void UpdateChecker::fallbackGitLsRemote() {
             this, [this, proc](int exitCode, QProcess::ExitStatus exitStatus) {
         proc->deleteLater();
         checking_ = false;
+        if (!updating_ && !restarting_) {
+            phase_ = updateCompleted_ ? Phase::Completed : Phase::Idle;
+        }
 
         if (exitStatus != QProcess::NormalExit || exitCode != 0) {
             errorMessage_ = QStringLiteral("Unable to reach GitHub.");
@@ -193,6 +247,12 @@ void UpdateChecker::fallbackGitLsRemote() {
         updateAvailable_ = knownInstalled
                                ? (sha.compare(installedCommit_, Qt::CaseInsensitive) != 0)
                                : true;
+        if (updateAvailable_) {
+            updateCompleted_ = false;
+            if (phase_ == Phase::Completed) {
+                phase_ = Phase::Idle;
+            }
+        }
 
         emit stateChanged();
         if (updateAvailable_ && lastNotifiedCommit_ != sha) {
@@ -208,10 +268,11 @@ void UpdateChecker::fallbackGitLsRemote() {
 }
 
 void UpdateChecker::installUpdate() {
-    if (updating_ || checking_) {
+    if (updating_ || checking_ || restarting_) {
         return;
     }
     if (!QFileInfo::exists(QString::fromLatin1(kUpdateHelperPath))) {
+        phase_ = Phase::Failed;
         errorMessage_ = QStringLiteral("Update helper not installed. Run sudo ./scripts/install.sh once.");
         emit stateChanged();
         return;
@@ -220,6 +281,10 @@ void UpdateChecker::installUpdate() {
     errorMessage_.clear();
     lastInstallErrorLine_.clear();
     updating_ = true;
+    rebootRequired_ = false;
+    restarting_ = false;
+    updateCompleted_ = false;
+    phase_ = Phase::Downloading;
     updateProgress_ = 0.05;
     updateStageText_ = QStringLiteral("Preparing update...");
     emit stateChanged();
@@ -231,6 +296,13 @@ void UpdateChecker::installUpdate() {
 
     installProcess_ = new QProcess(this);
     installProcess_->setProcessChannelMode(QProcess::MergedChannels);
+
+    QProcessEnvironment env = QProcessEnvironment::systemEnvironment();
+    if (!latestCommit_.isEmpty()) {
+        env.insert(QStringLiteral("OS_UPDATE_EXPECTED_COMMIT"), latestCommit_);
+    }
+    installProcess_->setProcessEnvironment(env);
+
     connect(installProcess_, &QProcess::readyReadStandardOutput,
             this, &UpdateChecker::handleInstallOutput);
     connect(installProcess_,
@@ -241,6 +313,51 @@ void UpdateChecker::installUpdate() {
                            {QStringLiteral("-n"), QString::fromLatin1(kUpdateHelperPath)});
 }
 
+void UpdateChecker::processInstallLine(const QString& rawLine) {
+    const QString line = rawLine.trimmed();
+    if (line.isEmpty()) {
+        return;
+    }
+
+    if (line.startsWith(QStringLiteral("[REBOOT_REQUIRED:"))) {
+        const int endBracket = line.indexOf(']');
+        if (endBracket > 17) {
+            const QString val = line.mid(17, endBracket - 17).trimmed();
+            rebootRequired_ = (val == QStringLiteral("1") ||
+                               val.compare(QStringLiteral("true"), Qt::CaseInsensitive) == 0);
+            emit stateChanged();
+        }
+        return;
+    }
+
+    if (line.startsWith(QStringLiteral("[STAGE:"))) {
+        const int endBracket = line.indexOf(']');
+        if (endBracket > 7) {
+            bool ok = false;
+            const int pct = line.mid(7, endBracket - 7).toInt(&ok);
+            if (ok) {
+                updateProgress_ = qBound(0.0, pct / 100.0, 1.0);
+                if (pct < 35) {
+                    phase_ = Phase::Downloading;
+                } else if (pct < 70) {
+                    phase_ = Phase::Verifying;
+                } else if (pct < 95) {
+                    phase_ = Phase::Installing;
+                } else if (pct < 100) {
+                    phase_ = rebootRequired_ ? Phase::RestartRequired : Phase::Installing;
+                } else {
+                    phase_ = rebootRequired_ ? Phase::RestartRequired : Phase::Completed;
+                }
+            }
+            updateStageText_ = line.mid(endBracket + 1).trimmed();
+            emit stateChanged();
+        }
+        return;
+    }
+
+    lastInstallErrorLine_ = line;
+}
+
 void UpdateChecker::handleInstallOutput() {
     if (!installProcess_) {
         return;
@@ -248,43 +365,141 @@ void UpdateChecker::handleInstallOutput() {
     const QString chunk = QString::fromUtf8(installProcess_->readAllStandardOutput());
     const QStringList lines = chunk.split('\n', Qt::SkipEmptyParts);
     for (const QString& rawLine : lines) {
-        const QString line = rawLine.trimmed();
-        if (line.startsWith(QStringLiteral("[STAGE:"))) {
-            const int endBracket = line.indexOf(']');
-            if (endBracket > 7) {
-                bool ok = false;
-                const int pct = line.mid(7, endBracket - 7).toInt(&ok);
-                if (ok) {
-                    updateProgress_ = qBound(0.0, pct / 100.0, 1.0);
-                }
-                updateStageText_ = line.mid(endBracket + 1).trimmed();
-                emit stateChanged();
-            }
-        } else if (!line.isEmpty()) {
-            lastInstallErrorLine_ = line;
-        }
+        processInstallLine(rawLine);
     }
 }
 
 void UpdateChecker::handleInstallFinished(int exitCode, QProcess::ExitStatus exitStatus) {
     updating_ = false;
     if (exitStatus != QProcess::NormalExit || exitCode != 0) {
+        phase_ = Phase::Failed;
+        rebootRequired_ = false;
+        restarting_ = false;
+        updateCompleted_ = false;
         errorMessage_ = lastInstallErrorLine_.isEmpty()
-                            ? QStringLiteral("Update failed (exit %1). Previous OS version preserved.")
+                            ? QStringLiteral("Update failed (exit %1). Previous OS version preserved. Logs: %2")
                                   .arg(exitCode)
-                            : QStringLiteral("Update failed (exit %1): %2")
+                                  .arg(logFilePath())
+                            : QStringLiteral("Update failed (exit %1): %2 (Logs: %3)")
                                   .arg(exitCode)
-                                  .arg(lastInstallErrorLine_);
-        updateStageText_.clear();
+                                  .arg(lastInstallErrorLine_, logFilePath());
+        updateStageText_ = QStringLiteral("Update failed. Previous OS preserved.");
         common::Logger::error("UpdateChecker", errorMessage_.toStdString());
         emit stateChanged();
         return;
     }
 
+    if (rebootRequired_) {
+        phase_ = Phase::RestartRequired;
+        updateProgress_ = 0.98;
+        updateStageText_ = QStringLiteral("Restart required. Preparing automatic reboot...");
+        emit stateChanged();
+        emit rebootRequested();
+
+        QTimer::singleShot(1500, this, &UpdateChecker::triggerReboot);
+        return;
+    }
+
+    phase_ = Phase::Completed;
     updateProgress_ = 1.0;
-    updateStageText_ = QStringLiteral("Update installed.");
+    updateStageText_ = QStringLiteral("Update completed.");
     updateAvailable_ = false;
+    updateCompleted_ = true;
     emit stateChanged();
+}
+
+void UpdateChecker::triggerReboot() {
+    if (restarting_) {
+        return;
+    }
+    restarting_ = true;
+    phase_ = Phase::Restarting;
+    updateProgress_ = 1.0;
+    updateStageText_ = QStringLiteral("Restarting system...");
+    emit stateChanged();
+
+    QString err;
+    if (rebootCallback_) {
+        err = rebootCallback_();
+    } else if (shellController_) {
+        err = shellController_->executePowerAction(QStringLiteral("reboot"));
+    } else {
+        err = QStringLiteral("No reboot controller available.");
+    }
+
+    if (!err.isEmpty()) {
+        restarting_ = false;
+        phase_ = Phase::RestartRequired;
+        errorMessage_ = QStringLiteral("Update installed, but automatic reboot failed: %1").arg(err);
+        updateStageText_ = QStringLiteral("Restart required. Please restart manually.");
+        common::Logger::error("UpdateChecker", errorMessage_.toStdString());
+        emit stateChanged();
+    }
+}
+
+void UpdateChecker::verifyPendingUpdateOnBoot() {
+    const QString pendingPath = QDir(stateDir_).filePath(QStringLiteral("pending-verification"));
+    QFile pendingFile(pendingPath);
+    if (!pendingFile.exists()) {
+        return;
+    }
+
+    if (!pendingFile.open(QIODevice::ReadOnly | QIODevice::Text)) {
+        return;
+    }
+
+    QString targetCommit;
+    QTextStream in(&pendingFile);
+    while (!in.atEnd()) {
+        const QString line = in.readLine().trimmed();
+        if (line.startsWith(QStringLiteral("TARGET_COMMIT="))) {
+            targetCommit = line.mid(14).trimmed();
+        }
+    }
+    pendingFile.close();
+
+    QFile::remove(pendingPath);
+
+    if (targetCommit.isEmpty()) {
+        return;
+    }
+
+    const bool knownInstalled = !installedCommit_.isEmpty() &&
+                                installedCommit_ != QStringLiteral("unknown");
+    if (knownInstalled && targetCommit.compare(installedCommit_, Qt::CaseInsensitive) == 0) {
+        phase_ = Phase::Completed;
+        updateCompleted_ = true;
+        updateAvailable_ = false;
+        rebootRequired_ = false;
+        restarting_ = false;
+        updateProgress_ = 1.0;
+        errorMessage_.clear();
+        updateStageText_ = QStringLiteral("Update completed successfully (build %1).")
+                               .arg(installedCommitShort());
+
+        const QString completedPath = QDir(stateDir_).filePath(QStringLiteral("last-completed"));
+        QFile completedFile(completedPath);
+        if (completedFile.open(QIODevice::WriteOnly | QIODevice::Text | QIODevice::Truncate)) {
+            QTextStream out(&completedFile);
+            out << "TARGET_COMMIT=" << targetCommit << "\n";
+            out << "VERIFIED_AT=" << QDateTime::currentDateTimeUtc().toString(Qt::ISODate) << "\n";
+        }
+
+        common::Logger::info("UpdateChecker",
+                             "Post-boot update verification succeeded for commit " +
+                             installedCommitShort().toStdString());
+        emit stateChanged();
+        emit updateCompletedAfterReboot();
+    } else {
+        phase_ = Phase::Failed;
+        updateCompleted_ = false;
+        errorMessage_ = QStringLiteral(
+            "System restarted, but expected update (%1) is not active (running %2). Logs: %3")
+                            .arg(targetCommit.left(7), installedCommitShort(), logFilePath());
+        updateStageText_ = QStringLiteral("Post-boot update verification failed.");
+        common::Logger::error("UpdateChecker", errorMessage_.toStdString());
+        emit stateChanged();
+    }
 }
 
 } // namespace os::shell

@@ -6,10 +6,16 @@
 #include <QString>
 #include <QTimer>
 
+#include <functional>
+
 namespace os::shell {
 
+class ShellController;
+
 /**
- * @brief Checks GitHub main for newer OS commits and coordinates safe update installation.
+ * @brief Checks GitHub main for newer OS commits, coordinates safe update
+ *        installation, initiates controlled reboot when required, and verifies
+ *        post-boot completion.
  */
 class UpdateChecker : public QObject {
     Q_OBJECT
@@ -26,11 +32,33 @@ class UpdateChecker : public QObject {
     Q_PROPERTY(bool checking READ checking NOTIFY stateChanged)
     Q_PROPERTY(bool updateAvailable READ updateAvailable NOTIFY stateChanged)
     Q_PROPERTY(bool updating READ updating NOTIFY stateChanged)
+    Q_PROPERTY(bool rebootRequired READ rebootRequired NOTIFY stateChanged)
+    Q_PROPERTY(bool restarting READ restarting NOTIFY stateChanged)
+    Q_PROPERTY(bool updateCompleted READ updateCompleted NOTIFY stateChanged)
     Q_PROPERTY(double updateProgress READ updateProgress NOTIFY stateChanged)
     Q_PROPERTY(QString updateStageText READ updateStageText NOTIFY stateChanged)
+    Q_PROPERTY(QString logFilePath READ logFilePath CONSTANT)
 
 public:
+    enum class Phase {
+        Idle,
+        Checking,
+        Downloading,
+        Verifying,
+        Installing,
+        RestartRequired,
+        Restarting,
+        Completed,
+        Failed
+    };
+    Q_ENUM(Phase)
+
     explicit UpdateChecker(bool enableAutoCheck = true, QObject* parent = nullptr);
+
+    void setShellController(ShellController* controller) { shellController_ = controller; }
+    void setRebootCallback(std::function<QString()> callback) { rebootCallback_ = std::move(callback); }
+    void setStateDir(const QString& dir) { stateDir_ = dir; }
+    void setInstalledCommitForTesting(const QString& commit) { installedCommit_ = commit; }
 
     QString installedVersion() const { return installedVersion_; }
     QString installedCommitShort() const;
@@ -44,15 +72,26 @@ public:
     bool checking() const { return checking_; }
     bool updateAvailable() const { return updateAvailable_; }
     bool updating() const { return updating_; }
+    bool rebootRequired() const { return rebootRequired_; }
+    bool restarting() const { return restarting_; }
+    bool updateCompleted() const { return updateCompleted_; }
     double updateProgress() const { return updateProgress_; }
     QString updateStageText() const { return updateStageText_; }
+    QString logFilePath() const;
+    Phase phase() const { return phase_; }
 
     Q_INVOKABLE void checkForUpdates();
     Q_INVOKABLE void installUpdate();
+    Q_INVOKABLE void triggerReboot();
+
+    void verifyPendingUpdateOnBoot();
+    void processInstallLine(const QString& rawLine);
 
 signals:
     void stateChanged();
     void newUpdateDetected();
+    void updateCompletedAfterReboot();
+    void rebootRequested();
 
 private:
     void handleReply(class QNetworkReply* reply);
@@ -63,7 +102,10 @@ private:
     QNetworkAccessManager networkManager_;
     QTimer periodicTimer_;
     QProcess* installProcess_ = nullptr;
+    ShellController* shellController_ = nullptr;
+    std::function<QString()> rebootCallback_;
 
+    QString stateDir_;
     QString installedVersion_;
     QString installedCommit_;
     QString latestCommit_;
@@ -77,9 +119,13 @@ private:
     QString updateStageText_;
     QString lastInstallErrorLine_;
 
+    Phase phase_ = Phase::Idle;
     bool checking_ = false;
     bool updateAvailable_ = false;
     bool updating_ = false;
+    bool rebootRequired_ = false;
+    bool restarting_ = false;
+    bool updateCompleted_ = false;
     double updateProgress_ = 0.0;
 };
 

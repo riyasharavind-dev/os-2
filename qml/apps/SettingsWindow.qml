@@ -490,9 +490,17 @@ Screen {
                         width: parent.width
                         height: statusRow.implicitHeight + 28
                         radius: 12
-                        color: updateChecker.updateAvailable ? "#eff6ff" : "#f8fafc"
+                        color: updateChecker.restarting || updateChecker.rebootRequired
+                               ? "#fffbeb"
+                               : (updateChecker.updateCompleted
+                                  ? "#f0fdf4"
+                                  : (updateChecker.updateAvailable ? "#eff6ff" : "#f8fafc"))
                         border.width: 1
-                        border.color: updateChecker.updateAvailable ? "#bfdbfe" : "#e2e8f0"
+                        border.color: updateChecker.restarting || updateChecker.rebootRequired
+                                      ? "#fde68a"
+                                      : (updateChecker.updateCompleted
+                                         ? "#bbf7d0"
+                                         : (updateChecker.updateAvailable ? "#bfdbfe" : "#e2e8f0"))
 
                         Row {
                             id: statusRow
@@ -509,11 +517,15 @@ Screen {
                                 anchors.verticalCenter: parent.verticalCenter
                                 color: updateChecker.checking
                                        ? "#94a3b8"
-                                       : (updateChecker.updateAvailable ? "#2563eb" : "#16a34a")
+                                       : (updateChecker.restarting || updateChecker.rebootRequired
+                                          ? "#d97706"
+                                          : (updateChecker.errorMessage.length > 0 && !updateChecker.updating
+                                             ? "#dc2626"
+                                             : (updateChecker.updateAvailable ? "#2563eb" : "#16a34a")))
                             }
 
                             Column {
-                                width: Math.max(120, parent.width - (updateChecker.updateAvailable && !updateChecker.updating ? 302 : 164))
+                                width: Math.max(120, parent.width - (updateChecker.updateAvailable && !updateChecker.updating && !updateChecker.restarting ? 302 : (updateChecker.rebootRequired && !updateChecker.restarting ? 286 : 164)))
                                 spacing: 3
 
                                 Text {
@@ -524,7 +536,7 @@ Screen {
                                 }
 
                                 Text {
-                                    text: updateChecker.updating
+                                    text: (updateChecker.updating || updateChecker.restarting || updateChecker.rebootRequired || updateChecker.updateCompleted) && updateChecker.updateStageText.length > 0
                                           ? updateChecker.updateStageText
                                           : ("Last checked: " + updateChecker.lastCheckedText)
                                     color: "#64748b"
@@ -535,7 +547,32 @@ Screen {
                             }
 
                             Rectangle {
-                                visible: updateChecker.updateAvailable && !updateChecker.updating
+                                visible: updateChecker.rebootRequired && !updateChecker.restarting && !updateChecker.updating
+                                anchors.verticalCenter: parent.verticalCenter
+                                width: 112
+                                height: 32
+                                radius: 8
+                                color: restartNowMouse.containsMouse ? "#b45309" : "#d97706"
+
+                                Text {
+                                    anchors.centerIn: parent
+                                    text: "Restart Now"
+                                    color: "#ffffff"
+                                    font.pixelSize: 12
+                                    font.weight: Font.Medium
+                                }
+
+                                MouseArea {
+                                    id: restartNowMouse
+                                    anchors.fill: parent
+                                    hoverEnabled: true
+                                    cursorShape: Qt.PointingHandCursor
+                                    onClicked: updateChecker.triggerReboot()
+                                }
+                            }
+
+                            Rectangle {
+                                visible: updateChecker.updateAvailable && !updateChecker.updating && !updateChecker.restarting && !updateChecker.rebootRequired
                                 anchors.verticalCenter: parent.verticalCenter
                                 width: 128
                                 height: 32
@@ -564,7 +601,7 @@ Screen {
                                 width: 126
                                 height: 32
                                 radius: 8
-                                color: (updateChecker.checking || updateChecker.updating)
+                                color: (updateChecker.checking || updateChecker.updating || updateChecker.restarting)
                                        ? "#cbd5e1"
                                        : (checkMouse.containsMouse ? "#0066d6" : "#007aff")
 
@@ -580,7 +617,7 @@ Screen {
                                     id: checkMouse
                                     anchors.fill: parent
                                     hoverEnabled: true
-                                    enabled: !updateChecker.checking && !updateChecker.updating
+                                    enabled: !updateChecker.checking && !updateChecker.updating && !updateChecker.restarting
                                     cursorShape: Qt.PointingHandCursor
                                     onClicked: updateChecker.checkForUpdates()
                                 }
@@ -590,7 +627,7 @@ Screen {
 
                     // Live download & install progress bar
                     Rectangle {
-                        visible: updateChecker.updating
+                        visible: updateChecker.updating || updateChecker.restarting
                         width: parent.width
                         height: 8
                         radius: 4
@@ -600,7 +637,7 @@ Screen {
                             width: parent.width * updateChecker.updateProgress
                             height: parent.height
                             radius: 4
-                            color: "#007aff"
+                            color: updateChecker.restarting ? "#d97706" : "#007aff"
 
                             Behavior on width {
                                 NumberAnimation { duration: 220 }
@@ -613,7 +650,7 @@ Screen {
                         visible: updateChecker.errorMessage.length > 0
                         width: parent.width
                         wrapMode: Text.WordWrap
-                        text: "Check note: " + updateChecker.errorMessage
+                        text: updateChecker.errorMessage
                         color: "#dc2626"
                         font.pixelSize: 12
                     }
@@ -693,11 +730,11 @@ Screen {
                         }
                     }
 
-                    // Future-ready package delivery note
+                    // Update log & rollback info
                     Text {
                         width: parent.width
                         wrapMode: Text.WordWrap
-                        text: "Update delivery is currently in detection-only mode. Future releases will install via signed OS packages with integrity verification and rollback."
+                        text: "Updates are verified before installation, with automatic backup restoration on install failure. Logs: " + updateChecker.logFilePath
                         color: "#94a3b8"
                         font.pixelSize: 11
                         lineHeight: 1.35
