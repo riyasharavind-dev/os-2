@@ -5,6 +5,10 @@ All notable changes to **Project OS (`os-2`)** are documented in this file.
 ## [Unreleased]
 
 ### Fixed & Hardened
+- **Authoritative Build, CI Release Gate & Transactional Update Pipeline**:
+  - Fixed `test_browser_and_index.cpp` calling `BrowserController::webEngineEnabled()` without an object instance (`browser.webEngineEnabled()`).
+  - Added unified release-readiness script `scripts/verify-release.sh` (wrapped by `scripts/build.sh`) and `.github/workflows/ci.yml` to run clean CMake builds, `ctest`, `DESTDIR` staged install validation, doc link checks, and simulated rollback tests on every push/PR to `main`.
+  - Extended `scripts/apply-update.sh` backup/rollback to include `/usr/share/applications/os-*.desktop`, guarded `apt-get` auto-provisioning to root runs, and updated `UpdateChecker` to report the exact failing stage in `errorMessage` and `updateStageText` (with `testFailureStageReporting` in `test_update_checker.cpp`).
 - **Qt WebEngine Primary Rendering & Auto-Provisioning**:
   - Updated `scripts/apply-update.sh` (`[STAGE:10]` & `[STAGE:45]`) to install `qt6-webengine-dev` and `qml6-module-qtwebengine-quick` when absent and clear stale `CMakeCache.txt` entries so `OS_HAS_WEBENGINE=1` is enabled instead of falling back to `Qt6::Network` (`Links on Page` + Google's JS redirect stub).
   - Updated `WebEngineTabView.qml` to share `WebEngineProfile::defaultProfile()` across normal tabs (avoiding per-tab `storageName` profile lock conflicts), enable `settings.pluginsEnabled`, and log `LoadFailedStatus` errors; updated `BrowserWindow.qml` to gate the `Links on Page` fallback behind `!browserController.webEngineEnabled` and surface explicit QML `Loader.Error` diagnostics.

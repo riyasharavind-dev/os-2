@@ -88,6 +88,7 @@ public:
 
     void verifyPendingUpdateOnBoot();
     void processInstallLine(const QString& rawLine);
+    void handleInstallFinished(int exitCode, QProcess::ExitStatus exitStatus);
 
 signals:
     void stateChanged();
@@ -99,7 +100,6 @@ private:
     void handleReply(class QNetworkReply* reply);
     void fallbackGitLsRemote();
     void handleInstallOutput();
-    void handleInstallFinished(int exitCode, QProcess::ExitStatus exitStatus);
 
     QNetworkAccessManager networkManager_;
     QTimer periodicTimer_;
@@ -119,6 +119,7 @@ private:
     QString lastNotifiedCommit_;
     QString lastEtag_;
     QString updateStageText_;
+    QString lastStageLabel_;
     QString lastInstallErrorLine_;
 
     Phase phase_ = Phase::Idle;

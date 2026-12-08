@@ -294,6 +294,7 @@ void UpdateChecker::installUpdate() {
     }
 
     errorMessage_.clear();
+    lastStageLabel_.clear();
     lastInstallErrorLine_.clear();
     updating_ = true;
     rebootRequired_ = false;
@@ -371,6 +372,9 @@ void UpdateChecker::processInstallLine(const QString& rawLine) {
                 }
             }
             updateStageText_ = line.mid(endBracket + 1).trimmed();
+            if (!updateStageText_.isEmpty()) {
+                lastStageLabel_ = updateStageText_;
+            }
             emit stateChanged();
         }
         return;
@@ -418,14 +422,21 @@ void UpdateChecker::handleInstallFinished(int exitCode, QProcess::ExitStatus exi
         rebootRequired_ = false;
         restarting_ = false;
         updateCompleted_ = false;
+        const QString stagePrefix = lastStageLabel_.isEmpty()
+                                        ? QStringLiteral("Update failed")
+                                        : QStringLiteral("Failed during '%1'").arg(lastStageLabel_);
         errorMessage_ = lastInstallErrorLine_.isEmpty()
-                            ? QStringLiteral("Update failed (exit %1). Previous OS version preserved. Logs: %2")
+                            ? QStringLiteral("%1 (exit %2). Previous OS version preserved. Logs: %3")
+                                  .arg(stagePrefix)
                                   .arg(exitCode)
                                   .arg(logFilePath())
-                            : QStringLiteral("Update failed (exit %1): %2 — Logs: %3")
+                            : QStringLiteral("%1 (exit %2): %3 — Logs: %4")
+                                  .arg(stagePrefix)
                                   .arg(exitCode)
                                   .arg(lastInstallErrorLine_, logFilePath());
-        updateStageText_ = QStringLiteral("Update failed. Previous OS preserved.");
+        updateStageText_ = lastStageLabel_.isEmpty()
+                               ? QStringLiteral("Update failed. Previous OS preserved.")
+                               : QStringLiteral("Failed during %1 Previous OS preserved.").arg(lastStageLabel_);
         common::Logger::error("UpdateChecker", errorMessage_.toStdString());
         emit stateChanged();
         return;

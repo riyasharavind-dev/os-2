@@ -19,6 +19,7 @@ SYSTEMD_DIR="${OS_UPDATE_SYSTEMD_DIR:-/etc/systemd/system}"
 PAM_DIR="${OS_UPDATE_PAM_DIR:-/etc/pam.d}"
 PLYMOUTH_DIR="${OS_UPDATE_PLYMOUTH_DIR:-/usr/share/plymouth/themes/os-minimal}"
 ASSETS_DIR="${OS_UPDATE_ASSETS_DIR:-/usr/share/os/assets}"
+APPS_DIR="${OS_UPDATE_APPS_DIR:-/usr/share/applications}"
 DRY_RUN="${OS_UPDATE_DRY_RUN:-0}"
 MIN_FREE_KB="${OS_UPDATE_MIN_FREE_KB:-262144}" # 256 MB
 
@@ -66,6 +67,10 @@ rollback_on_error() {
             mkdir -p "${PLYMOUTH_DIR}"
             cp -a "${BACKUP_DIR}/plymouth/." "${PLYMOUTH_DIR}/" || true
         fi
+        if [[ -d "${BACKUP_DIR}/apps" ]]; then
+            mkdir -p "${APPS_DIR}"
+            cp -a "${BACKUP_DIR}/apps/." "${APPS_DIR}/" || true
+        fi
         if [[ "${OS_UPDATE_SYSTEMCTL_DISABLE:-0}" != "1" ]]; then
             systemctl daemon-reload 2>/dev/null || true
         fi
@@ -104,7 +109,7 @@ for tool in cmake git c++ ctest; do
         exit 1
     fi
 done
-if command -v dpkg >/dev/null 2>&1 && command -v apt-get >/dev/null 2>&1; then
+if [[ "${EUID}" -eq 0 ]] && command -v dpkg >/dev/null 2>&1 && command -v apt-get >/dev/null 2>&1; then
     MISSING_PKGS=()
     for pkg in qt6-webengine-dev qml6-module-qtwebengine-quick; do
         if ! dpkg -s "${pkg}" >/dev/null 2>&1; then
@@ -181,6 +186,7 @@ fi
 cmake --build "${SRC_DIR}/build" --parallel
 
 echo "[STAGE:60] Running all automated tests..."
+export QT_QPA_PLATFORM="${QT_QPA_PLATFORM:-offscreen}"
 if ! ctest --test-dir "${SRC_DIR}/build" --output-on-failure; then
     echo "Error: Automated test suite failed during update verification. See ${LOG_FILE}." >&2
     exit 8
@@ -206,7 +212,7 @@ fi
 
 echo "[STAGE:70] Creating recoverable backup..."
 rm -rf "${BACKUP_DIR}"
-mkdir -p "${BACKUP_DIR}/bin" "${BACKUP_DIR}/etc_os" "${BACKUP_DIR}/assets" "${BACKUP_DIR}/plymouth"
+mkdir -p "${BACKUP_DIR}/bin" "${BACKUP_DIR}/etc_os" "${BACKUP_DIR}/assets" "${BACKUP_DIR}/plymouth" "${BACKUP_DIR}/apps"
 for bin_name in os-shell os-boot-renderer os-display-probe os-apply-update; do
     if [[ -f "${INSTALL_PREFIX}/bin/${bin_name}" ]]; then
         cp -a "${INSTALL_PREFIX}/bin/${bin_name}" "${BACKUP_DIR}/bin/"
@@ -227,6 +233,11 @@ fi
 if [[ -d "${PLYMOUTH_DIR}" ]]; then
     cp -a "${PLYMOUTH_DIR}/." "${BACKUP_DIR}/plymouth/" || true
 fi
+for desktop_file in "${APPS_DIR}"/os-*.desktop; do
+    if [[ -f "${desktop_file}" ]]; then
+        cp -a "${desktop_file}" "${BACKUP_DIR}/apps/" || true
+    fi
+done
 BACKUP_READY=1
 
 echo "[STAGE:80] Installing verified update..."

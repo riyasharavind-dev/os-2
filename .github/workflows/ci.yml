@@ -1,0 +1,66 @@
+name: Release Readiness CI
+
+on:
+  push:
+    branches: [ main ]
+  pull_request:
+    branches: [ main ]
+
+jobs:
+  build-test-verify:
+    runs-on: ubuntu-24.04
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Install Qt6, WebEngine, and OS build dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y \
+            cmake ninja-build pkg-config g++ \
+            qt6-base-dev qt6-declarative-dev \
+            qt6-webengine-dev qml6-module-qtwebengine-quick \
+            libdrm-dev libpam0g-dev libsystemd-dev
+
+      - name: Run authoritative clean build, CTest, staged install, and doc checks
+        run: |
+          chmod +x scripts/verify-release.sh scripts/build.sh scripts/apply-update.sh
+          ./scripts/verify-release.sh --clean
+
+      - name: Verify update rollback on simulated install failure
+        run: |
+          TMP_ROOT="$(mktemp -d)"
+          mkdir -p "${TMP_ROOT}/cache/os-2" "${TMP_ROOT}/state" "${TMP_ROOT}/prefix/bin" \
+                   "${TMP_ROOT}/etc_os" "${TMP_ROOT}/systemd" "${TMP_ROOT}/pam" \
+                   "${TMP_ROOT}/assets" "${TMP_ROOT}/plymouth" "${TMP_ROOT}/apps"
+          cp -a . "${TMP_ROOT}/cache/os-2/"
+          git -C "${TMP_ROOT}/cache/os-2" config user.email "ci@project-os.local"
+          git -C "${TMP_ROOT}/cache/os-2" config user.name "CI"
+          printf 'PREVIOUS_OS_BIN' > "${TMP_ROOT}/prefix/bin/os-shell"
+          chmod +x "${TMP_ROOT}/prefix/bin/os-shell"
+
+          set +e
+          OS_UPDATE_ALLOW_NONROOT=1 \
+          OS_UPDATE_REPO_URL="${PWD}" \
+          OS_UPDATE_CACHE_DIR="${TMP_ROOT}/cache" \
+          OS_UPDATE_STATE_DIR="${TMP_ROOT}/state" \
+          OS_UPDATE_LOG_FILE="${TMP_ROOT}/update.log" \
+          OS_UPDATE_LOCK_FILE="${TMP_ROOT}/update.lock" \
+          OS_UPDATE_INSTALL_PREFIX="${TMP_ROOT}/prefix" \
+          OS_UPDATE_ETC_OS_DIR="${TMP_ROOT}/etc_os" \
+          OS_UPDATE_SYSTEMD_DIR="${TMP_ROOT}/systemd" \
+          OS_UPDATE_PAM_DIR="${TMP_ROOT}/pam" \
+          OS_UPDATE_PLYMOUTH_DIR="${TMP_ROOT}/plymouth" \
+          OS_UPDATE_ASSETS_DIR="${TMP_ROOT}/assets" \
+          OS_UPDATE_APPS_DIR="${TMP_ROOT}/apps" \
+          OS_UPDATE_SYSTEMCTL_DISABLE=1 \
+          OS_UPDATE_SKIP_SUDOERS=1 \
+          OS_UPDATE_SIMULATE_INSTALL_FAIL=1 \
+          ./scripts/apply-update.sh
+          RC=$?
+          set -e
+
+          test "${RC}" -ne 0
+          grep -q 'PREVIOUS_OS_BIN' "${TMP_ROOT}/prefix/bin/os-shell"
+          rm -rf "${TMP_ROOT}"

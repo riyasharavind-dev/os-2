@@ -138,6 +138,18 @@ void testRebootCallbackHandling() {
     CHECK(failingChecker.errorMessage().contains(QStringLiteral("Permission denied")));
 }
 
+void testFailureStageReporting() {
+    UpdateChecker checker(false);
+    checker.processInstallLine(QStringLiteral("[STAGE:60] Running all automated tests..."));
+    checker.processInstallLine(QStringLiteral("CHECK failed at test_browser_and_index.cpp:138"));
+    checker.handleInstallFinished(8, QProcess::NormalExit);
+    CHECK(checker.phase() == UpdateChecker::Phase::Failed);
+    CHECK(checker.errorMessage().contains(QStringLiteral("Running all automated tests...")));
+    CHECK(checker.errorMessage().contains(QStringLiteral("exit 8")));
+    CHECK(checker.errorMessage().contains(QStringLiteral("CHECK failed")));
+    CHECK(checker.updateStageText().contains(QStringLiteral("Previous OS preserved")));
+}
+
 } // namespace
 
 int main(int argc, char** argv) {
@@ -146,6 +158,7 @@ int main(int argc, char** argv) {
     testPostBootVerificationSuccess();
     testPostBootVerificationMismatch();
     testRebootCallbackHandling();
+    testFailureStageReporting();
     std::cout << "test_update_checker: all assertions passed\n";
     return 0;
 }

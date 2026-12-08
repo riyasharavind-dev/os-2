@@ -133,9 +133,9 @@ int main(int argc, char** argv) {
     CHECK(browser.resolveNavigationTarget(QStringLiteral("https://www.youtube.com")) == QStringLiteral("https://www.youtube.com"));
     CHECK(browser.resolveNavigationTarget(QStringLiteral("example.com")) == QStringLiteral("https://example.com"));
 #if defined(OS_HAS_WEBENGINE) && OS_HAS_WEBENGINE
-    CHECK(BrowserController::webEngineEnabled());
+    CHECK(browser.webEngineEnabled());
 #else
-    CHECK(!BrowserController::webEngineEnabled());
+    CHECK(!browser.webEngineEnabled());
 #endif
 
     const QString ddgUrl = BrowserController::buildSearchUrl(QStringLiteral("c++ qt6 & cmake"), QStringLiteral("duckduckgo"));

@@ -25,20 +25,42 @@ flowchart LR
 
 ---
 
-## 3. System Updates & Automatic Reboot (`os-apply-update`)
+## 3. System Updates, CI Gate & Transactional Rollback (`os-apply-update`)
 
-1. `UpdateChecker` checks GitHub `main` (HTTPS API with `git ls-remote` fallback).
-2. `os-apply-update` (`scripts/apply-update.sh`) logs to `/var/log/os-update.log` under `/run/os-update.lock` in a strict 10-step sequence:
-   - Checks dependencies (`cmake`, `git`, `c++`, `ctest`) and free disk space (`>= 256 MB`).
-   - Downloads `origin/main` into `/var/cache/os-update/os-2` (`-c safe.directory`).
-   - Verifies commit SHA (`OS_UPDATE_EXPECTED_COMMIT`), `git fsck`, and required source files.
-   - Configures and builds in `/var/cache/os-update/os-2/build` (auto-cleaning stale build caches).
-   - Runs all `ctest --output-on-failure` tests and verifies built ELF binaries before touching the running OS.
-   - Snapshots current OS files to `/var/cache/os-update/backup` and installs with `ERR`-trap rollback protection.
-   - Verifies installed binaries, `os-session.service`, PAM config, sudoers, and initramfs.
-   - Detects whether reboot is required (`/run/reboot-required` or changes to `src/`, `qml/`, `systemd/`, `initramfs/`, `plymouth/`, `config/`, `CMakeLists.txt`, or update/install scripts).
-3. If reboot is required, writes `/var/lib/os-update/pending-verification` and emits `[REBOOT_REQUIRED:1]`. `UpdateChecker` displays `"Restart required"` → `"Restarting..."` and initiates `systemctl reboot`.
-4. After reboot (`Boot Renderer → Login → Desktop`), `UpdateChecker::verifyPendingUpdateOnBoot()` verifies `OS_BUILD_COMMIT` matches `TARGET_COMMIT`, clears `pending-verification`, writes `last-completed`, and notifies the user.
+1. **Authoritative Build & CI Release Gate (`.github/workflows/ci.yml`, `scripts/verify-release.sh`)**:
+   - Every push/PR to `main` runs `./scripts/verify-release.sh --clean` on Ubuntu 24.04 with Qt6 + `qt6-webengine-dev` + `qml6-module-qtwebengine-quick`, verifying:
+     - Required source, service (`os-session.service.in`), PAM (`os-login`), `.desktop`, Plymouth, and asset files.
+     - Clean CMake `Release` configure & full compilation.
+     - Complete `ctest --output-on-failure` execution (`QT_QPA_PLATFORM=offscreen`).
+     - Staged `DESTDIR` installation (`cmake --install`) and `systemd` unit `ExecStart` validation.
+     - Relative Markdown link integrity across `README.md`, `CHANGELOG.md`, and `docs/**/*.md`.
+     - Simulated install-failure rollback verification of `scripts/apply-update.sh`.
+   - `./scripts/build.sh` wraps `./scripts/verify-release.sh` so local development and CI use the exact same pipeline.
+2. **Update Discovery & Transactional Execution**:
+   - `UpdateChecker` checks GitHub `main` (HTTPS API with `git ls-remote` fallback) and tracks `Checking`, `Downloading`, `Verifying`, `Building`, `Testing`, `Installing`, `RestartRequired`, `Restarting`, `Completed`, and `Failed`.
+   - `os-apply-update` (`scripts/apply-update.sh`) runs under `/run/os-update.lock`, logs to `/var/log/os-update.log`, and executes:
+     1. **Environment & Dependencies (`[STAGE:10]`)**: Verifies `cmake`, `git`, `c++`, `ctest`, disk space (`>= 256 MB`), and installs `qt6-webengine-dev` / `qml6-module-qtwebengine-quick` if missing.
+     2. **Download (`[STAGE:20]`)**: Fetches `origin/main` into `/var/cache/os-update/os-2` without touching user data (`/home/*`).
+     3. **Source & Commit Verification (`[STAGE:30]`)**: Verifies `OS_UPDATE_EXPECTED_COMMIT`, `git fsck`, and required files.
+     4. **Build (`[STAGE:45]`)**: Clears stale `Qt6WebEngineQuick` `NOTFOUND` caches, configures `Release`, and compiles all targets.
+     5. **Test (`[STAGE:60]`)**: Runs `ctest --output-on-failure` and verifies built ELF binaries (`os-shell`, `os-boot-renderer`, `os-display-probe`). Never skips tests or ignores non-zero exit codes.
+     6. **Backup (`[STAGE:70]`)**: Snapshots `/usr/local/bin/*`, `/etc/os/*`, `os-session.service`, `/etc/pam.d/os-login`, `/usr/share/os/assets/*`, `/usr/share/plymouth/themes/os-minimal/*`, and `/usr/share/applications/os-*.desktop` into `/var/cache/os-update/backup`.
+     7. **Install (`[STAGE:80]`)**: Installs via `cmake --install` under an `ERR` trap that automatically restores the backup if any installation or post-install check fails.
+     8. **Final Verification (`[STAGE:90]`)**: Validates installed ELF binaries, systemd unit (`systemd-analyze verify`), PAM config, sudoers (`visudo -cf`), and initramfs hooks, then commits `installed-commit`.
+     9. **Controlled Reboot (`[STAGE:95]` / `[STAGE:100]`)**: Requests reboot only when core binaries, QML, systemd, initramfs, Plymouth, config, or build scripts changed.
+   - If any stage fails, `UpdateChecker` surfaces the exact failing stage name, error line, exit code, and `/var/log/os-update.log` path, and never reboots into a partially installed OS.
+3. **Post-Boot Verification**:
+   - After reboot (`Boot Renderer → Login → Desktop`), `UpdateChecker::verifyPendingUpdateOnBoot()` verifies `OS_BUILD_COMMIT` matches `TARGET_COMMIT`, clears `pending-verification`, writes `last-completed`, and notifies the user.
+
+### Release Checklist & Troubleshooting
+
+- **Before Pushing to `main`**:
+  1. Run `./scripts/verify-release.sh --clean` on Linux (or confirm GitHub Actions **Release Readiness CI** passes on the PR/commit).
+  2. Verify no header/implementation mismatches, uninitialized pointers, or stale `CMakeCache.txt` entries remain.
+- **Common Update Failures**:
+  - *Build or CTest failure (`exit 8`)*: Running OS was untouched; inspect `/var/log/os-update.log` for the exact failing compiler line or `CHECK failed` assertion.
+  - *Install failure (`[STAGE:80]`/`[STAGE:90]`)*: `rollback_on_error` automatically restores `/usr/local/bin/*`, `/etc/os/*`, systemd/PAM, assets, Plymouth, and `.desktop` entries.
+  - *Dry-run / Rollback test*: Run `OS_UPDATE_ALLOW_NONROOT=1 OS_UPDATE_DRY_RUN=1 ./scripts/apply-update.sh` (with isolated `OS_UPDATE_*` paths) to validate without modifying the system.
 
 ---
 

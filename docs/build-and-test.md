@@ -7,8 +7,7 @@
 ```bash
 cd ~/os-2
 git pull origin main
-./scripts/build.sh
-ctest --test-dir build --output-on-failure
+./scripts/verify-release.sh --clean   # or ./scripts/build.sh
 sudo ./scripts/install.sh
 sudo systemctl restart os-session.service
 ```
