@@ -10,6 +10,7 @@ Item {
 
     property string iconName: ""
     property color iconColor: "#0f172a"
+    property bool hasBadge: false
     property bool hovered: mouseArea.containsMouse
 
     signal clicked()
@@ -114,8 +115,41 @@ Item {
                 ctx.beginPath()
                 ctx.arc(12.8, 13.0, 1.7, 0, Math.PI * 2, false)
                 ctx.fill()
+            } else if (iconRoot.iconName === "bell") {
+                ctx.lineWidth = 1.65
+                // Bell dome & flare
+                ctx.beginPath()
+                ctx.moveTo(4.0, 13.0)
+                ctx.lineTo(14.0, 13.0)
+                ctx.moveTo(5.0, 13.0)
+                ctx.lineTo(5.4, 8.2)
+                ctx.arc(9.0, 8.2, 3.6, Math.PI, 0, false)
+                ctx.lineTo(13.0, 13.0)
+                ctx.stroke()
+
+                // Clapper
+                ctx.beginPath()
+                ctx.arc(9.0, 14.5, 1.3, 0, Math.PI, false)
+                ctx.stroke()
+
+                // Top knob
+                ctx.beginPath()
+                ctx.arc(9.0, 3.5, 0.9, 0, Math.PI * 2, false)
+                ctx.fill()
             }
         }
+    }
+
+    Rectangle {
+        visible: iconRoot.hasBadge
+        width: 6
+        height: 6
+        radius: 3
+        color: "#007aff"
+        anchors.top: parent.top
+        anchors.right: parent.right
+        anchors.topMargin: 3
+        anchors.rightMargin: 3
     }
 
     MouseArea {

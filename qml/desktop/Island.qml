@@ -1,7 +1,7 @@
 import QtQuick
 
 /**
- * @brief Always-visible top-center Island pill for centralized OS notifications.
+ * @brief Always-visible top-center pure-black Island pill for centralized notifications.
  */
 Rectangle {
     id: islandRoot
@@ -9,40 +9,23 @@ Rectangle {
     property real maxWidth: 480
     readonly property bool active: notificationManager.hasNotification
 
-    height: active ? Math.max(38, notifRow.implicitHeight + 14) : 28
+    height: active ? Math.max(40, notifRow.implicitHeight + 16) : 28
     width: active
            ? Math.min(maxWidth, Math.max(240, notifRow.implicitWidth + 32))
-           : 132
+           : 126
     radius: height / 2
 
-    color: "#EB0B0F17"
-    border.width: 1
-    border.color: active ? "#4D60A5FA" : "#2EFFFFFF"
+    color: "#000000"
+    border.width: 0
 
-    // Idle state: compact pill
-    Row {
-        anchors.centerIn: parent
-        spacing: 8
-        visible: !islandRoot.active
-
-        Rectangle {
-            width: 6
-            height: 6
-            radius: 3
-            anchors.verticalCenter: parent.verticalCenter
-            color: "#64748b"
-        }
-
-        Text {
-            anchors.verticalCenter: parent.verticalCenter
-            text: shellController.osName
-            color: "#cbd5e1"
-            font.pixelSize: 11
-            font.weight: Font.Medium
-        }
+    Behavior on width {
+        NumberAnimation { duration: 180; easing.type: Easing.OutCubic }
+    }
+    Behavior on height {
+        NumberAnimation { duration: 180; easing.type: Easing.OutCubic }
     }
 
-    // Active notification state
+    // Active notification preview (idle state has zero text or decorations)
     Row {
         id: notifRow
         anchors.centerIn: parent
@@ -99,6 +82,17 @@ Rectangle {
                 color: "#cbd5e1"
                 font.pixelSize: 11
                 elide: Text.ElideRight
+            }
+        }
+    }
+
+    MouseArea {
+        anchors.fill: parent
+        enabled: islandRoot.active
+        cursorShape: islandRoot.active ? Qt.PointingHandCursor : Qt.ArrowCursor
+        onClicked: {
+            if (islandRoot.active) {
+                notificationManager.openNotification(notificationManager.activeId)
             }
         }
     }

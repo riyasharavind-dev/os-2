@@ -8,10 +8,13 @@ import QtQuick
 Rectangle {
     id: barRoot
 
+    property bool hasUnreadNotifications: false
+
     signal wifiClicked()
     signal searchClicked()
     signal profileClicked()
     signal controlsClicked()
+    signal bellClicked()
 
     height: 36
     width: contentRow.implicitWidth + 28
@@ -54,6 +57,13 @@ Rectangle {
             anchors.verticalCenter: parent.verticalCenter
             iconName: "controls"
             onClicked: barRoot.controlsClicked()
+        }
+
+        ControlBarIcon {
+            anchors.verticalCenter: parent.verticalCenter
+            iconName: "bell"
+            hasBadge: barRoot.hasUnreadNotifications
+            onClicked: barRoot.bellClicked()
         }
 
         Text {

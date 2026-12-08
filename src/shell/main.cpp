@@ -87,10 +87,12 @@ int runUiProcess(int argc,
 
     QObject::connect(&updateChecker, &os::shell::UpdateChecker::newUpdateDetected,
                      &notificationManager, [&notificationManager]() {
-        notificationManager.notify(
+        notificationManager.notifyWithAction(
             QStringLiteral("System Update Available"),
             QStringLiteral("A new update is available for your OS."),
-            QStringLiteral("System Update"));
+            QStringLiteral("SYSTEM UPDATE"),
+            QStringLiteral("settings"),
+            QStringLiteral("update"));
     });
 
     QQmlApplicationEngine engine;

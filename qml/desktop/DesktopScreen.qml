@@ -9,6 +9,7 @@ Rectangle {
 
     property bool appMenuOpen: false
     property bool contextMenuOpen: false
+    property bool notificationCenterOpen: false
     property bool filesIconSelected: false
     property bool settingsIconSelected: false
     property bool systemInfoVisible: false
@@ -18,7 +19,10 @@ Rectangle {
     property var settingsWindowInstance: null
     property int topZ: 10
 
-    function openFilesWindow() {
+    function openFilesWindow(sectionId) {
+        if (sectionId && sectionId.length > 0) {
+            filesController.selectSection(sectionId)
+        }
         if (filesWindowInstance) {
             filesWindowInstance.minimized = false
             filesWindowInstance.active = true
@@ -92,6 +96,7 @@ Rectangle {
         settingsIconSelected = false
         appMenuOpen = false
         contextMenuOpen = false
+        notificationCenterOpen = false
         wallpaperImage.source = ""
         wallpaperImage.source = shellController.wallpaperUrl
     }
@@ -99,6 +104,8 @@ Rectangle {
     Keys.onEscapePressed: {
         if (contextMenuOpen) {
             contextMenuOpen = false
+        } else if (notificationCenterOpen) {
+            notificationCenterOpen = false
         } else if (appMenuOpen) {
             appMenuOpen = false
         } else if (systemInfoVisible) {
@@ -124,6 +131,7 @@ Rectangle {
             desktopRoot.filesIconSelected = false
             desktopRoot.settingsIconSelected = false
             desktopRoot.appMenuOpen = false
+            desktopRoot.notificationCenterOpen = false
             if (mouse.button === Qt.RightButton) {
                 var clampedX = Math.max(8, Math.min(mouse.x, desktopRoot.width - contextMenu.width - 8))
                 var clampedY = Math.max(8, Math.min(mouse.y, desktopRoot.height - contextMenu.height - 8))
@@ -339,7 +347,47 @@ Rectangle {
         anchors.bottom: parent.bottom
         anchors.rightMargin: 18
         anchors.bottomMargin: 16
+        hasUnreadNotifications: notificationManager.unreadCount > 0
         onControlsClicked: desktopRoot.openSettingsWindow("update")
+        onBellClicked: {
+            desktopRoot.contextMenuOpen = false
+            desktopRoot.appMenuOpen = false
+            desktopRoot.notificationCenterOpen = !desktopRoot.notificationCenterOpen
+        }
+    }
+
+    // Right-edge macOS-style Notification Center
+    NotificationCenter {
+        id: notificationCenter
+        z: 955
+        open: desktopRoot.notificationCenterOpen
+        notifications: notificationManager.notifications
+        onCloseRequested: desktopRoot.notificationCenterOpen = false
+    }
+
+    // Centralized notification click navigation
+    Connections {
+        target: notificationManager
+        function onNavigateRequested(actionType, actionTarget) {
+            if (actionType === "settings") {
+                var validSettings = ["display", "appearance", "system", "update"]
+                if (validSettings.indexOf(actionTarget) !== -1) {
+                    desktopRoot.openSettingsWindow(actionTarget)
+                    desktopRoot.notificationCenterOpen = false
+                }
+            } else if (actionType === "files") {
+                var validFiles = ["home", "desktop", "documents", "downloads",
+                                  "pictures", "music", "videos", "storage"]
+                if (validFiles.indexOf(actionTarget) !== -1) {
+                    desktopRoot.openFilesWindow(actionTarget)
+                    desktopRoot.notificationCenterOpen = false
+                }
+            } else if (actionType === "app" && actionTarget.length > 0) {
+                if (appRegistry.launch(actionTarget)) {
+                    desktopRoot.notificationCenterOpen = false
+                }
+            }
+        }
     }
 
     // Always-visible centralized Island notification pill
