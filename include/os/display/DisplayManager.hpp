@@ -61,6 +61,11 @@ public:
     bool activateVt(int vtNumber = 1) const;
 
     /**
+     * @brief Switches the configured TTY between KD_GRAPHICS and KD_TEXT to suppress fbcon flashes.
+     */
+    bool setVtGraphicsMode(bool graphics) const;
+
+    /**
      * @brief Grants an authenticated non-root user ownership of DRM, TTY, and input devices.
      */
     bool grantDisplayAccess(uid_t uid, gid_t gid, std::string* outError = nullptr);

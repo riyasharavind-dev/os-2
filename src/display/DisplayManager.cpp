@@ -7,6 +7,7 @@
 #include <dirent.h>
 #include <fcntl.h>
 #include <fstream>
+#include <linux/kd.h>
 #include <linux/vt.h>
 #include <sys/ioctl.h>
 #include <sys/stat.h>
@@ -256,8 +257,34 @@ bool DisplayManager::activateVt(int vtNumber) const {
     }
     ioctl(fd, VT_WAITACTIVE, vtNumber);
     close(fd);
+
+    // Clear any leftover kernel/fsck text on target VT
+    int ttyFd = open(config_.ttyDevice.c_str(), O_WRONLY | O_CLOEXEC);
+    if (ttyFd >= 0) {
+        static const char kClearSeq[] = "\033[2J\033[H\033[?25l";
+        [[maybe_unused]] ssize_t n = write(ttyFd, kClearSeq, sizeof(kClearSeq) - 1);
+        close(ttyFd);
+    }
+
     common::Logger::info("DisplayManager", "Activated VT" + std::to_string(vtNumber));
     return true;
+}
+
+bool DisplayManager::setVtGraphicsMode(bool graphics) const {
+    if (geteuid() != 0) {
+        return false;
+    }
+    int ttyFd = open(config_.ttyDevice.c_str(), O_RDWR | O_CLOEXEC);
+    if (ttyFd < 0) {
+        return false;
+    }
+    if (!graphics) {
+        static const char kShowCursorSeq[] = "\033[?25h";
+        [[maybe_unused]] ssize_t n = write(ttyFd, kShowCursorSeq, sizeof(kShowCursorSeq) - 1);
+    }
+    const int rc = ioctl(ttyFd, KDSETMODE, graphics ? KD_GRAPHICS : KD_TEXT);
+    close(ttyFd);
+    return rc == 0;
 }
 
 bool DisplayManager::chownWithBackup(const std::string& path, uid_t uid, gid_t gid) {

@@ -16,6 +16,7 @@ if ! grep -qw "os_bootgfx=1" /proc/cmdline; then
 fi
 
 if [ -x /bin/os-boot-renderer ]; then
+    printf '\033[2J\033[H\033[?25l' > /dev/tty1 2>/dev/null || true
     modprobe vmwgfx 2>/dev/null || true
     /bin/os-boot-renderer --early-boot --pid-file /run/os-boot-renderer.pid >/dev/null 2>&1 &
 fi

@@ -132,6 +132,9 @@ int runSupervisor(const char* selfPath,
     os::session::SessionManager sessionManager(osConf.getString("pam_service", "os-login"));
     bool skipBoot = false;
 
+    displayManager.activateVt(1);
+    displayManager.setVtGraphicsMode(true);
+
     while (!g_stopRequested) {
         displayManager.activateVt(1);
 
@@ -255,6 +258,7 @@ int runSupervisor(const char* selfPath,
         skipBoot = true;
     }
 
+    displayManager.setVtGraphicsMode(false);
     return 0;
 }
 
