@@ -11,6 +11,8 @@ struct DisplayConfig {
     std::string eglfsIntegration = "eglfs_kms";
     std::string drmDevice = "/dev/dri/card0";
     std::string ttyDevice = "/dev/tty1";
+    int preferredWidth = 1366;
+    int preferredHeight = 768;
 };
 
 struct DrmProbeResult {

@@ -6,6 +6,7 @@
 #include <cstring>
 #include <dirent.h>
 #include <fcntl.h>
+#include <fstream>
 #include <linux/vt.h>
 #include <sys/ioctl.h>
 #include <sys/stat.h>
@@ -30,6 +31,105 @@ const char* connectorTypeName(uint32_t type) {
     case DRM_MODE_CONNECTOR_eDP: return "eDP";
     default: return "Unknown";
     }
+}
+
+const char* qtConnectorTypeName(uint32_t type) {
+    switch (type) {
+    case DRM_MODE_CONNECTOR_VGA: return "VGA";
+    case DRM_MODE_CONNECTOR_DVII:
+    case DRM_MODE_CONNECTOR_DVID:
+    case DRM_MODE_CONNECTOR_DVIA: return "DVI";
+    case DRM_MODE_CONNECTOR_DisplayPort: return "DP";
+    case DRM_MODE_CONNECTOR_HDMIA:
+    case DRM_MODE_CONNECTOR_HDMIB: return "HDMI";
+    case DRM_MODE_CONNECTOR_VIRTUAL: return "Virtual";
+    case DRM_MODE_CONNECTOR_eDP: return "eDP";
+    default: return "Unknown";
+    }
+}
+
+bool prepareKmsModeConfig(const DisplayConfig& cfg, std::string& outConfigPath) {
+    if (cfg.preferredWidth <= 0 || cfg.preferredHeight <= 0) {
+        return false;
+    }
+
+    int fd = open(cfg.drmDevice.c_str(), O_RDWR | O_CLOEXEC);
+    if (fd < 0) {
+        common::Logger::warn("DisplayManager",
+                             "Cannot open " + cfg.drmDevice + " for mode check; using default mode");
+        return false;
+    }
+
+    drmModeResPtr res = drmModeGetResources(fd);
+    if (!res) {
+        close(fd);
+        return false;
+    }
+
+    bool modeSupported = false;
+    std::string libdrmName;
+    std::string qtName;
+
+    for (int i = 0; i < res->count_connectors; ++i) {
+        drmModeConnectorPtr conn = drmModeGetConnector(fd, res->connectors[i]);
+        if (!conn) {
+            continue;
+        }
+        if (conn->connection == DRM_MODE_CONNECTED && conn->count_modes > 0) {
+            libdrmName = std::string(connectorTypeName(conn->connector_type)) +
+                         "-" + std::to_string(conn->connector_type_id);
+            qtName = std::string(qtConnectorTypeName(conn->connector_type)) +
+                     std::to_string(conn->connector_type_id);
+
+            for (int m = 0; m < conn->count_modes; ++m) {
+                if (conn->modes[m].hdisplay == cfg.preferredWidth &&
+                    conn->modes[m].vdisplay == cfg.preferredHeight) {
+                    modeSupported = true;
+                    break;
+                }
+            }
+            drmModeFreeConnector(conn);
+            break;
+        }
+        drmModeFreeConnector(conn);
+    }
+
+    drmModeFreeResources(res);
+    close(fd);
+
+    if (!modeSupported) {
+        common::Logger::warn("DisplayManager",
+                             "Requested mode " + std::to_string(cfg.preferredWidth) + "x" +
+                             std::to_string(cfg.preferredHeight) +
+                             " is not supported by " +
+                             (libdrmName.empty() ? std::string("connected display") : libdrmName) +
+                             "; falling back to display preferred mode");
+        return false;
+    }
+
+    const std::string path = "/tmp/os-eglfs-kms-" + std::to_string(getuid()) + ".json";
+    std::ofstream out(path, std::ios::trunc);
+    if (!out.is_open()) {
+        common::Logger::warn("DisplayManager", "Failed to write KMS config: " + path);
+        return false;
+    }
+
+    const std::string modeStr = std::to_string(cfg.preferredWidth) + "x" +
+                                std::to_string(cfg.preferredHeight);
+    out << "{\n"
+        << "  \"device\": \"" << cfg.drmDevice << "\",\n"
+        << "  \"outputs\": [\n"
+        << "    { \"name\": \"" << qtName << "\", \"mode\": \"" << modeStr << "\" },\n"
+        << "    { \"name\": \"" << libdrmName << "\", \"mode\": \"" << modeStr << "\" }\n"
+        << "  ]\n"
+        << "}\n";
+    out.close();
+
+    outConfigPath = path;
+    common::Logger::info("DisplayManager",
+                         "Configured EGLFS KMS mode " + modeStr + " for " +
+                         qtName + " (" + libdrmName + ") via " + path);
+    return true;
 }
 
 void setEnvIfUnset(const char* name, const std::string& value) {
@@ -239,13 +339,23 @@ void DisplayManager::configureQtEnvironment() const {
     if (config_.qtPlatform == "eglfs") {
         setEnvIfUnset("QT_QPA_EGLFS_INTEGRATION", config_.eglfsIntegration);
         setEnvIfUnset("QT_QPA_EGLFS_HIDECURSOR", "0");
+
+        if (config_.eglfsIntegration == "eglfs_kms" &&
+            std::getenv("QT_QPA_EGLFS_KMS_CONFIG") == nullptr) {
+            std::string kmsConfigPath;
+            if (prepareKmsModeConfig(config_, kmsConfigPath)) {
+                setenv("QT_QPA_EGLFS_KMS_CONFIG", kmsConfigPath.c_str(), 1);
+            }
+        }
     }
 
     const char* activeQpa = std::getenv("QT_QPA_PLATFORM");
     const char* activeInt = std::getenv("QT_QPA_EGLFS_INTEGRATION");
+    const char* activeKms = std::getenv("QT_QPA_EGLFS_KMS_CONFIG");
     common::Logger::info("DisplayManager",
                          std::string("Qt QPA=") + (activeQpa ? activeQpa : "<unset>") +
-                         ", EGLFS_INTEGRATION=" + (activeInt ? activeInt : "<unset>"));
+                         ", EGLFS_INTEGRATION=" + (activeInt ? activeInt : "<unset>") +
+                         ", KMS_CONFIG=" + (activeKms ? activeKms : "<default>"));
 }
 
 } // namespace os::display

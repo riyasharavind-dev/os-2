@@ -287,6 +287,8 @@ int main(int argc, char* argv[]) {
     dispConf.eglfsIntegration = osConf.getString("eglfs_integration", "eglfs_kms");
     dispConf.drmDevice = osConf.getString("drm_device", "/dev/dri/card0");
     dispConf.ttyDevice = osConf.getString("tty_device", "/dev/tty1");
+    dispConf.preferredWidth = osConf.getInt("display_width", 1366);
+    dispConf.preferredHeight = osConf.getInt("display_height", 768);
 
     os::display::DisplayManager displayManager(dispConf);
 
