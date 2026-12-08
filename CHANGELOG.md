@@ -9,6 +9,9 @@ All notable changes to **Project OS (`os-2`)** are documented in this file.
   - Fixed synthetic face contrast in `biometric_auth_test` (`src/shell/tests/test_biometric_auth.cpp`) so `detectFaceRegion` passes deterministically (`meanEdge >= 3.2`), resolving `Update failed (exit 8): Errors while running CTest`.
   - Hardened `scripts/apply-update.sh` with pre-flight disk space (`>= 256 MB`) and toolchain checks, explicit `Building` (`[STAGE:45]`) and `Testing` (`[STAGE:60]`) phases, `Verifying` (`[STAGE:90]`), and CTest failure surfacing in `UpdateChecker.cpp`.
 ### Added
+- **Windows 11-Style Screen Window & File Manager Redesign**:
+  - Redesigned `Screen.qml` (`qml/components/Screen.qml`) with Windows 11 window chrome (left-aligned icon + title, right-aligned Minimize, Maximize/Restore, and red-hover Close caption buttons).
+  - Redesigned `FilesWindow.qml` to match Windows 11 File Explorer (Command toolbar, Navigation/Address bar, reused `SearchBar.qml` with `lightStyle: true` scoped to current folder, left navigation pane, and **This PC** view with `Folders (6)` + `Devices and drives`).
 - **Island Charging Animation**:
   - Added `chargingStarted()` and `chargingStopped()` edge-triggered signals to `BatteryMonitor` (`src/shell/BatteryMonitor.{hpp,cpp}`).
   - Added charging animation inside `Island.qml` (`"Charging"`, percentage, pulsing green lightning bolt) strictly within the existing `136x30` Island dimensions across both Desktop and Lock/Login Screen, stopping cleanly on charger disconnect.

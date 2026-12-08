@@ -1,7 +1,7 @@
 import QtQuick
 
 /**
- * @brief Reusable native application window container for the OS desktop.
+ * @brief Reusable native application window container styled after Windows 11.
  *
  * Supports titlebar dragging, edge/corner resizing, minimize, maximize/restore,
  * close, and click-to-focus activation.
@@ -10,6 +10,7 @@ Item {
     id: screenRoot
 
     property string windowTitle: "Window"
+    property string windowIconUrl: ""
     property bool active: true
     property bool minimized: false
     property bool maximized: false
@@ -60,16 +61,16 @@ Item {
     Rectangle {
         anchors.fill: windowFrame
         anchors.margins: -1
-        radius: screenRoot.maximized ? 0 : 15
+        radius: screenRoot.maximized ? 0 : 9
         color: "transparent"
         border.width: 1
-        border.color: screenRoot.active ? "#380f172a" : "#1F0f172a"
+        border.color: screenRoot.active ? "#30000000" : "#1A000000"
     }
 
     Rectangle {
         id: windowFrame
         anchors.fill: parent
-        radius: screenRoot.maximized ? 0 : 14
+        radius: screenRoot.maximized ? 0 : 8
         color: "#ffffff"
         clip: true
 
@@ -84,14 +85,14 @@ Item {
             }
         }
 
-        // Titlebar
+        // Windows 11 Titlebar (left-aligned title + right-aligned Min/Max/Close)
         Rectangle {
             id: titleBar
             anchors.top: parent.top
             anchors.left: parent.left
             anchors.right: parent.right
-            height: 40
-            color: "#f8fafc"
+            height: 34
+            color: screenRoot.active ? "#f3f3f3" : "#f9fafb"
 
             // Dragging area
             MouseArea {
@@ -120,7 +121,7 @@ Item {
                     var nextX = startX + (cur.x - startMousePos.x)
                     var nextY = startY + (cur.y - startMousePos.y)
                     var maxX = Math.max(0, screenRoot.parent.width - 80)
-                    var maxY = Math.max(0, screenRoot.parent.height - 40)
+                    var maxY = Math.max(0, screenRoot.parent.height - 34)
                     screenRoot.x = Math.max(-screenRoot.width + 80, Math.min(nextX, maxX))
                     screenRoot.y = Math.max(0, Math.min(nextY, maxY))
                 }
@@ -128,50 +129,60 @@ Item {
                 onDoubleClicked: screenRoot.toggleMaximize()
             }
 
-            // Traffic-light window controls (Close, Minimize, Maximize)
+            // Left-aligned icon + window title
             Row {
-                id: controlsRow
                 anchors.left: parent.left
-                anchors.leftMargin: 14
+                anchors.leftMargin: 12
+                anchors.right: controlsRow.left
+                anchors.rightMargin: 8
                 anchors.verticalCenter: parent.verticalCenter
                 spacing: 8
 
-                // Close
-                Rectangle {
-                    width: 12
-                    height: 12
-                    radius: 6
-                    color: screenRoot.active
-                           ? (closeMouse.containsMouse ? "#e0483e" : "#ff5f57")
-                           : "#cbd5e1"
-                    border.width: 0.5
-                    border.color: "#22000000"
-
-                    MouseArea {
-                        id: closeMouse
-                        anchors.fill: parent
-                        anchors.margins: -3
-                        hoverEnabled: true
-                        cursorShape: Qt.PointingHandCursor
-                        onClicked: screenRoot.closeRequested()
-                    }
+                Image {
+                    visible: screenRoot.windowIconUrl.length > 0
+                    width: 16
+                    height: 16
+                    anchors.verticalCenter: parent.verticalCenter
+                    source: screenRoot.windowIconUrl
+                    fillMode: Image.PreserveAspectFit
+                    smooth: true
                 }
+
+                Text {
+                    anchors.verticalCenter: parent.verticalCenter
+                    text: screenRoot.windowTitle
+                    color: screenRoot.active ? "#111827" : "#6b7280"
+                    font.pixelSize: 12
+                    font.weight: Font.Normal
+                    elide: Text.ElideRight
+                    width: Math.max(60, parent.width - (screenRoot.windowIconUrl.length > 0 ? 24 : 0))
+                }
+            }
+
+            // Right-aligned Windows 11 Caption Controls (Minimize, Maximize/Restore, Close)
+            Row {
+                id: controlsRow
+                anchors.right: parent.right
+                anchors.top: parent.top
+                anchors.bottom: parent.bottom
+                spacing: 0
 
                 // Minimize
                 Rectangle {
-                    width: 12
-                    height: 12
-                    radius: 6
-                    color: screenRoot.active
-                           ? (minMouse.containsMouse ? "#e09e1a" : "#febc2e")
-                           : "#cbd5e1"
-                    border.width: 0.5
-                    border.color: "#22000000"
+                    width: 44
+                    height: parent.height
+                    color: minMouse.containsMouse ? "#e5e7eb" : "transparent"
+
+                    Rectangle {
+                        width: 10
+                        height: 1
+                        anchors.centerIn: parent
+                        color: screenRoot.active ? "#111827" : "#6b7280"
+                    }
 
                     MouseArea {
                         id: minMouse
                         anchors.fill: parent
-                        anchors.margins: -3
                         hoverEnabled: true
                         cursorShape: Qt.PointingHandCursor
                         onClicked: {
@@ -183,45 +194,96 @@ Item {
 
                 // Maximize / Restore
                 Rectangle {
-                    width: 12
-                    height: 12
-                    radius: 6
-                    color: screenRoot.active
-                           ? (maxMouse.containsMouse ? "#1aab31" : "#28c840")
-                           : "#cbd5e1"
-                    border.width: 0.5
-                    border.color: "#22000000"
+                    width: 44
+                    height: parent.height
+                    color: maxMouse.containsMouse ? "#e5e7eb" : "transparent"
+
+                    Item {
+                        width: 10
+                        height: 10
+                        anchors.centerIn: parent
+
+                        Rectangle {
+                            visible: !screenRoot.maximized
+                            anchors.fill: parent
+                            color: "transparent"
+                            border.width: 1
+                            border.color: screenRoot.active ? "#111827" : "#6b7280"
+                        }
+
+                        // Restore double-square icon when maximized
+                        Item {
+                            visible: screenRoot.maximized
+                            anchors.fill: parent
+                            Rectangle {
+                                x: 2; y: 0; width: 8; height: 8
+                                color: "transparent"
+                                border.width: 1
+                                border.color: screenRoot.active ? "#111827" : "#6b7280"
+                            }
+                            Rectangle {
+                                x: 0; y: 2; width: 8; height: 8
+                                color: titleBar.color
+                                border.width: 1
+                                border.color: screenRoot.active ? "#111827" : "#6b7280"
+                            }
+                        }
+                    }
 
                     MouseArea {
                         id: maxMouse
                         anchors.fill: parent
-                        anchors.margins: -3
                         hoverEnabled: true
                         cursorShape: Qt.PointingHandCursor
                         onClicked: screenRoot.toggleMaximize()
                     }
                 }
+
+                // Close
+                Rectangle {
+                    width: 46
+                    height: parent.height
+                    color: closeMouse.containsMouse ? "#c42b1c" : "transparent"
+
+                    Canvas {
+                        width: 10
+                        height: 10
+                        anchors.centerIn: parent
+                        antialiasing: true
+                        property bool hovered: closeMouse.containsMouse
+                        property bool winActive: screenRoot.active
+                        onHoveredChanged: requestPaint()
+                        onWinActiveChanged: requestPaint()
+                        Component.onCompleted: requestPaint()
+                        onPaint: {
+                            var ctx = getContext("2d")
+                            ctx.reset()
+                            ctx.strokeStyle = hovered ? "#ffffff" : (winActive ? "#111827" : "#6b7280")
+                            ctx.lineWidth = 1.2
+                            ctx.beginPath()
+                            ctx.moveTo(1, 1); ctx.lineTo(9, 9)
+                            ctx.moveTo(9, 1); ctx.lineTo(1, 9)
+                            ctx.stroke()
+                        }
+                    }
+
+                    MouseArea {
+                        id: closeMouse
+                        anchors.fill: parent
+                        hoverEnabled: true
+                        cursorShape: Qt.PointingHandCursor
+                        onClicked: screenRoot.closeRequested()
+                    }
+                }
             }
 
-            // Centered window title
-            Text {
-                anchors.centerIn: parent
-                text: screenRoot.windowTitle
-                color: screenRoot.active ? "#0f172a" : "#64748b"
-                font.pixelSize: 13
-                font.weight: Font.DemiBold
-                elide: Text.ElideRight
-                width: Math.max(80, parent.width - 160)
-                horizontalAlignment: Text.AlignHCenter
-            }
-
-            // Bottom divider
+            // Bottom hairline divider
             Rectangle {
                 anchors.left: parent.left
                 anchors.right: parent.right
                 anchors.bottom: parent.bottom
                 height: 1
-                color: "#e2e8f0"
+                color: "#e5e7eb"
             }
         }
 
@@ -241,7 +303,7 @@ Item {
         anchors.top: parent.top
         anchors.bottom: parent.bottom
         anchors.right: parent.right
-        anchors.topMargin: 40
+        anchors.topMargin: 34
         anchors.bottomMargin: 10
         width: 6
         enabled: !screenRoot.maximized
