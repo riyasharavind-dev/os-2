@@ -5,6 +5,12 @@ All notable changes to **Project OS (`os-2`)** are documented in this file.
 ## [Unreleased]
 
 ### Added
+- **Face Unlock and Security & Privacy System**:
+  - `BiometricAuthManager` (`src/shell/BiometricAuthManager.{hpp,cpp}`) with Linux V4L2 camera detection, physical privacy shutter / dark-frame handling, local face detection & temporal liveness checks, `0600` SHA-256 protected templates (`~/.local/share/os-biometrics/`), 5-attempt lockout protection, and security activity logging.
+  - `PamAuthenticator::verifyAccount()` (`pam_acct_mgmt`) and `--auth-fd` `\x01BIO:` supervisor verification in `main.cpp` and `ShellController::completeBiometricUnlock()`.
+  - **Settings → Security & Privacy** (`SettingsWindow.qml`) with Authentication Methods, Face Recognition setup/re-enroll/remove wizard, Login Protection, Camera & Privacy, and Security Activity.
+  - Rounded-square face-scanning animation states in `Island.qml` and camera-unavailable Retry / Use Password fallback in `LockScreen.qml`.
+  - `biometric_auth_test` (`src/shell/tests/test_biometric_auth.cpp`) + `ADR-0006` and updated security/design/technical/operations/testing documentation.
 - **Engineering Documentation System**: Structured documentation under [docs/README.md](docs/README.md), including Architecture Decision Records ([docs/adr/README.md](docs/adr/README.md)), Technical Reference, Security, Testing, Operations, Release Notes, and End-User Guide.
 - **Reliable OTA Update & Automatic Reboot Flow** (`1d3a3e0`):
   - Pre-install verification, `ctest` validation, ELF checks, `/var/cache/os-update/backup` rollback protection, and `/var/log/os-update.log` logging in `os-apply-update`.

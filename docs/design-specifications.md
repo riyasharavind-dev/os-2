@@ -33,10 +33,10 @@ This document captures the UI and interaction design of Project OS components al
   - Modular `ISearchProvider` architecture for future Files and Settings search providers (`Planned`).
 
 ## 6. Dynamic Island & Notification Center (`Implemented`)
-- **Dynamic Island (`qml/desktop/Island.qml`)**: Pure `#000000` rounded rectangle (`radius: active ? 18 : 11`, zero idle text) mounted at `z: 995` in `DesktopScreen.qml` so it persists continuously across Desktop and Lock Screen. Supports `lockedMode`, `hideSensitive`, and `showPreviews` privacy masking.
+- **Dynamic Island (`qml/desktop/Island.qml`)**: Pure `#000000` rounded rectangle (`radius: active ? 18 : 11`, zero idle text) mounted at `z: 995` in `DesktopScreen.qml` so it persists continuously across Desktop and Lock Screen. Supports `lockedMode`, `hideSensitive`, and `showPreviews` privacy masking. During Lock Screen Face Unlock, smoothly morphs into a `#000000` rounded square (`radius: 26`) displaying scanning, liveness, success, failure, and camera-unavailable states plus a green camera-active indicator.
 - **Notification Center (`qml/desktop/NotificationCenter.qml`, `NotificationManager`)**: Persistent notification history, unread count, mark-read, clear all, and action navigation (`settings`, `files`, `lockscreen`).
 
 ## 7. Window Management & Built-In Apps (`Implemented`)
 - **Window Container (`qml/components/Screen.qml`)**: Reusable draggable/resizable window chrome with title bar, minimize/maximize/close controls, and taskbar registration.
 - **Files (`qml/apps/FilesWindow.qml`, `FilesController`, `StorageMonitor`)**: Local directory browsing, file operations, and mounted storage device monitoring.
-- **Settings (`qml/apps/SettingsWindow.qml`)**: Sidebar sections including Desktop Wallpaper, **Lock Screen** (independent wallpaper picker/preview/apply/restore + clock/Island/notification/power toggles), and **System Update** (status phases, progress bar, error/log display, automatic reboot).
+- **Settings (`qml/apps/SettingsWindow.qml`)**: Sidebar sections including Desktop Wallpaper, **Lock Screen** (independent wallpaper picker/preview/apply/restore + clock/Island/notification/power toggles), **Security & Privacy** (Authentication Methods, Face Recognition setup/removal, Login Protection, Camera & Privacy, Security Activity), and **System Update** (status phases, progress bar, error/log display, automatic reboot).

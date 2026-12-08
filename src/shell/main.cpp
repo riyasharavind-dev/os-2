@@ -1,5 +1,6 @@
 #include "AppRegistry.hpp"
 #include "AuthIpc.hpp"
+#include "BiometricAuthManager.hpp"
 #include "FilesController.hpp"
 #include "LockScreenSettings.hpp"
 #include "NotificationManager.hpp"
@@ -22,6 +23,7 @@
 #include <cstring>
 #include <fcntl.h>
 #include <sys/socket.h>
+#include <sys/stat.h>
 #include <sys/wait.h>
 #include <unistd.h>
 #include <vector>
@@ -89,6 +91,13 @@ int runUiProcess(int argc,
     os::shell::NotificationManager notificationManager;
     os::shell::UserAccounts userAccounts;
     os::shell::LockScreenSettings lockScreenSettings;
+    os::shell::BiometricAuthManager biometricAuth;
+    biometricAuth.setShellController(&controller);
+    biometricAuth.setActiveUser(controller.activeUsername());
+    QObject::connect(&controller, &os::shell::ShellController::activeUsernameChanged,
+                     &biometricAuth, [&biometricAuth, &controller]() {
+        biometricAuth.setActiveUser(controller.activeUsername());
+    });
     os::shell::UpdateChecker updateChecker(initialStage == QStringLiteral("desktop"));
     updateChecker.setShellController(&controller);
 
@@ -122,6 +131,7 @@ int runUiProcess(int argc,
     engine.rootContext()->setContextProperty("notificationManager", &notificationManager);
     engine.rootContext()->setContextProperty("userAccounts", &userAccounts);
     engine.rootContext()->setContextProperty("lockScreenSettings", &lockScreenSettings);
+    engine.rootContext()->setContextProperty("biometricAuth", &biometricAuth);
     engine.rootContext()->setContextProperty("updateChecker", &updateChecker);
 
     const QUrl url(QStringLiteral("qrc:/qml/Main.qml"));
@@ -297,6 +307,31 @@ int runSupervisor(const char* selfPath,
                 !os::shell::ipc::recvString(deskSv[0], reqPass)) {
                 os::shell::ipc::wipeString(reqPass);
                 break;
+            }
+            if (reqUser.rfind("\x01BIO:", 0) == 0) {
+                os::shell::ipc::wipeString(reqPass);
+                const std::string bioUser = reqUser.substr(5);
+                if (bioUser != user.username) {
+                    os::shell::ipc::sendString(deskSv[0], "ERR:Biometric user mismatch.");
+                    continue;
+                }
+                const std::string tmplPath = user.homeDir + "/.local/share/os-biometrics/" + user.username + ".tmpl";
+                struct stat bioSt{};
+                if (::stat(tmplPath.c_str(), &bioSt) != 0 ||
+                    bioSt.st_uid != user.uid ||
+                    (bioSt.st_mode & 077) != 0) {
+                    os::shell::ipc::sendString(deskSv[0], "ERR:Biometric template missing or unsafe permissions.");
+                    continue;
+                }
+                os::auth::PamAuthenticator pamAuth(pamSvc);
+                std::string acctErr;
+                if (pamAuth.verifyAccount(bioUser, &acctErr)) {
+                    os::shell::ipc::sendString(deskSv[0], "OK");
+                } else {
+                    os::shell::ipc::sendString(
+                        deskSv[0], "ERR:" + (acctErr.empty() ? "Account verification failed." : acctErr));
+                }
+                continue;
             }
             if (reqUser != user.username) {
                 os::shell::ipc::wipeString(reqPass);

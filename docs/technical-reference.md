@@ -47,6 +47,7 @@ D:\os-dev/
 | `notificationManager` | `os::shell::NotificationManager` | Island preview queue + Notification Center history + action navigation |
 | `userAccounts` | `os::shell::UserAccounts` | Local user discovery (`/etc/passwd`) and avatar resolution |
 | `lockScreenSettings` | `os::shell::LockScreenSettings` | Lock Screen wallpaper & privacy/clock/control persistence |
+| `biometricAuth` | `os::shell::BiometricAuthManager` | V4L2 camera probe/capture, face enrollment/matching, liveness, lockout & activity log |
 | `updateChecker` | `os::shell::UpdateChecker` | GitHub `main` check, `os-apply-update` runner, reboot trigger, post-boot verify |
 
 ---
@@ -106,6 +107,7 @@ Managed by `LockScreenSettings` (`wallpaper_path`, clock seconds, Island visibil
 | `/var/cache/os-update/` | Cached source clone (`os-2/`) and pre-install backup (`backup/`) |
 | `/var/lib/os-update/` | Update state (`installed-commit`, `pending-verification`, `last-completed`) |
 | `/var/log/os-update.log` | Persistent OTA update log |
+| `~/.local/share/os-biometrics/` | Protected `0600` face template (`.tmpl`), config (`.conf`), and activity log |
 
 ---
 

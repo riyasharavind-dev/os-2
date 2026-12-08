@@ -18,6 +18,7 @@ Screen {
         { id: "display",    label: "Display" },
         { id: "appearance", label: "Appearance" },
         { id: "lockscreen", label: "Lock Screen" },
+        { id: "security",   label: "Security & Privacy" },
         { id: "power",      label: "Power" },
         { id: "system",     label: "System" },
         { id: "update",     label: "Update" }
@@ -460,6 +461,480 @@ Screen {
                         font.pixelSize: 13
                         lineHeight: 1.45
                         wrapMode: Text.WordWrap
+                    }
+                }
+            }
+
+            // Security & Privacy Page
+            Flickable {
+                visible: settingsRoot.activeSection === "security"
+                anchors.fill: parent
+                anchors.margins: 24
+                contentWidth: width
+                contentHeight: secCol.implicitHeight + 20
+                clip: true
+
+                property bool enrollDialogOpen: false
+
+                onVisibleChanged: {
+                    if (visible) {
+                        biometricAuth.refreshHardwareStatus()
+                    } else if (biometricAuth.enrolling) {
+                        biometricAuth.cancelEnrollment()
+                        enrollDialogOpen = false
+                    }
+                }
+
+                Column {
+                    id: secCol
+                    width: parent.width
+                    spacing: 16
+
+                    Row {
+                        width: parent.width
+                        spacing: 12
+
+                        Text {
+                            text: "Security & Privacy"
+                            color: "#0f172a"
+                            font.pixelSize: 18
+                            font.weight: Font.DemiBold
+                        }
+
+                        Rectangle {
+                            visible: biometricAuth.cameraActive
+                            width: camBadgeText.implicitWidth + 18
+                            height: 24
+                            radius: 12
+                            color: "#dcfce7"
+                            border.width: 1
+                            border.color: "#86efac"
+
+                            Text {
+                                id: camBadgeText
+                                anchors.centerIn: parent
+                                text: "Camera Active"
+                                color: "#15803d"
+                                font.pixelSize: 11
+                                font.weight: Font.DemiBold
+                            }
+                        }
+                    }
+
+                    // 1. Authentication Methods
+                    Rectangle {
+                        width: parent.width
+                        height: authMethodsCol.implicitHeight + 24
+                        radius: 12
+                        color: "#f8fafc"
+                        border.width: 1
+                        border.color: "#e2e8f0"
+
+                        Column {
+                            id: authMethodsCol
+                            anchors.left: parent.left
+                            anchors.right: parent.right
+                            anchors.top: parent.top
+                            anchors.margins: 14
+                            spacing: 8
+
+                            Text {
+                                text: "Authentication Methods"
+                                color: "#0f172a"
+                                font.pixelSize: 14
+                                font.weight: Font.DemiBold
+                            }
+
+                            Repeater {
+                                model: [
+                                    { name: "Password (Linux PAM)", state: "Active (Required Fallback)" },
+                                    { name: "Face Unlock", state: biometricAuth.enrolled ? (biometricAuth.faceUnlockEnabled ? "Enabled" : "Enrolled (Disabled)") : "Not Enrolled" },
+                                    { name: "Fingerprint", state: "Planned" },
+                                    { name: "PIN", state: "Planned" }
+                                ]
+
+                                Row {
+                                    width: parent.width
+                                    Text {
+                                        width: 210
+                                        text: modelData.name
+                                        color: "#334155"
+                                        font.pixelSize: 12
+                                    }
+                                    Text {
+                                        text: modelData.state
+                                        color: "#64748b"
+                                        font.pixelSize: 12
+                                        font.weight: Font.Medium
+                                    }
+                                }
+                            }
+                        }
+                    }
+
+                    // 2. Face Recognition
+                    Rectangle {
+                        width: parent.width
+                        height: faceCol.implicitHeight + 28
+                        radius: 12
+                        color: "#f8fafc"
+                        border.width: 1
+                        border.color: "#e2e8f0"
+
+                        Column {
+                            id: faceCol
+                            anchors.left: parent.left
+                            anchors.right: parent.right
+                            anchors.top: parent.top
+                            anchors.margins: 14
+                            spacing: 10
+
+                            Row {
+                                width: parent.width
+                                Text {
+                                    width: parent.width - 130
+                                    text: "Face Recognition"
+                                    color: "#0f172a"
+                                    font.pixelSize: 14
+                                    font.weight: Font.DemiBold
+                                    anchors.verticalCenter: parent.verticalCenter
+                                }
+
+                                Rectangle {
+                                    visible: biometricAuth.enrolled
+                                    width: 126
+                                    height: 30
+                                    radius: 8
+                                    color: biometricAuth.faceUnlockEnabled ? "#16a34a" : "#e2e8f0"
+                                    MouseArea {
+                                        anchors.fill: parent
+                                        cursorShape: Qt.PointingHandCursor
+                                        onClicked: biometricAuth.setFaceUnlockEnabled(!biometricAuth.faceUnlockEnabled)
+                                    }
+                                    Text {
+                                        anchors.centerIn: parent
+                                        text: biometricAuth.faceUnlockEnabled ? "Face Unlock: ON" : "Face Unlock: OFF"
+                                        color: biometricAuth.faceUnlockEnabled ? "#ffffff" : "#334155"
+                                        font.pixelSize: 11
+                                        font.weight: Font.Medium
+                                    }
+                                }
+                            }
+
+                            Text {
+                                width: parent.width
+                                wrapMode: Text.WordWrap
+                                text: "Status: " + (biometricAuth.enrolled ? "Enrolled" : "Not set up") +
+                                      "  •  Camera: " + (biometricAuth.cameraAvailable ? (biometricAuth.cameraName + " (" + biometricAuth.cameraDevicePath + ")") : "Unavailable") +
+                                      "\nSecurity Level: " + biometricAuth.securityLevelText
+                                color: "#475569"
+                                font.pixelSize: 12
+                                lineHeight: 1.4
+                            }
+
+                            Text {
+                                visible: !biometricAuth.supportsIrDepth && biometricAuth.cameraAvailable
+                                width: parent.width
+                                wrapMode: Text.WordWrap
+                                text: "Notice: Standard RGB webcam detected without IR/depth anti-spoofing. Basic motion liveness is used; password authentication remains primary."
+                                color: "#b45309"
+                                font.pixelSize: 11
+                            }
+
+                            Row {
+                                spacing: 10
+
+                                Rectangle {
+                                    width: 120
+                                    height: 32
+                                    radius: 8
+                                    color: "#007aff"
+                                    Text {
+                                        anchors.centerIn: parent
+                                        text: biometricAuth.enrolled ? "Re-enroll Face" : "Set Up Face"
+                                        color: "#ffffff"
+                                        font.pixelSize: 12
+                                        font.weight: Font.Medium
+                                    }
+                                    MouseArea {
+                                        anchors.fill: parent
+                                        cursorShape: Qt.PointingHandCursor
+                                        onClicked: parent.parent.parent.parent.parent.parent.enrollDialogOpen = true
+                                    }
+                                }
+
+                                Rectangle {
+                                    visible: biometricAuth.enrolled
+                                    width: 146
+                                    height: 32
+                                    radius: 8
+                                    color: "#fee2e2"
+                                    border.width: 1
+                                    border.color: "#fecaca"
+                                    Text {
+                                        anchors.centerIn: parent
+                                        text: "Remove Face Data"
+                                        color: "#b91c1c"
+                                        font.pixelSize: 12
+                                        font.weight: Font.Medium
+                                    }
+                                    MouseArea {
+                                        anchors.fill: parent
+                                        cursorShape: Qt.PointingHandCursor
+                                        onClicked: biometricAuth.removeEnrollment()
+                                    }
+                                }
+
+                                Rectangle {
+                                    width: 118
+                                    height: 32
+                                    radius: 8
+                                    color: "#e2e8f0"
+                                    Text {
+                                        anchors.centerIn: parent
+                                        text: "Check Camera"
+                                        color: "#334155"
+                                        font.pixelSize: 12
+                                        font.weight: Font.Medium
+                                    }
+                                    MouseArea {
+                                        anchors.fill: parent
+                                        cursorShape: Qt.PointingHandCursor
+                                        onClicked: biometricAuth.refreshHardwareStatus()
+                                    }
+                                }
+                            }
+                        }
+                    }
+
+                    // Interactive Face Enrollment Card (user-initiated)
+                    Rectangle {
+                        visible: parent.parent.enrollDialogOpen
+                        width: parent.width
+                        height: enrollCol.implicitHeight + 28
+                        radius: 12
+                        color: "#eff6ff"
+                        border.width: 1
+                        border.color: "#bfdbfe"
+
+                        Column {
+                            id: enrollCol
+                            anchors.left: parent.left
+                            anchors.right: parent.right
+                            anchors.top: parent.top
+                            anchors.margins: 14
+                            spacing: 10
+
+                            Text {
+                                text: "Face Enrollment"
+                                color: "#0f172a"
+                                font.pixelSize: 14
+                                font.weight: Font.DemiBold
+                            }
+
+                            Text {
+                                width: parent.width
+                                wrapMode: Text.WordWrap
+                                text: biometricAuth.enrolling
+                                      ? (biometricAuth.statusMessage + (biometricAuth.guidanceText.length > 0 ? " — " + biometricAuth.guidanceText : ""))
+                                      : (biometricAuth.state === "camera_unavailable" || biometricAuth.state === "auth_failed" || biometricAuth.state === "auth_success"
+                                         ? biometricAuth.statusMessage
+                                         : "Your camera activates only after you click Start Enrollment. A protected local biometric template is stored in your user profile; raw photographs are never saved.")
+                                color: (biometricAuth.state === "camera_unavailable" || biometricAuth.state === "auth_failed") ? "#dc2626" : "#334155"
+                                font.pixelSize: 12
+                                lineHeight: 1.4
+                            }
+
+                            Rectangle {
+                                visible: biometricAuth.enrolling
+                                width: parent.width
+                                height: 6
+                                radius: 3
+                                color: "#dbeafe"
+                                Rectangle {
+                                    width: parent.width * biometricAuth.enrollmentProgress
+                                    height: parent.height
+                                    radius: 3
+                                    color: "#2563eb"
+                                }
+                            }
+
+                            Row {
+                                spacing: 10
+
+                                Rectangle {
+                                    visible: !biometricAuth.enrolling
+                                    width: 132
+                                    height: 30
+                                    radius: 8
+                                    color: "#16a34a"
+                                    Text {
+                                        anchors.centerIn: parent
+                                        text: biometricAuth.state === "camera_unavailable" ? "Retry Camera" : "Start Enrollment"
+                                        color: "#ffffff"
+                                        font.pixelSize: 12
+                                        font.weight: Font.Medium
+                                    }
+                                    MouseArea {
+                                        anchors.fill: parent
+                                        cursorShape: Qt.PointingHandCursor
+                                        onClicked: biometricAuth.startEnrollment()
+                                    }
+                                }
+
+                                Rectangle {
+                                    width: 96
+                                    height: 30
+                                    radius: 8
+                                    color: "#e2e8f0"
+                                    Text {
+                                        anchors.centerIn: parent
+                                        text: biometricAuth.enrolling ? "Cancel" : "Close"
+                                        color: "#334155"
+                                        font.pixelSize: 12
+                                        font.weight: Font.Medium
+                                    }
+                                    MouseArea {
+                                        anchors.fill: parent
+                                        cursorShape: Qt.PointingHandCursor
+                                        onClicked: {
+                                            if (biometricAuth.enrolling) {
+                                                biometricAuth.cancelEnrollment()
+                                            }
+                                            parent.parent.parent.parent.parent.parent.enrollDialogOpen = false
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    }
+
+                    // 3. Login Protection
+                    Rectangle {
+                        width: parent.width
+                        height: protCol.implicitHeight + 24
+                        radius: 12
+                        color: "#f8fafc"
+                        border.width: 1
+                        border.color: "#e2e8f0"
+
+                        Column {
+                            id: protCol
+                            anchors.left: parent.left
+                            anchors.right: parent.right
+                            anchors.top: parent.top
+                            anchors.margins: 14
+                            spacing: 6
+
+                            Text {
+                                text: "Login Protection"
+                                color: "#0f172a"
+                                font.pixelSize: 14
+                                font.weight: Font.DemiBold
+                            }
+                            Text {
+                                width: parent.width
+                                wrapMode: Text.WordWrap
+                                text: "Failed Face Unlock Limit: " + biometricAuth.maxFailedAttempts + " attempts (30s temporary delay)\n" +
+                                      "Current Failed Attempts: " + biometricAuth.failedAttempts +
+                                      (biometricAuth.lockoutRemainingSeconds > 0 ? " (Locked out: " + biometricAuth.lockoutRemainingSeconds + "s)" : "") +
+                                      "\nPassword Fallback: Always enabled via Linux PAM"
+                                color: "#475569"
+                                font.pixelSize: 12
+                                lineHeight: 1.4
+                            }
+                        }
+                    }
+
+                    // 4. Camera & Privacy
+                    Rectangle {
+                        width: parent.width
+                        height: privCol.implicitHeight + 24
+                        radius: 12
+                        color: "#f8fafc"
+                        border.width: 1
+                        border.color: "#e2e8f0"
+
+                        Column {
+                            id: privCol
+                            anchors.left: parent.left
+                            anchors.right: parent.right
+                            anchors.top: parent.top
+                            anchors.margins: 14
+                            spacing: 6
+
+                            Text {
+                                text: "Camera & Privacy"
+                                color: "#0f172a"
+                                font.pixelSize: 14
+                                font.weight: Font.DemiBold
+                            }
+                            Text {
+                                width: parent.width
+                                wrapMode: Text.WordWrap
+                                text: "Camera Availability: " + (biometricAuth.cameraAvailable ? "Available" : "Unavailable") +
+                                      "\nPermission Status: " + biometricAuth.cameraPermissionStatus +
+                                      "\nCamera Indicator: " + (biometricAuth.cameraActive ? "Active now" : "Off (only activated during enrollment or lock screen scan)") +
+                                      "\nBiometric Data Handling: Processed locally on-device; protected template stored with 0600 permissions; never transmitted to cloud services."
+                                color: "#475569"
+                                font.pixelSize: 12
+                                lineHeight: 1.4
+                            }
+                        }
+                    }
+
+                    // 5. Security Activity
+                    Rectangle {
+                        width: parent.width
+                        height: actCol.implicitHeight + 24
+                        radius: 12
+                        color: "#f8fafc"
+                        border.width: 1
+                        border.color: "#e2e8f0"
+
+                        Column {
+                            id: actCol
+                            anchors.left: parent.left
+                            anchors.right: parent.right
+                            anchors.top: parent.top
+                            anchors.margins: 14
+                            spacing: 8
+
+                            Text {
+                                text: "Security Activity"
+                                color: "#0f172a"
+                                font.pixelSize: 14
+                                font.weight: Font.DemiBold
+                            }
+
+                            Text {
+                                visible: biometricAuth.securityActivity.length === 0
+                                text: "No recent security events."
+                                color: "#64748b"
+                                font.pixelSize: 12
+                            }
+
+                            Repeater {
+                                model: biometricAuth.securityActivity
+                                Row {
+                                    width: parent.width
+                                    spacing: 10
+                                    Text {
+                                        width: 112
+                                        text: modelData.timestamp
+                                        color: "#64748b"
+                                        font.pixelSize: 11
+                                    }
+                                    Text {
+                                        width: Math.max(120, parent.width - 122)
+                                        text: modelData.detail
+                                        color: "#334155"
+                                        font.pixelSize: 12
+                                        elide: Text.ElideRight
+                                    }
+                                }
+                            }
+                        }
                     }
                 }
             }

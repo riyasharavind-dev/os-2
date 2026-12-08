@@ -189,4 +189,38 @@ AuthResult PamAuthenticator::authenticate(const std::string& username,
     return result;
 }
 
+bool PamAuthenticator::verifyAccount(const std::string& username, std::string* outError) const {
+    if (username.empty()) {
+        if (outError) *outError = "Username is required.";
+        return false;
+    }
+
+    ConversationData convData{&username, nullptr};
+    struct pam_conv conv{pamConversation, &convData};
+
+    pam_handle_t* pamh = nullptr;
+    int rc = pam_start(serviceName_.c_str(), username.c_str(), &conv, &pamh);
+    if (rc != PAM_SUCCESS) {
+        if (outError) {
+            *outError = "Authentication service initialization failed.";
+        }
+        if (pamh) {
+            pam_end(pamh, rc);
+        }
+        return false;
+    }
+
+    rc = pam_acct_mgmt(pamh, 0);
+    if (rc != PAM_SUCCESS) {
+        if (outError) {
+            *outError = std::string("Account unavailable: ") + pam_strerror(pamh, rc);
+        }
+        pam_end(pamh, rc);
+        return false;
+    }
+
+    pam_end(pamh, PAM_SUCCESS);
+    return true;
+}
+
 } // namespace os::auth

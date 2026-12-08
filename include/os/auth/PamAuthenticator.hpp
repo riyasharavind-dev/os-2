@@ -53,6 +53,11 @@ public:
      */
     AuthResult authenticate(const std::string& username, const std::string& password) const;
 
+    /**
+     * @brief Verifies PAM account validity (e.g. pam_nologin, account expiration) for biometric unlock.
+     */
+    bool verifyAccount(const std::string& username, std::string* outError = nullptr) const;
+
 private:
     std::string serviceName_;
 };

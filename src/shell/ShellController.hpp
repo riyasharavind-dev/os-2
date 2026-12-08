@@ -68,6 +68,7 @@ public:
     Q_INVOKABLE void attemptLogin(const QString& username, const QString& password);
     Q_INVOKABLE void lockScreen();
     Q_INVOKABLE void attemptUnlock(const QString& password);
+    Q_INVOKABLE bool completeBiometricUnlock();
     Q_INVOKABLE void clearAuthError();
     Q_INVOKABLE void logout();
     Q_INVOKABLE bool launchTerminal() const;

@@ -192,6 +192,57 @@ void ShellController::attemptUnlock(const QString& password) {
     emit lockedChanged();
 }
 
+bool ShellController::completeBiometricUnlock() {
+    if (!locked_ || authenticating_) {
+        return false;
+    }
+
+    setAuthError(QString());
+    setAuthenticating(true);
+
+    if (shellConfig_.authFd >= 0) {
+        const std::string req = std::string("\x01BIO:") + activeUsername_.toStdString();
+        const bool sent = ipc::sendString(shellConfig_.authFd, req) &&
+                          ipc::sendString(shellConfig_.authFd, std::string());
+        std::string reply;
+        const bool gotReply = sent && ipc::recvString(shellConfig_.authFd, reply);
+        setAuthenticating(false);
+
+        if (!gotReply) {
+            setAuthError(QStringLiteral("Authentication service unavailable."));
+            return false;
+        }
+        if (reply != "OK") {
+            const std::string prefix = "ERR:";
+            const std::string errText = reply.rfind(prefix, 0) == 0
+                                            ? reply.substr(prefix.size())
+                                            : "Biometric unlock rejected.";
+            setAuthError(QString::fromStdString(errText));
+            return false;
+        }
+
+        locked_ = false;
+        emit lockedChanged();
+        common::Logger::info("ShellController", "Screen unlocked via trusted biometric + PAM account check");
+        return true;
+    }
+
+    os::auth::PamAuthenticator pam(shellConfig_.pamService.toStdString());
+    std::string acctErr;
+    const bool ok = pam.verifyAccount(activeUsername_.toStdString(), &acctErr);
+    setAuthenticating(false);
+    if (!ok) {
+        setAuthError(QString::fromStdString(
+            acctErr.empty() ? "Account verification failed." : acctErr));
+        return false;
+    }
+
+    locked_ = false;
+    emit lockedChanged();
+    common::Logger::info("ShellController", "Screen unlocked via biometric + PAM account check");
+    return true;
+}
+
 void ShellController::clearAuthError() {
     setAuthError(QString());
 }

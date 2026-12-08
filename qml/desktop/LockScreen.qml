@@ -44,6 +44,11 @@ Rectangle {
             pendingPowerAction = ""
             powerError = ""
             passwordField.forceActiveFocus()
+            if (biometricAuth.faceUnlockEnabled && biometricAuth.enrolled) {
+                biometricAuth.startLockScreenAuth()
+            }
+        } else {
+            biometricAuth.cancelLockScreenAuth()
         }
     }
 
@@ -291,7 +296,81 @@ Rectangle {
                         hoverEnabled: true
                         enabled: !shellController.authenticating
                         cursorShape: Qt.PointingHandCursor
-                        onClicked: shellController.attemptUnlock(passwordField.text)
+                        onClicked: {
+                            biometricAuth.cancelLockScreenAuth()
+                            shellController.attemptUnlock(passwordField.text)
+                        }
+                    }
+                }
+            }
+
+            // Face Unlock status, shutter-closed guidance & Retry / Use Password actions
+            Column {
+                width: parent.width
+                spacing: 8
+                visible: biometricAuth.faceUnlockEnabled &&
+                         biometricAuth.enrolled &&
+                         biometricAuth.state !== "idle" &&
+                         biometricAuth.state !== "password_fallback"
+
+                Text {
+                    width: parent.width
+                    horizontalAlignment: Text.AlignHCenter
+                    wrapMode: Text.WordWrap
+                    visible: biometricAuth.statusMessage.length > 0
+                    text: biometricAuth.statusMessage
+                    color: (biometricAuth.state === "camera_unavailable" || biometricAuth.state === "auth_failed")
+                           ? "#fca5a5"
+                           : "#e2e8f0"
+                    font.pixelSize: 12
+                }
+
+                Row {
+                    anchors.horizontalCenter: parent.horizontalCenter
+                    spacing: 8
+                    visible: biometricAuth.state === "camera_unavailable" || biometricAuth.state === "auth_failed"
+
+                    Rectangle {
+                        width: 96
+                        height: 28
+                        radius: 14
+                        color: "#33FFFFFF"
+                        border.width: 1
+                        border.color: "#59FFFFFF"
+                        Text {
+                            anchors.centerIn: parent
+                            text: "Retry"
+                            color: "#ffffff"
+                            font.pixelSize: 12
+                            font.weight: Font.Medium
+                        }
+                        MouseArea {
+                            anchors.fill: parent
+                            cursorShape: Qt.PointingHandCursor
+                            onClicked: biometricAuth.startLockScreenAuth()
+                        }
+                    }
+
+                    Rectangle {
+                        width: 112
+                        height: 28
+                        radius: 14
+                        color: "#2563eb"
+                        Text {
+                            anchors.centerIn: parent
+                            text: "Use Password"
+                            color: "#ffffff"
+                            font.pixelSize: 12
+                            font.weight: Font.Medium
+                        }
+                        MouseArea {
+                            anchors.fill: parent
+                            cursorShape: Qt.PointingHandCursor
+                            onClicked: {
+                                biometricAuth.switchToPasswordFallback()
+                                passwordField.forceActiveFocus()
+                            }
+                        }
                     }
                 }
             }

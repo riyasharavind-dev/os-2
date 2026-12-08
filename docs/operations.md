@@ -48,3 +48,9 @@ flowchart LR
 - **VT2 Recovery**: Press `Ctrl+Alt+F2` (or VirtualBox `Host+F2`), log in on TTY2, and run `sudo ~/os-2/scripts/uninstall.sh`.
 - **GRUB Override**: Press `e` at GRUB, append `systemd.unit=multi-user.target` to the `linux` line, press `Ctrl+X`, and run `uninstall.sh` or `disable-boot-renderer.sh`.
 - **Update Rollback**: Automatic on install failure during `os-apply-update`; check `/var/log/os-update.log` for details.
+
+## 5. Camera Permissions, Privacy Shutter & Biometric Troubleshooting
+
+- **Camera Permissions**: `os-shell --desktop` opens `/dev/video0`..`/dev/video7` as the logged-in user; ensure the user belongs to the `video` group (`sudo usermod -aG video <user>`) if `/dev/video*` returns `Permission denied`.
+- **Physical Privacy Shutter**: If the shutter is closed or frames are completely dark, Face Unlock stops scanning immediately, displays `"Camera is unavailable. Please turn ON your physical camera privacy shutter and try again."`, and offers **Retry** and **Use Password**.
+- **Enrollment Removal & Recovery**: Enrolled templates can be removed from **Settings → Security & Privacy → Remove Face Data**, or via SSH/VT2 by deleting `~/.local/share/os-biometrics/<user>.tmpl`. Password authentication via Linux PAM always remains available as fallback.

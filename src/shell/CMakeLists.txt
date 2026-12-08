@@ -2,6 +2,8 @@ add_executable(os-shell
     main.cpp
     AppRegistry.cpp
     AppRegistry.hpp
+    BiometricAuthManager.cpp
+    BiometricAuthManager.hpp
     FilesController.cpp
     FilesController.hpp
     LockScreenSettings.cpp
@@ -64,3 +66,29 @@ target_link_libraries(os-update-checker-test
 )
 
 add_test(NAME update_checker_test COMMAND os-update-checker-test)
+
+add_executable(os-biometric-auth-test
+    tests/test_biometric_auth.cpp
+    BiometricAuthManager.cpp
+    BiometricAuthManager.hpp
+    ShellController.cpp
+    ShellController.hpp
+)
+
+target_include_directories(os-biometric-auth-test
+    PRIVATE
+        ${CMAKE_CURRENT_SOURCE_DIR}
+        ${CMAKE_SOURCE_DIR}/include
+)
+
+target_link_libraries(os-biometric-auth-test
+    PRIVATE
+        os_common
+        os_display
+        os_session
+        os_wallpaper
+        Qt6::Core
+        Qt6::Gui
+)
+
+add_test(NAME biometric_auth_test COMMAND os-biometric-auth-test)

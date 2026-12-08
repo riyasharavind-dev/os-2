@@ -13,7 +13,8 @@ Project OS combines automated C++ unit tests (`CTest`) with structured manual ve
 | Test Target | Source | Coverage | Status |
 | --- | --- | --- | --- |
 | `bootgfx_core_test` | `src/bootgfx/tests/test_bootgfx_core.cpp` | `BootRenderer` core progress/buffer logic | `Needs Verification` on latest VM build |
-| `update_checker_test` | `src/shell/tests/test_update_checker.cpp` | Stage/reboot parsing, post-boot commit match/mismatch, reboot callback | `Needs Verification` (newly added; run `ctest` on VM) |
+| `update_checker_test` | `src/shell/tests/test_update_checker.cpp` | Stage/reboot parsing, post-boot commit match/mismatch, reboot callback | `Needs Verification` (run `ctest` on VM) |
+| `biometric_auth_test` | `src/shell/tests/test_biometric_auth.cpp` | Enrollment, `0600` template, match/reject, liveness, shutter-closed, lockout, camera-unavailable | `Needs Verification` (run `ctest` on VM) |
 
 Run command on Ubuntu VM:
 ```bash
@@ -33,6 +34,7 @@ ctest --test-dir build --output-on-failure
 | **5. Update With Reboot & Recovery** | Run update with runtime/code change; verify `[REBOOT_REQUIRED:1]`, automatic reboot, Boot → Login → Desktop, and post-boot `"OS Update Completed"` notification. | `Needs Verification` |
 | **6. Update Failure & Rollback** | Simulate build or install failure; verify no automatic reboot, error + `/var/log/os-update.log` shown, and running OS binaries preserved/restored. | `Needs Verification` |
 | **7. SSH & VT2 Recovery** | Verify `ssh -p 2222 <user>@127.0.0.1` and `Ctrl+Alt+F2` remain accessible during and after updates/reboots. | `Needs Verification` |
+| **8. Face Unlock & Physical Shutter (Hardware-Dependent)** | Requires VirtualBox USB webcam passthrough (`ls /dev/video*`). Test enrollment, match/reject, closed shutter, busy camera, and password fallback. | `Needs Verification` (no webcam verified in VM yet) |
 
 ---
 
