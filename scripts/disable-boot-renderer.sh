@@ -11,7 +11,7 @@ rm -f /etc/initramfs-tools/hooks/os-boot-renderer
 rm -f /etc/initramfs-tools/scripts/init-top/os-boot-renderer
 
 echo "[2/3] Re-enabling Plymouth fallback..."
-systemctl unmask plymouth-start.service plymouth-quit.service plymouth-quit-wait.service >/dev/null 2>&1 || true
+systemctl unmask plymouth-start.service plymouth-quit.service plymouth-quit-wait.service systemd-networkd-wait-online.service >/dev/null 2>&1 || true
 
 ROOT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 if [[ -f "${ROOT_DIR}/scripts/setup-boot-splash.sh" ]]; then

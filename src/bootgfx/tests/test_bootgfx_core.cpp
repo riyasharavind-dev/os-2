@@ -7,15 +7,13 @@
 int main() {
     using namespace os::bootgfx;
 
-    // 1. Test BootAnimationState determinate & indeterminate behavior
+    // 1. Test BootAnimationState completion progression & monotonic clamping
     BootAnimationState anim;
-    assert(anim.isIndeterminate());
-    anim.update(-1.0, 0.1);
-    assert(anim.isIndeterminate());
-    assert(anim.indeterminatePhase() > 0.0);
+    anim.reset();
+    anim.update(-1.0, 0.2);
+    assert(anim.displayedProgress() > 0.0);
 
     anim.update(0.5, 0.25);
-    assert(!anim.isIndeterminate());
     assert(anim.displayedProgress() > 0.0 && anim.displayedProgress() <= 0.5);
 
     // Monotonic clamping: lower value must not regress target

@@ -17,5 +17,5 @@ fi
 
 if [ -x /bin/os-boot-renderer ]; then
     modprobe vmwgfx 2>/dev/null || true
-    /bin/os-boot-renderer --pid-file /run/os-boot-renderer.pid >/dev/null 2>&1 &
+    /bin/os-boot-renderer --early-boot --pid-file /run/os-boot-renderer.pid >/dev/null 2>&1 &
 fi

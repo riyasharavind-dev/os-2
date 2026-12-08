@@ -1,6 +1,6 @@
 [Unit]
 Description=OS Graphical Shell (Boot, Login, Wallpaper Desktop)
-After=systemd-user-sessions.service systemd-udev-settle.service plymouth-start.service
+After=local-fs.target systemd-user-sessions.service
 Conflicts=getty@tty1.service plymouth-quit.service plymouth-quit-wait.service
 Before=getty@tty1.service
 

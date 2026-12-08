@@ -71,6 +71,7 @@ int main(int argc, char* argv[]) {
     std::string progressFile;
     std::string pidFile = "/run/os-boot-renderer.pid";
     double testSeconds = 0.0;
+    bool earlyBoot = false;
 
     for (int i = 1; i < argc; ++i) {
         if (std::strcmp(argv[i], "--width") == 0 && i + 1 < argc) {
@@ -85,7 +86,15 @@ int main(int argc, char* argv[]) {
             pidFile = argv[++i];
         } else if (std::strcmp(argv[i], "--test-seconds") == 0 && i + 1 < argc) {
             testSeconds = std::atof(argv[++i]);
+        } else if (std::strcmp(argv[i], "--early-boot") == 0) {
+            earlyBoot = true;
         }
+    }
+
+    if (earlyBoot && argc > 0 && argv[0] && argv[0][0] != '\0') {
+        // Tell systemd not to kill this initramfs process across switch_root
+        argv[0][0] = '@';
+        setsid();
     }
 
     struct sigaction sa{};
@@ -141,6 +150,15 @@ int main(int argc, char* argv[]) {
         }
 
         std::this_thread::sleep_for(std::chrono::milliseconds(33));
+    }
+
+    // Brief 100% completion frame before handing DRM/KMS over to os-shell
+    animState.update(1.0, 0.25);
+    animState.update(1.0, 0.25);
+    os::bootgfx::PixelBufferView finalView;
+    if (backend.acquireBackBuffer(finalView)) {
+        renderer.render(finalView, animState);
+        backend.present();
     }
 
     backend.shutdown();
