@@ -297,7 +297,7 @@ Rectangle {
         anchors.left: parent.left
         anchors.right: parent.right
         anchors.topMargin: 52
-        anchors.bottomMargin: 44
+        anchors.bottomMargin: 36
         z: 5
     }
 

@@ -1,10 +1,10 @@
 import QtQuick
 
 /**
- * @brief Unified edge-aligned bottom Control Panel spanning the desktop width.
+ * @brief Unified edge-aligned bottom Control Panel matching Windows taskbar proportions.
  *
- * Left: Launcher button and dynamically managed running applications.
- * Right: Control Center (Wi-Fi, Controls, Circular Battery Indicator, Notifications, Date/Time).
+ * Left: Launcher button and compact running application icons.
+ * Right: System tray (Wi-Fi, Controls, Circular Battery Indicator, Notifications, Date/Time).
  */
 Rectangle {
     id: panelRoot
@@ -20,7 +20,7 @@ Rectangle {
     signal batteryClicked()
     signal bellClicked()
 
-    height: 44
+    height: 36
     radius: 0
 
     gradient: Gradient {
@@ -43,16 +43,16 @@ Rectangle {
     Row {
         id: leftRow
         anchors.left: parent.left
-        anchors.leftMargin: 14
+        anchors.leftMargin: 8
         anchors.verticalCenter: parent.verticalCenter
-        spacing: 8
+        spacing: 4
 
         // Launcher button at bottom-left corner
         Rectangle {
             id: launcherItem
-            width: 32
-            height: 32
-            radius: 8
+            width: 28
+            height: 28
+            radius: 6
             anchors.verticalCenter: parent.verticalCenter
             color: panelRoot.launcherActive
                    ? "#280f172a"
@@ -61,14 +61,14 @@ Rectangle {
             Grid {
                 anchors.centerIn: parent
                 columns: 3
-                spacing: 3
+                spacing: 2.5
 
                 Repeater {
                     model: 9
                     Rectangle {
-                        width: 3.5
-                        height: 3.5
-                        radius: 1
+                        width: 3
+                        height: 3
+                        radius: 0.8
                         color: "#0f172a"
                     }
                 }
@@ -87,7 +87,7 @@ Rectangle {
         Rectangle {
             visible: panelRoot.runningWindows && panelRoot.runningWindows.length > 0
             width: 1
-            height: 20
+            height: 16
             anchors.verticalCenter: parent.verticalCenter
             color: "#260f172a"
         }
@@ -97,23 +97,23 @@ Rectangle {
             model: panelRoot.runningWindows
 
             Item {
-                width: 34
-                height: 34
+                width: 28
+                height: 28
                 anchors.verticalCenter: parent.verticalCenter
 
                 readonly property bool isFocused: Boolean(modelData.active) && !Boolean(modelData.minimized)
 
                 Rectangle {
                     anchors.fill: parent
-                    radius: 8
+                    radius: 6
                     color: parent.isFocused
                            ? "#220f172a"
                            : (appMouse.containsMouse ? "#140f172a" : "transparent")
                 }
 
                 Image {
-                    width: 22
-                    height: 22
+                    width: 18
+                    height: 18
                     anchors.centerIn: parent
                     anchors.verticalCenterOffset: -1
                     source: modelData.iconUrl ? modelData.iconUrl : ""
@@ -123,9 +123,9 @@ Rectangle {
                 }
 
                 Rectangle {
-                    width: 22
-                    height: 22
-                    radius: 6
+                    width: 18
+                    height: 18
+                    radius: 4
                     anchors.centerIn: parent
                     anchors.verticalCenterOffset: -1
                     color: "#2B0f172a"
@@ -135,7 +135,7 @@ Rectangle {
                         anchors.centerIn: parent
                         text: modelData.title ? modelData.title.charAt(0).toUpperCase() : "A"
                         color: "#0f172a"
-                        font.pixelSize: 11
+                        font.pixelSize: 10
                         font.weight: Font.DemiBold
                     }
                 }
@@ -143,10 +143,10 @@ Rectangle {
                 Rectangle {
                     anchors.bottom: parent.bottom
                     anchors.horizontalCenter: parent.horizontalCenter
-                    anchors.bottomMargin: 2
-                    width: parent.isFocused ? 12 : 5
-                    height: 3
-                    radius: 1.5
+                    anchors.bottomMargin: 1.5
+                    width: parent.isFocused ? 10 : 4
+                    height: 2.5
+                    radius: 1.25
                     color: parent.isFocused ? "#007aff" : "#64748b"
                 }
 
@@ -161,127 +161,126 @@ Rectangle {
         }
     }
 
-    // Right Section: System Controls (Search removed)
+    // Right Section: Compact System Tray
     Row {
         id: rightRow
         anchors.right: parent.right
-        anchors.rightMargin: 16
+        anchors.rightMargin: 10
         anchors.verticalCenter: parent.verticalCenter
-        spacing: 12
+        spacing: 6
 
         ControlBarIcon {
+            width: 24
+            height: 24
             anchors.verticalCenter: parent.verticalCenter
             iconName: "wifi"
             onClicked: panelRoot.wifiClicked()
         }
 
         ControlBarIcon {
+            width: 24
+            height: 24
             anchors.verticalCenter: parent.verticalCenter
             iconName: "controls"
             onClicked: panelRoot.controlsClicked()
         }
 
-        // Circular Battery Indicator + External Percentage (matches reference: ring + "57%")
-        Row {
-            id: batteryWidget
+        // Circular Battery Indicator + External Percentage
+        Rectangle {
+            width: batteryRowInner.implicitWidth + 8
+            height: 24
+            radius: 5
             anchors.verticalCenter: parent.verticalCenter
-            spacing: 6
+            color: batMouse.containsMouse ? "#1A0f172a" : "transparent"
 
-            Rectangle {
-                width: batteryRowInner.implicitWidth + 10
-                height: 28
-                radius: 7
-                color: batMouse.containsMouse ? "#1A0f172a" : "transparent"
+            Row {
+                id: batteryRowInner
+                anchors.centerIn: parent
+                spacing: 5
 
-                Row {
-                    id: batteryRowInner
-                    anchors.centerIn: parent
-                    spacing: 6
+                Canvas {
+                    id: batteryRing
+                    width: 15
+                    height: 15
+                    anchors.verticalCenter: parent.verticalCenter
+                    antialiasing: true
 
-                    Canvas {
-                        id: batteryRing
-                        width: 18
-                        height: 18
-                        anchors.verticalCenter: parent.verticalCenter
-                        antialiasing: true
+                    readonly property bool avail: typeof batteryMonitor !== "undefined" && batteryMonitor.available
+                    readonly property int pct: avail ? batteryMonitor.percentage : 0
+                    readonly property bool chg: avail && batteryMonitor.charging
+                    readonly property bool isFull: avail && batteryMonitor.full
 
-                        readonly property bool avail: typeof batteryMonitor !== "undefined" && batteryMonitor.available
-                        readonly property int pct: avail ? batteryMonitor.percentage : 0
-                        readonly property bool chg: avail && batteryMonitor.charging
-                        readonly property bool isFull: avail && batteryMonitor.full
+                    onAvailChanged: requestPaint()
+                    onPctChanged: requestPaint()
+                    onChgChanged: requestPaint()
+                    onIsFullChanged: requestPaint()
+                    Component.onCompleted: requestPaint()
 
-                        onAvailChanged: requestPaint()
-                        onPctChanged: requestPaint()
-                        onChgChanged: requestPaint()
-                        onIsFullChanged: requestPaint()
-                        Component.onCompleted: requestPaint()
+                    onPaint: {
+                        var ctx = getContext("2d")
+                        ctx.reset()
+                        var cx = 7.5
+                        var cy = 7.5
+                        var r = 5.6
 
-                        onPaint: {
-                            var ctx = getContext("2d")
-                            ctx.reset()
-                            var cx = 9
-                            var cy = 9
-                            var r = 6.8
+                        ctx.strokeStyle = avail ? "#330F172A" : "#220F172A"
+                        ctx.lineWidth = 2.0
+                        ctx.lineCap = "round"
+                        ctx.beginPath()
+                        ctx.arc(cx, cy, r, 0, Math.PI * 2, false)
+                        ctx.stroke()
 
-                            // Background track ring
-                            ctx.strokeStyle = avail ? "#330F172A" : "#220F172A"
-                            ctx.lineWidth = 2.3
-                            ctx.lineCap = "round"
+                        if (avail && pct > 0) {
+                            var ringColor = "#0f172a"
+                            if (chg || isFull) {
+                                ringColor = "#16a34a"
+                            } else if (pct <= 15) {
+                                ringColor = "#dc2626"
+                            }
+
+                            ctx.strokeStyle = ringColor
                             ctx.beginPath()
-                            ctx.arc(cx, cy, r, 0, Math.PI * 2, false)
+                            var start = -Math.PI / 2
+                            var end = start + (Math.PI * 2 * (pct / 100.0))
+                            ctx.arc(cx, cy, r, start, end, false)
                             ctx.stroke()
 
-                            if (avail && pct > 0) {
-                                var ringColor = "#0f172a"
-                                if (chg || isFull) {
-                                    ringColor = "#16a34a"
-                                } else if (pct <= 15) {
-                                    ringColor = "#dc2626"
-                                }
-
-                                ctx.strokeStyle = ringColor
+                            if (chg) {
+                                ctx.fillStyle = "#16a34a"
                                 ctx.beginPath()
-                                var start = -Math.PI / 2
-                                var end = start + (Math.PI * 2 * (pct / 100.0))
-                                ctx.arc(cx, cy, r, start, end, false)
-                                ctx.stroke()
-
-                                // Subtle charging dot in center when charging
-                                if (chg) {
-                                    ctx.fillStyle = "#16a34a"
-                                    ctx.beginPath()
-                                    ctx.arc(cx, cy, 2.2, 0, Math.PI * 2, false)
-                                    ctx.fill()
-                                }
+                                ctx.arc(cx, cy, 1.8, 0, Math.PI * 2, false)
+                                ctx.fill()
                             }
                         }
                     }
-
-                    Text {
-                        anchors.verticalCenter: parent.verticalCenter
-                        text: (typeof batteryMonitor !== "undefined" && batteryMonitor.available)
-                              ? (batteryMonitor.percentage + "%")
-                              : "AC"
-                        color: (typeof batteryMonitor !== "undefined" && batteryMonitor.available &&
-                                !batteryMonitor.charging && batteryMonitor.percentage <= 15)
-                               ? "#dc2626"
-                               : "#0f172a"
-                        font.pixelSize: 13
-                        font.weight: Font.DemiBold
-                    }
                 }
 
-                MouseArea {
-                    id: batMouse
-                    anchors.fill: parent
-                    hoverEnabled: true
-                    cursorShape: Qt.PointingHandCursor
-                    onClicked: panelRoot.batteryClicked()
+                Text {
+                    anchors.verticalCenter: parent.verticalCenter
+                    text: (typeof batteryMonitor !== "undefined" && batteryMonitor.available)
+                          ? (batteryMonitor.percentage + "%")
+                          : "AC"
+                    color: (typeof batteryMonitor !== "undefined" && batteryMonitor.available &&
+                            !batteryMonitor.charging && batteryMonitor.percentage <= 15)
+                           ? "#dc2626"
+                           : "#0f172a"
+                    font.pixelSize: 12
+                    font.weight: Font.DemiBold
                 }
+            }
+
+            MouseArea {
+                id: batMouse
+                anchors.fill: parent
+                hoverEnabled: true
+                cursorShape: Qt.PointingHandCursor
+                onClicked: panelRoot.batteryClicked()
             }
         }
 
         ControlBarIcon {
+            width: 24
+            height: 24
             anchors.verticalCenter: parent.verticalCenter
             iconName: "bell"
             hasBadge: panelRoot.hasUnreadNotifications
@@ -291,10 +290,10 @@ Rectangle {
         Text {
             id: dateTimeText
             anchors.verticalCenter: parent.verticalCenter
-            leftPadding: 4
+            leftPadding: 2
             text: shellController.dateTimeText
             color: "#0f172a"
-            font.pixelSize: 13
+            font.pixelSize: 12
             font.weight: Font.Medium
         }
     }
