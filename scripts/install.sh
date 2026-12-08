@@ -17,6 +17,7 @@ fi
 
 echo "[1/5] Stopping active os-session.service (if running) and installing..."
 systemctl stop os-session.service 2>/dev/null || true
+mkdir -p /usr/share/plymouth/themes/os-minimal
 cmake --install "${BUILD_DIR}"
 sync
 
