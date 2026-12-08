@@ -45,6 +45,7 @@ if [[ -f /etc/default/grub.d/90-os-boot.cfg ]]; then
     echo "[3b/4] Restoring default GRUB and Plymouth boot settings..."
     rm -f /etc/default/grub.d/90-os-boot.cfg
     rm -f /etc/plymouth/plymouthd.conf
+    systemctl unmask plymouth-quit.service plymouth-quit-wait.service 2>/dev/null || true
     update-alternatives --auto default.plymouth 2>/dev/null || true
     update-grub 2>/dev/null || true
     update-initramfs -u 2>/dev/null || true
