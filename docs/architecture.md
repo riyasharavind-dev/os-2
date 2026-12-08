@@ -1,26 +1,80 @@
-# Architecture — Milestone 1
+# B. System Architecture
 
-## Design Principles
+## 1. High-Level Architecture
 
-1. **Single Executable, Privilege-Separated Lifecycle (`os-shell`)**:
-   - `os-session.service` starts `os-shell` as `root` on VT1 (`/dev/tty1`).
-   - **Supervisor** (`root`): Manages PAM session lifecycle and device ownership without initializing Qt.
-   - **Greeter (`--greeter`)**: Displays Boot Screen → Login Screen on DRM/KMS (`eglfs_kms`) and sends credentials over an anonymous `AF_UNIX` `socketpair` to the supervisor. On authentication success, the greeter exits cleanly so DRM Master is released.
-   - **Desktop (`--desktop --user <name>`)**: Supervisor transfers ownership of `/dev/dri/card0`, `/dev/tty1`, and `/dev/input/event*` to the authenticated user, drops all privileges (`initgroups`, `setgid`, `setuid`), sets `HOME`, `USER`, `XDG_RUNTIME_DIR`, and launches `--desktop` **as the non-root Linux user** displaying only the wallpaper.
-2. **No Prebuilt Desktop or Compositor**: Targets Qt Quick directly on `eglfs` (`eglfs_kms`) over Linux DRM/KMS, Mesa EGL/GBM, and `libinput`—without X11, Wayland, Weston, GNOME, KDE, or XFCE.
-3. **Configurable Identity & Assets**: Branding (`os_name`, `logo_path`) and desktop (`wallpaper_path`) are read from `/etc/os/os.conf` and `/etc/os/desktop.conf` (or `OS_CONF_PATH` / `OS_DESKTOP_CONF_PATH` overrides).
+Project OS uses a **single graphical shell architecture** (`os-shell`) running directly on Linux DRM/KMS (`eglfs_kms`) without X11 or Wayland, paired with an independent early-boot renderer (`os-boot-renderer`).
 
-## Module Responsibilities
+```mermaid
+flowchart TD
+    Boot["Early Boot: os-boot-renderer (initramfs) or Plymouth os-minimal"] -->|"DRM Master Handover via os-session.service"| Sup["os-shell Supervisor (root, no Qt)"]
+    Sup -->|"Fork + AF_UNIX auth socketpair"| Greeter["os-shell --greeter (Qt6 eglfs_kms)"]
+    Greeter -->|"BootScreen -> LoginScreen (credentials via socket)"| Sup
+    Sup -->|"PAM Auth + Session Open + Device chown"| Desktop["os-shell --desktop --user <name> (non-root Qt6 eglfs_kms)"]
+    Desktop -->|"AF_UNIX unlock socketpair (--auth-fd)"| Sup
+    Desktop -->|"sudo -n /usr/local/bin/os-apply-update"| Updater["os-apply-update (root)"]
+```
 
-| Module | Public Header(s) | Responsibility |
-| --- | --- | --- |
-| `os_common` | `include/os/common/Config.hpp`, `Logger.hpp` | Config parsing and stderr logging |
-| `os_display` | `include/os/display/DisplayManager.hpp` | `libdrm` probing, TTY/DRM/input ownership transfer & restore, Qt QPA env setup |
-| `os_auth` | `include/os/auth/PamAuthenticator.hpp` | PAM authentication & RAII session handle |
-| `os_session` | `include/os/session/SessionManager.hpp` | User lookup, `/run/user/<uid>`, PAM session lifecycle, child privilege drop |
-| `os_wallpaper` | `include/os/wallpaper/WallpaperManager.hpp` | Wallpaper file resolution & QML URL |
-| `os_bootgfx_core` | `include/os/bootgfx/BootGraphicsTypes.hpp`, `BootRenderer.hpp` | OS-independent pure-black + white bar boot renderer & animation |
-| `os_bootgfx_drm` | `include/os/bootgfx/DrmDisplayBackend.hpp` | Linux DRM/KMS dumb-buffer display backend for `os-boot-renderer` |
-| `os-boot-renderer` | `src/bootgfx/main.cpp` | Early-boot pure C++ loading renderer with clean DRM handover |
-| `os-display-probe` | `src/probe/main.cpp` | Phase 0 VirtualBox DRM/KMS & input check |
-| `os-shell` | `src/shell/ShellController.hpp`, `main.cpp` | Supervisor + `--greeter` + non-root `--desktop` host |
+---
+
+## 2. Process and Service Architecture
+
+- **`os-session.service`** ([os-session.service.in](../systemd/os-session.service.in)):
+  - Runs `os-shell` as `root` on `TTYPath=/dev/tty1` (`Conflicts=getty@tty1.service plymouth-quit.service plymouth-quit-wait.service`).
+  - `ExecStartPre` clears `/dev/tty1`, gracefully terminates `/run/os-boot-renderer.pid` if running, or runs `plymouth quit --retain-splash`.
+- **Supervisor (`os-shell`, `root`)**:
+  - Initializes `DisplayManager` and `SessionManager`, activates VT1, sets `KD_GRAPHICS` (`setVtGraphicsMode(true)`), and never initializes `QGuiApplication`.
+  - Spawns `--greeter` with an `AF_UNIX` `SOCK_STREAM` socketpair (`sv[0]`/`sv[1]`).
+  - Handles `AUTH <user>\t<pass>` over the socketpair via `SessionManager::beginSession()`.
+  - On authentication success, waits for `--greeter` to exit (releasing DRM Master), transfers ownership of `/dev/dri/card0`, `/dev/tty1`, and `/dev/input/event*` to the authenticated user (`grantDisplayAccess`), creates a second `AF_UNIX` socketpair (`deskSv`) for Lock Screen unlock verification, drops privileges (`initgroups`, `setgid`, `setuid`), and runs `--desktop --user <name> --auth-fd <fd>`.
+  - On desktop exit (logout), closes the PAM session and restores device ownership (`restoreDisplayAccess()`).
+
+---
+
+## 3. Display Ownership & Lifecycle
+
+1. **Early Boot (`os-boot-renderer`)**: Acquires DRM Master on `/dev/dri/card0`, renders pure `#000000` with animated white progress bar using `libdrm` dumb buffers, and exits on `SIGTERM` from `os-session.service` `ExecStartPre`.
+2. **Greeter (`os-shell --greeter`)**: Acquires DRM Master via Qt `eglfs_kms` to render `BootScreen` → `LoginScreen`. Exits cleanly before `--desktop` launches so DRM Master is released.
+3. **Desktop (`os-shell --desktop`)**: Acquires DRM Master as the non-root user.
+4. **In-Session Lock Screen**: Rendered inside `DesktopScreen.qml` (`z: 990`) so DRM Master is **never** dropped or reacquired on lock/unlock, eliminating flicker.
+
+---
+
+## 4. Inter-Module Communication & Data Flow
+
+```mermaid
+sequenceDiagram
+    participant U as User
+    participant G as os-shell --greeter
+    participant S as os-shell Supervisor (root)
+    participant D as os-shell --desktop (user)
+    participant P as Linux PAM
+
+    G->>S: AF_UNIX Auth IPC (username + password)
+    S->>P: pam_authenticate + pam_acct_mgmt + pam_open_session
+    P-->>S: Success
+    S-->>G: OK
+    G--xS: Exit (releases DRM Master)
+    S->>D: chown DRM/TTY/input + drop privileges + spawn (--auth-fd)
+    U->>D: Lock Screen -> Enter Password
+    D->>S: AF_UNIX Unlock IPC (--auth-fd)
+    S->>P: pam_authenticate (selected user)
+    P-->>S: OK / Error
+    S-->>D: OK / Error
+```
+
+---
+
+## 5. Module Dependencies
+
+| Module | Type | Depends On | Responsibility |
+| --- | --- | --- | --- |
+| `os_common` | Static lib | C++20 stdlib | `Config` (`key=value` parser) and `Logger` |
+| `os_display` | Static lib | `os_common`, `libdrm` | DRM/KMS probing, VT/device ownership, Qt QPA env |
+| `os_auth` | Static lib | `os_common`, `libpam` | `PamAuthenticator`, RAII `PamSessionHandle` |
+| `os_session` | Static lib | `os_common`, `os_auth` | User lookup (`getpwnam_r`), `/run/user/<uid>`, privilege drop |
+| `os_wallpaper` | Static lib | `os_common` | Wallpaper path resolution & QML URL formatting |
+| `os_bootgfx_core` | Static lib | C++20 stdlib | Platform-independent boot progress rendering |
+| `os_bootgfx_drm` | Static lib | `os_bootgfx_core`, `os_common`, `libdrm` | Linux DRM/KMS dumb-buffer backend |
+| `os-boot-renderer` | Executable | `os_bootgfx_drm` | Early-boot splash process |
+| `os-display-probe` | Executable | `os_common`, `os_display`, Qt6 | Standalone DRM/KMS & input diagnostic probe |
+| `os-shell` | Executable | All libs + Qt6 (`Core`, `Gui`, `Qml`, `Quick`, `Network`) | Supervisor, Greeter, and Desktop shell |

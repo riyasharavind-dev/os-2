@@ -1,0 +1,42 @@
+# C. Design Specifications
+
+This document captures the UI and interaction design of Project OS components alongside their current implementation status.
+
+---
+
+## 1. Boot Screen & Boot Graphics (`Implemented`)
+- **Early Boot (`os-boot-renderer`)**: Pure `#000000` background with a centered minimal white progress track/fill bar (`src/bootgfx/core/BootRenderer.cpp`), avoiding console/cursor flashes via `KD_GRAPHICS` and `vt.global_cursor_default=0`.
+- **Fallback (`os-minimal` Plymouth)**: Matches the pure black + minimal white bar aesthetic (`plymouth/os-minimal/`).
+- **Shell Boot Screen (`qml/boot/BootScreen.qml`)**: Displays configured `os_name` and `logo_path` from `/etc/os/os.conf` for at least `boot_min_duration_ms` (default `1500` ms) before transitioning to `LoginScreen`.
+
+## 2. Login Screen & Authentication Flow (`Implemented` — `Needs Verification` on latest build)
+- **Account Discovery (`UserAccounts`)**: Automatically scans `/etc/passwd` (`uid >= 1000 && uid != 65534`, valid login shells), prioritizes `/etc/os/last-user`, and resolves avatars (`/var/lib/AccountsService/icons/<user>`, `~/.face`, `~/.face.icon`).
+- **UI (`qml/login/LoginScreen.qml`)**: Auto-selects the last-used/first eligible account, shows avatar/monogram + display name, accepts **password-only** input, provides account-switcher pills when multiple accounts exist, and animates a shake + inline error on PAM failure.
+
+## 3. Lock Screen (`Implemented` — `Needs Verification` on latest build)
+- **Overlay (`qml/desktop/LockScreen.qml`)**: Hosted inside `DesktopScreen.qml` (`z: 990`) so open desktop windows and state remain intact across lock/unlock.
+- **Components**:
+  - Independent customizable wallpaper (`LockScreenSettings` → `~/.config/os/lockscreen.conf`).
+  - Large digital clock (`clockTimeText`, optional seconds `clockTimeWithSecondsText`, date `clockDateText`, weekday `clockWeekdayText`).
+  - User avatar/monogram, password-only unlock via `--auth-fd`, and Switch User picker.
+  - Bottom-left Notification button + privacy-aware drawer and Power button (Sleep, Restart, Shut Down with confirmation dialog).
+
+## 4. Desktop Environment & Control Bars (`Implemented`)
+- **Desktop (`qml/desktop/DesktopScreen.qml`)**: Aspect-fitted configurable wallpaper (`WallpaperManager`), desktop icons (`Files`, `Settings`), context menu (`ContextMenu.qml`), and window host.
+- **Top Control Bar (`qml/desktop/ControlBar.qml`)**: System status controls (Wi-Fi/network, volume, battery if available, Notification Center toggle, Date/Time, User Menu).
+- **Bottom Control Bar (`qml/desktop/BottomControlBar.qml`)**: Centered pill containing the Launcher button (`LauncherButton.qml`) and currently running/minimized application icons with active indicators and focus/restore behavior.
+
+## 5. Full-Screen Launcher & Universal Search (`Implemented` / `Partially Implemented`)
+- **Launcher (`qml/desktop/AppMenu.qml`)**: Full-screen translucent overlay driven dynamically by `AppRegistry` (`.desktop` discovery). Hides the Launcher icon while open, and includes User/Power controls.
+- **Universal Search (`qml/components/SearchBar.qml`, `SearchService`)**:
+  - Fixed top-left search bar inside the Launcher filtering `AppRegistry` entries by name, description, and categories (`Implemented`).
+  - Modular `ISearchProvider` architecture for future Files and Settings search providers (`Planned`).
+
+## 6. Dynamic Island & Notification Center (`Implemented`)
+- **Dynamic Island (`qml/desktop/Island.qml`)**: Pure `#000000` rounded rectangle (`radius: active ? 18 : 11`, zero idle text) mounted at `z: 995` in `DesktopScreen.qml` so it persists continuously across Desktop and Lock Screen. Supports `lockedMode`, `hideSensitive`, and `showPreviews` privacy masking.
+- **Notification Center (`qml/desktop/NotificationCenter.qml`, `NotificationManager`)**: Persistent notification history, unread count, mark-read, clear all, and action navigation (`settings`, `files`, `lockscreen`).
+
+## 7. Window Management & Built-In Apps (`Implemented`)
+- **Window Container (`qml/components/Screen.qml`)**: Reusable draggable/resizable window chrome with title bar, minimize/maximize/close controls, and taskbar registration.
+- **Files (`qml/apps/FilesWindow.qml`, `FilesController`, `StorageMonitor`)**: Local directory browsing, file operations, and mounted storage device monitoring.
+- **Settings (`qml/apps/SettingsWindow.qml`)**: Sidebar sections including Desktop Wallpaper, **Lock Screen** (independent wallpaper picker/preview/apply/restore + clock/Island/notification/power toggles), and **System Update** (status phases, progress bar, error/log display, automatic reboot).

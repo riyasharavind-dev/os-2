@@ -1,0 +1,116 @@
+# D. Technical Reference
+
+## 1. Source Code Organization
+
+```text
+D:\os-dev/
+├── CMakeLists.txt              # Top-level CMake (C++20, Qt6, libdrm, PAM, install rules)
+├── config/                     # Default os.conf, desktop.conf, PAM os-login, .desktop files
+├── docs/                       # Engineering & user documentation
+├── include/os/                 # Public C++ headers (auth, bootgfx, common, display, session, wallpaper)
+├── initramfs/                  # initramfs-tools hook and init-top script for os-boot-renderer
+├── plymouth/os-minimal/        # Fallback Plymouth theme
+├── qml/                        # QML UI (Main, boot, login, desktop, apps, components, probe)
+├── scripts/                    # build.sh, install.sh, uninstall.sh, apply-update.sh, boot scripts
+├── src/
+│   ├── auth/                   # os_auth (PamAuthenticator, PamSessionHandle)
+│   ├── bootgfx/                # os_bootgfx_core, os_bootgfx_drm, os-boot-renderer, tests
+│   ├── common/                 # os_common (Config, Logger)
+│   ├── display/                # os_display (DisplayManager)
+│   ├── probe/                  # os-display-probe
+│   ├── session/                # os_session (SessionManager)
+│   ├── shell/                  # os-shell (main.cpp, controllers, models, shell.qrc, tests)
+│   └── wallpaper/              # os_wallpaper (WallpaperManager)
+└── systemd/                    # os-session.service.in template
+```
+
+---
+
+## 2. C++ Modules & QML Context Properties
+
+### Core Libraries (`include/os/`)
+- `os::common::Config` & `Logger` (`include/os/common/Config.hpp`, `Logger.hpp`)
+- `os::display::DisplayManager` (`include/os/display/DisplayManager.hpp`): `probeDrm()`, `checkTtyAccess()`, `activateVt()`, `setVtGraphicsMode()`, `grantDisplayAccess()`, `restoreDisplayAccess()`.
+- `os::auth::PamAuthenticator` & `PamSessionHandle` (`include/os/auth/PamAuthenticator.hpp`): `authenticate()`, `openSession()`, `closeSession()`.
+- `os::session::SessionManager` (`include/os/session/SessionManager.hpp`): `beginSession()`, `endSession()`, `applyChildProcessCredentials()`.
+- `os::wallpaper::WallpaperManager` (`include/os/wallpaper/WallpaperManager.hpp`): Wallpaper resolution & QML URL.
+- `os::bootgfx::BootRenderer` & `DrmDisplayBackend` (`include/os/bootgfx/BootRenderer.hpp`, `DrmDisplayBackend.hpp`).
+
+### QML Context Properties Exposed by `os-shell` (`src/shell/main.cpp`)
+| Context Name | C++ Class | Responsibility |
+| --- | --- | --- |
+| `shellController` | `os::shell::ShellController` | Stage state, PAM login/unlock IPC, lock screen state, clock text, power actions |
+| `appRegistry` | `os::shell::AppRegistry` | Dynamic `.desktop` app discovery (`QFileSystemWatcher`) and launching |
+| `searchService` | `os::shell::SearchService` | Modular `ISearchProvider` query engine (apps) |
+| `storageMonitor` | `os::shell::StorageMonitor` | Block/mounted storage monitoring |
+| `filesController` | `os::shell::FilesController` | File browsing and filesystem operations |
+| `notificationManager` | `os::shell::NotificationManager` | Island preview queue + Notification Center history + action navigation |
+| `userAccounts` | `os::shell::UserAccounts` | Local user discovery (`/etc/passwd`) and avatar resolution |
+| `lockScreenSettings` | `os::shell::LockScreenSettings` | Lock Screen wallpaper & privacy/clock/control persistence |
+| `updateChecker` | `os::shell::UpdateChecker` | GitHub `main` check, `os-apply-update` runner, reboot trigger, post-boot verify |
+
+---
+
+## 3. Configuration File Reference
+
+### `/etc/os/os.conf` ([config/os.conf](../config/os.conf))
+```ini
+os_name=Project OS
+logo_path=/usr/share/os/assets/logo.png
+boot_min_duration_ms=1500
+pam_service=os-login
+qt_platform=eglfs
+eglfs_integration=eglfs_kms
+display_width=1366
+display_height=768
+tty_device=/dev/tty1
+drm_device=/dev/dri/card0
+```
+
+### `/etc/os/desktop.conf` ([config/desktop.conf](../config/desktop.conf))
+```ini
+wallpaper_path=/usr/share/os/assets/wallpaper.png
+wallpaper_mode=fill
+background_color=#0b0f17
+```
+
+### User Lock Screen Config (`~/.config/os/lockscreen.conf`, fallback `/etc/os/lockscreen.conf`)
+Managed by `LockScreenSettings` (`wallpaper_path`, clock seconds, Island visibility, notification preview/privacy toggles, power controls toggle).
+
+---
+
+## 4. Systemd Service & PAM Integration
+
+- **Systemd Unit**: `/etc/systemd/system/os-session.service` (generated from [os-session.service.in](../systemd/os-session.service.in)).
+  - `ExecStart=@OS_SHELL_EXEC_PATH@` (`/usr/local/bin/os-shell`)
+  - `Restart=always`, `RestartSec=2`, `User=root`, `Group=root`, `TTYPath=/dev/tty1`, `WantedBy=graphical.target`.
+- **PAM Service**: `/etc/pam.d/os-login` ([config/pam/os-login](../config/pam/os-login)) using `pam_unix.so`, `pam_nologin.so`, `pam_limits.so`, `pam_env.so`, and optional `pam_gnome_keyring.so`.
+
+---
+
+## 5. Installed Filesystem Paths
+
+| Path | Purpose |
+| --- | --- |
+| `/usr/local/bin/os-shell` | Main graphical shell (Supervisor, Greeter, Desktop) |
+| `/usr/local/bin/os-boot-renderer` | Early-boot DRM/KMS renderer |
+| `/usr/local/bin/os-display-probe` | Display & input diagnostic probe |
+| `/usr/local/bin/os-apply-update` | Root OTA update, backup/rollback, and verification helper |
+| `/etc/os/os.conf`, `/etc/os/desktop.conf` | Core OS and desktop configuration |
+| `/etc/os/last-user` | Last authenticated username for Login Screen prioritization |
+| `/etc/pam.d/os-login` | PAM configuration |
+| `/etc/systemd/system/os-session.service` | Display session systemd unit |
+| `/etc/sudoers.d/os-update`, `/etc/sudoers.d/os-power` | Scoped `NOPASSWD` rules for `%sudo` |
+| `/usr/share/os/assets/` | Default `logo.png`, `wallpaper.png`, `settings.png`, `files.png` |
+| `/usr/share/applications/os-*.desktop` | Desktop entries for Files and Settings |
+| `/var/cache/os-update/` | Cached source clone (`os-2/`) and pre-install backup (`backup/`) |
+| `/var/lib/os-update/` | Update state (`installed-commit`, `pending-verification`, `last-completed`) |
+| `/var/log/os-update.log` | Persistent OTA update log |
+
+---
+
+## 6. Build & External Dependencies
+
+- **Build**: CMake `>= 3.22`, C++20 compiler, Ninja (recommended) or Make, `pkg-config`, `git`.
+- **Libraries**: Qt 6 (`Core`, `Gui`, `Qml`, `Quick`, `Network`), `libdrm`, `libpam` (`security/pam_appl.h`).
+- **Runtime**: `systemd`, `udev`, `sudo`, Mesa EGL/GBM, `libinput`, `plymouth` (optional fallback).

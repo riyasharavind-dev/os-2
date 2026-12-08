@@ -1,0 +1,50 @@
+# F. System Operations
+
+## 1. Boot Sequence & Display Handover
+
+```mermaid
+flowchart LR
+    GRUB["GRUB (quiet, os_bootgfx=1)"] --> Initramfs["initramfs init-top: os-boot-renderer"]
+    Initramfs -->|"DRM Master on /dev/dri/card0"| Systemd["systemd graphical.target -> os-session.service"]
+    Systemd -->|"ExecStartPre stops os-boot-renderer / Plymouth"| Sup["os-shell Supervisor (root)"]
+    Sup --> Greeter["os-shell --greeter (BootScreen -> LoginScreen)"]
+    Greeter -->|"Auth OK, Greeter exits"| Desktop["os-shell --desktop (non-root user)"]
+```
+
+- **Initramfs Integration**: `initramfs/hooks/os-boot-renderer` copies `/usr/local/bin/os-boot-renderer` and `/etc/os/os.conf` into the initramfs and loads `vmwgfx`. `initramfs/scripts/init-top/os-boot-renderer` launches it early if `os_bootgfx=1` is in `/proc/cmdline`.
+- **Fallback**: `scripts/disable-boot-renderer.sh` reverts to Plymouth (`os-minimal`).
+
+---
+
+## 2. Session, Login, Lock, and Power Lifecycle
+
+- **Login**: `UserAccounts` lists local login-capable users (`/etc/passwd`, `uid >= 1000`). On login, `os-shell` writes `/etc/os/last-user` and spawns `--desktop --user <name> --auth-fd <fd>`.
+- **Lock / Unlock**: `LockScreen.qml` overlays `DesktopScreen.qml` without exiting `--desktop`. Unlock authenticates via `--auth-fd` against the root supervisor's `PamAuthenticator`.
+- **Logout**: Exiting `--desktop` returns control to the supervisor, which closes the PAM session, restores device ownership, and restarts `--greeter`.
+- **Power Actions**: `ShellController::executePowerAction()` supports `reboot`, `poweroff`, and `suspend` via `systemctl` (or `sudo -n systemctl` authorized by `/etc/sudoers.d/os-power`).
+
+---
+
+## 3. System Updates & Automatic Reboot (`os-apply-update`)
+
+1. `UpdateChecker` checks GitHub `main` (HTTPS API with `git ls-remote` fallback).
+2. `os-apply-update` (`scripts/apply-update.sh`) logs to `/var/log/os-update.log` under `/run/os-update.lock`:
+   - Downloads `origin/main` into `/var/cache/os-update/os-2`.
+   - Verifies commit SHA (`OS_UPDATE_EXPECTED_COMMIT`), `git fsck`, required files, and build tools.
+   - Builds in `/var/cache/os-update/os-2/build`, runs `ctest`, and verifies ELF binaries.
+   - Snapshots current OS files to `/var/cache/os-update/backup` and installs with `ERR`-trap rollback protection.
+   - Detects whether reboot is required (`/run/reboot-required` or changes to `src/`, `qml/`, `systemd/`, `initramfs/`, `plymouth/`, `config/`, `CMakeLists.txt`, or update/install scripts).
+3. If reboot is required, writes `/var/lib/os-update/pending-verification` and emits `[REBOOT_REQUIRED:1]`. `UpdateChecker` displays `"Restart required"` → `"Restarting..."` and initiates `systemctl reboot`.
+4. After reboot (`Boot Renderer → Login → Desktop`), `UpdateChecker::verifyPendingUpdateOnBoot()` verifies `OS_BUILD_COMMIT` matches `TARGET_COMMIT`, clears `pending-verification`, writes `last-completed`, and notifies the user.
+
+---
+
+## 4. Recovery Procedures
+
+- **SSH Recovery**: Connect via SSH (`ssh -p 2222 <user>@127.0.0.1`) and run:
+  ```bash
+  sudo ~/os-2/scripts/uninstall.sh
+  ```
+- **VT2 Recovery**: Press `Ctrl+Alt+F2` (or VirtualBox `Host+F2`), log in on TTY2, and run `sudo ~/os-2/scripts/uninstall.sh`.
+- **GRUB Override**: Press `e` at GRUB, append `systemd.unit=multi-user.target` to the `linux` line, press `Ctrl+X`, and run `uninstall.sh` or `disable-boot-renderer.sh`.
+- **Update Rollback**: Automatic on install failure during `os-apply-update`; check `/var/log/os-update.log` for details.

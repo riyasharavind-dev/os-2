@@ -1,0 +1,42 @@
+# H. Testing and Quality Assurance
+
+## 1. Testing Strategy
+
+Project OS combines automated C++ unit tests (`CTest`) with structured manual verification on the target Linux VM (`ownos-dev`, Ubuntu Server 24.04.5 LTS, VirtualBox `vmwgfx`).
+
+> **Accuracy Rule**: Only tests executed on the target Linux build environment after the latest commit are marked passed. Tests not yet executed on the latest commit are marked `Needs Verification`.
+
+---
+
+## 2. Automated Unit Tests (`CTest`)
+
+| Test Target | Source | Coverage | Status |
+| --- | --- | --- | --- |
+| `bootgfx_core_test` | `src/bootgfx/tests/test_bootgfx_core.cpp` | `BootRenderer` core progress/buffer logic | `Needs Verification` on latest VM build |
+| `update_checker_test` | `src/shell/tests/test_update_checker.cpp` | Stage/reboot parsing, post-boot commit match/mismatch, reboot callback | `Needs Verification` (newly added; run `ctest` on VM) |
+
+Run command on Ubuntu VM:
+```bash
+ctest --test-dir build --output-on-failure
+```
+
+---
+
+## 3. Manual Integration & System Test Matrix
+
+| Scenario | Verification Steps | Status |
+| --- | --- | --- |
+| **1. Early Boot & DRM Handover** | Reboot VM with `os_bootgfx=1`; verify `os-boot-renderer` hands off cleanly to `os-shell` with zero console flash. | `Needs Verification` on latest build |
+| **2. Automatic Account Discovery & Login** | Verify `LoginScreen` auto-selects last/first user, Switch User works, invalid password shakes & errors, valid password opens Desktop as non-root. | `Needs Verification` on latest build |
+| **3. In-Session Lock Screen** | Lock via User Menu; verify independent wallpaper, clock, Dynamic Island privacy mode, Notifications, Power menu, and password-only unlock preserving open windows. | `Needs Verification` on latest build |
+| **4. Update Without Reboot** | Commit non-runtime change (e.g. `docs/`); run `os-apply-update`; verify `[REBOOT_REQUIRED:0]` and `"Update completed"` without rebooting. | `Needs Verification` |
+| **5. Update With Reboot & Recovery** | Run update with runtime/code change; verify `[REBOOT_REQUIRED:1]`, automatic reboot, Boot → Login → Desktop, and post-boot `"OS Update Completed"` notification. | `Needs Verification` |
+| **6. Update Failure & Rollback** | Simulate build or install failure; verify no automatic reboot, error + `/var/log/os-update.log` shown, and running OS binaries preserved/restored. | `Needs Verification` |
+| **7. SSH & VT2 Recovery** | Verify `ssh -p 2222 <user>@127.0.0.1` and `Ctrl+Alt+F2` remain accessible during and after updates/reboots. | `Needs Verification` |
+
+---
+
+## 4. Known Issues & Test Environment
+
+- **Build/Runtime Environment**: Windows (`D:\os-dev`) cannot compile or execute Linux `libdrm`/`libpam`/`eglfs_kms` binaries; all builds and CTest runs must be executed on the Ubuntu Server 24.04.5 LTS VM.
+- **Previously Observed Issue (Resolved in Commit `1d3a3e0`)**: Running `systemctl restart os-shell` failed because the service unit is `os-session.service`.
