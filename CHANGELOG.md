@@ -10,9 +10,9 @@ All notable changes to **Project OS (`os-2`)** are documented in this file.
   - Pre-install verification, `ctest` validation, ELF checks, `/var/cache/os-update/backup` rollback protection, and `/var/log/os-update.log` logging in `os-apply-update`.
   - Reboot requirement detection (`[REBOOT_REQUIRED:0|1]`), controlled `systemctl reboot` via `UpdateChecker`, and post-boot `OS_BUILD_COMMIT` verification against `/var/lib/os-update/pending-verification`.
   - `update_checker_test` CTest unit test suite (`src/shell/tests/test_update_checker.cpp`).
-- **Upgraded Lock Screen & Account Discovery** (`83073db`):
+- **Upgraded Login & Lock Screen Experience** (`83073db`, updated):
   - Automatic local user account discovery (`UserAccounts`), password-only login/unlock, and Switch User support.
-  - In-session `LockScreen.qml` with independent customizable wallpaper (`LockScreenSettings`), large digital clock, continuous `#000000` Dynamic Island with privacy masking, Notification drawer, Power menu, and **Settings → Lock Screen**.
+  - Both boot `LoginScreen.qml` and in-session `LockScreen.qml` now share Lock Screen wallpaper (`LockScreenSettings` with last-user config loading for the greeter), large digital clock/date, continuous `#000000` Dynamic Island with privacy masking, bottom-left Notification drawer, Power menu (Sleep, Restart, Shut Down), and **Settings → Lock Screen**.
 - **Top & Bottom Control Bars, Full-Screen Launcher & Universal Search**:
   - Split system controls into Top Control Bar (`ControlBar.qml`) and Launcher + running applications into Bottom Control Bar (`BottomControlBar.qml`).
   - Full-screen `.desktop`-driven Launcher (`AppMenu.qml`, `AppRegistry`) with fixed top-left Universal Search (`SearchBar.qml`, `SearchService`).

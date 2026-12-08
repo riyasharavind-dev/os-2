@@ -11,7 +11,7 @@ This document captures the UI and interaction design of Project OS components al
 
 ## 2. Login Screen & Authentication Flow (`Implemented` — `Needs Verification` on latest build)
 - **Account Discovery (`UserAccounts`)**: Automatically scans `/etc/passwd` (`uid >= 1000 && uid != 65534`, valid login shells), prioritizes `/etc/os/last-user`, and resolves avatars (`/var/lib/AccountsService/icons/<user>`, `~/.face`, `~/.face.icon`).
-- **UI (`qml/login/LoginScreen.qml`)**: Auto-selects the last-used/first eligible account, shows avatar/monogram + display name, accepts **password-only** input, provides account-switcher pills when multiple accounts exist, and animates a shake + inline error on PAM failure.
+- **UI (`qml/login/LoginScreen.qml`)**: Displays the Lock Screen wallpaper (`LockScreenSettings` including last-user config fallback when running as greeter), top-center `#000000` Dynamic Island, large digital clock + date + weekday, auto-selected account avatar/monogram with **password-only** input, account-switcher pills, and bottom-left Notification drawer + Power menu (Sleep, Restart, Shut Down with confirmation).
 
 ## 3. Lock Screen (`Implemented` — `Needs Verification` on latest build)
 - **Overlay (`qml/desktop/LockScreen.qml`)**: Hosted inside `DesktopScreen.qml` (`z: 990`) so open desktop windows and state remain intact across lock/unlock.

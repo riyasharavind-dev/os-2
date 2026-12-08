@@ -8,6 +8,9 @@
 #include <QTextStream>
 #include <QVariantMap>
 
+#include <pwd.h>
+#include <unistd.h>
+
 namespace os::shell {
 
 LockScreenSettings::LockScreenSettings(QObject* parent)
@@ -30,9 +33,25 @@ QString LockScreenSettings::configFilePath() const {
 
 void LockScreenSettings::load() {
     common::Config cfg;
-    const QString userConf = configFilePath();
-    if (QFileInfo::exists(userConf)) {
-        cfg.loadFromFile(userConf.toStdString());
+    QString resolvedConf = configFilePath();
+    if (!QFileInfo::exists(resolvedConf) && geteuid() == 0) {
+        QFile lastUserFile(QStringLiteral("/etc/os/last-user"));
+        if (lastUserFile.open(QIODevice::ReadOnly | QIODevice::Text)) {
+            const QString lastUser = QString::fromUtf8(lastUserFile.readAll()).trimmed();
+            if (!lastUser.isEmpty()) {
+                if (struct passwd* pw = getpwnam(lastUser.toUtf8().constData())) {
+                    const QString lastUserConf = QString::fromUtf8(pw->pw_dir) +
+                                                 QStringLiteral("/.config/os/lockscreen.conf");
+                    if (QFileInfo::exists(lastUserConf)) {
+                        resolvedConf = lastUserConf;
+                    }
+                }
+            }
+        }
+    }
+
+    if (QFileInfo::exists(resolvedConf)) {
+        cfg.loadFromFile(resolvedConf.toStdString());
     } else if (QFileInfo::exists(QStringLiteral("/etc/os/lockscreen.conf"))) {
         cfg.loadFromFile("/etc/os/lockscreen.conf");
     } else {
