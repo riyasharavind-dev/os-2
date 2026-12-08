@@ -7,11 +7,13 @@
 #include <QDirIterator>
 #include <QFile>
 #include <QFileInfo>
+#include <QPair>
 #include <QProcess>
 #include <QSet>
 #include <QStandardPaths>
 #include <QTextStream>
 #include <QUrl>
+#include <QVariantMap>
 
 #include <algorithm>
 

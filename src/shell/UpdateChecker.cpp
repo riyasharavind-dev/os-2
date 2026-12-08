@@ -370,7 +370,18 @@ void UpdateChecker::processInstallLine(const QString& rawLine) {
         return;
     }
 
-    lastInstallErrorLine_ = line;
+    if (line.contains(QStringLiteral("error:"), Qt::CaseInsensitive) ||
+        line.contains(QStringLiteral("Error:"), Qt::CaseSensitive) ||
+        line.contains(QStringLiteral("fatal:"), Qt::CaseInsensitive)) {
+        lastInstallErrorLine_ = line;
+        return;
+    }
+
+    if (lastInstallErrorLine_.isEmpty() ||
+        (!lastInstallErrorLine_.contains(QStringLiteral("error:"), Qt::CaseInsensitive) &&
+         !lastInstallErrorLine_.contains(QStringLiteral("Error:"), Qt::CaseSensitive))) {
+        lastInstallErrorLine_ = line;
+    }
 }
 
 void UpdateChecker::handleInstallOutput() {

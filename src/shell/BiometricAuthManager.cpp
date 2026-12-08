@@ -15,6 +15,7 @@
 #include <algorithm>
 #include <cerrno>
 #include <cmath>
+#include <cstdlib>
 #include <cstring>
 #include <fcntl.h>
 #include <linux/videodev2.h>
@@ -573,11 +574,12 @@ bool BiometricAuthManager::evaluateFramesForEnrollment(const std::vector<FrameDa
 
     for (const auto& f : frames) {
         if (!isFrameUsable(f)) {
+            const QString errMsg = QStringLiteral(
+                "Camera is unavailable. Please turn ON your physical camera privacy shutter and try again.");
             if (outError) {
-                *outError = QStringLiteral(
-                    "Camera is unavailable. Please turn ON your physical camera privacy shutter and try again.");
+                *outError = errMsg;
             }
-            setState(AuthState::CameraUnavailable, *outError);
+            setState(AuthState::CameraUnavailable, errMsg);
             return false;
         }
         double conf = 0.0;
@@ -616,8 +618,9 @@ bool BiometricAuthManager::evaluateFramesForEnrollment(const std::vector<FrameDa
     }
 
     if (!saveProtectedTemplate(activeUsername_, avgDesc)) {
-        if (outError) *outError = QStringLiteral("Failed to store protected biometric template.");
-        setState(AuthState::AuthFailed, *outError);
+        const QString errMsg = QStringLiteral("Failed to store protected biometric template.");
+        if (outError) *outError = errMsg;
+        setState(AuthState::AuthFailed, errMsg);
         return false;
     }
 
@@ -641,27 +644,30 @@ void BiometricAuthManager::finishEnrollmentWithFrames(const std::vector<FrameDat
 
 bool BiometricAuthManager::evaluateFramesForAuth(const std::vector<FrameData>& frames, QString* outError) {
     if (lockoutRemainingSeconds() > 0) {
+        const QString errMsg = QStringLiteral("Locked out for %1s. Use password.").arg(lockoutRemainingSeconds());
         if (outError) {
-            *outError = QStringLiteral("Locked out for %1s. Use password.").arg(lockoutRemainingSeconds());
+            *outError = errMsg;
         }
-        setState(AuthState::PasswordFallback, *outError);
+        setState(AuthState::PasswordFallback, errMsg);
         return false;
     }
 
     std::vector<float> enrolledDesc;
     if (!loadProtectedTemplate(activeUsername_, &enrolledDesc)) {
-        if (outError) *outError = QStringLiteral("No valid enrolled biometric template.");
-        setState(AuthState::PasswordFallback, *outError);
+        const QString errMsg = QStringLiteral("No valid enrolled biometric template.");
+        if (outError) *outError = errMsg;
+        setState(AuthState::PasswordFallback, errMsg);
         return false;
     }
 
     for (const auto& f : frames) {
         if (!isFrameUsable(f)) {
+            const QString errMsg = QStringLiteral(
+                "Camera is unavailable. Please turn ON your physical camera privacy shutter and try again.");
             if (outError) {
-                *outError = QStringLiteral(
-                    "Camera is unavailable. Please turn ON your physical camera privacy shutter and try again.");
+                *outError = errMsg;
             }
-            setState(AuthState::CameraUnavailable, *outError);
+            setState(AuthState::CameraUnavailable, errMsg);
             recordActivity(QStringLiteral("camera_unavailable"), QStringLiteral("Camera blocked during unlock"));
             return false;
         }
