@@ -6,8 +6,16 @@
 #include <QTemporaryDir>
 #include <QTextStream>
 
-#include <cassert>
+#include <cstdlib>
 #include <iostream>
+
+#define CHECK(cond)                                                                                \
+    do {                                                                                           \
+        if (!(cond)) {                                                                             \
+            std::cerr << "CHECK failed at " << __FILE__ << ":" << __LINE__ << ": " #cond "\n";    \
+            std::exit(1);                                                                          \
+        }                                                                                          \
+    } while (false)
 
 using os::shell::BatteryMonitor;
 
@@ -15,7 +23,7 @@ namespace {
 
 void writeSysfsFile(const QString& dir, const QString& name, const QString& content) {
     QFile f(QDir(dir).filePath(name));
-    assert(f.open(QIODevice::WriteOnly | QIODevice::Text | QIODevice::Truncate));
+    CHECK(f.open(QIODevice::WriteOnly | QIODevice::Text | QIODevice::Truncate));
     QTextStream out(&f);
     out << content;
 }
@@ -26,7 +34,7 @@ int main(int argc, char** argv) {
     QCoreApplication app(argc, argv);
 
     QTemporaryDir tempDir;
-    assert(tempDir.isValid());
+    CHECK(tempDir.isValid());
 
     // 1. Unavailable battery
     BatteryMonitor bat;
@@ -36,14 +44,14 @@ int main(int argc, char** argv) {
     QObject::connect(&bat, &BatteryMonitor::chargingStopped, [&stoppedCount]() { ++stoppedCount; });
 
     bat.setSysfsRootForTesting(tempDir.path());
-    assert(!bat.available());
-    assert(bat.status() == QStringLiteral("Unavailable"));
-    assert(startedCount == 0);
-    assert(stoppedCount == 0);
+    CHECK(!bat.available());
+    CHECK(bat.status() == QStringLiteral("Unavailable"));
+    CHECK(startedCount == 0);
+    CHECK(stoppedCount == 0);
 
     // 2. Charging battery at 57%
     const QString bat0 = QDir(tempDir.path()).filePath(QStringLiteral("BAT0"));
-    assert(QDir().mkpath(bat0));
+    CHECK(QDir().mkpath(bat0));
     writeSysfsFile(bat0, QStringLiteral("type"), QStringLiteral("Battery\n"));
     writeSysfsFile(bat0, QStringLiteral("present"), QStringLiteral("1\n"));
     writeSysfsFile(bat0, QStringLiteral("capacity"), QStringLiteral("57\n"));
@@ -57,34 +65,34 @@ int main(int argc, char** argv) {
     writeSysfsFile(bat0, QStringLiteral("power_now"), QStringLiteral("15000000\n"));
 
     bat.refresh();
-    assert(bat.available());
-    assert(bat.percentage() == 57);
-    assert(bat.charging());
-    assert(!bat.full());
-    assert(startedCount == 1);
+    CHECK(bat.available());
+    CHECK(bat.percentage() == 57);
+    CHECK(bat.charging());
+    CHECK(!bat.full());
+    CHECK(startedCount == 1);
 
     // Re-polling while still charging must NOT emit duplicate chargingStarted
     bat.refresh();
-    assert(startedCount == 1);
-    assert(bat.manufacturer() == QStringLiteral("TestCorp"));
-    assert(bat.cycleCount() == 42);
-    assert(bat.powerDrawText() == QStringLiteral("15.0 W"));
+    CHECK(startedCount == 1);
+    CHECK(bat.manufacturer() == QStringLiteral("TestCorp"));
+    CHECK(bat.cycleCount() == 42);
+    CHECK(bat.powerDrawText() == QStringLiteral("15.0 W"));
 
     // 3. Discharging low battery
     writeSysfsFile(bat0, QStringLiteral("capacity"), QStringLiteral("12\n"));
     writeSysfsFile(bat0, QStringLiteral("status"), QStringLiteral("Discharging\n"));
     bat.refresh();
-    assert(bat.percentage() == 12);
-    assert(!bat.charging());
-    assert(!bat.full());
-    assert(stoppedCount == 1);
+    CHECK(bat.percentage() == 12);
+    CHECK(!bat.charging());
+    CHECK(!bat.full());
+    CHECK(stoppedCount == 1);
 
     // 4. Full battery
     writeSysfsFile(bat0, QStringLiteral("capacity"), QStringLiteral("100\n"));
     writeSysfsFile(bat0, QStringLiteral("status"), QStringLiteral("Full\n"));
     bat.refresh();
-    assert(bat.percentage() == 100);
-    assert(bat.full());
+    CHECK(bat.percentage() == 100);
+    CHECK(bat.full());
 
     std::cout << "test_battery_monitor: all assertions passed\n";
     return 0;

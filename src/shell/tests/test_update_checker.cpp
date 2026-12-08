@@ -6,8 +6,16 @@
 #include <QTemporaryDir>
 #include <QTextStream>
 
-#include <cassert>
+#include <cstdlib>
 #include <iostream>
+
+#define CHECK(cond)                                                                                \
+    do {                                                                                           \
+        if (!(cond)) {                                                                             \
+            std::cerr << "CHECK failed at " << __FILE__ << ":" << __LINE__ << ": " #cond "\n";    \
+            std::exit(1);                                                                          \
+        }                                                                                          \
+    } while (false)
 
 using os::shell::UpdateChecker;
 
@@ -16,44 +24,44 @@ namespace {
 void testStageAndRebootParsing() {
     UpdateChecker checker(false);
     checker.processInstallLine(QStringLiteral("[STAGE:20] Downloading update..."));
-    assert(checker.phase() == UpdateChecker::Phase::Downloading);
-    assert(checker.statusText() == QStringLiteral("Downloading update..."));
+    CHECK(checker.phase() == UpdateChecker::Phase::Downloading);
+    CHECK(checker.statusText() == QStringLiteral("Downloading update..."));
 
     checker.processInstallLine(QStringLiteral("[STAGE:30] Verifying source and commit..."));
-    assert(checker.phase() == UpdateChecker::Phase::Verifying);
-    assert(checker.statusText() == QStringLiteral("Verifying update..."));
+    CHECK(checker.phase() == UpdateChecker::Phase::Verifying);
+    CHECK(checker.statusText() == QStringLiteral("Verifying update..."));
 
     checker.processInstallLine(QStringLiteral("[STAGE:45] Configuring and building OS components..."));
-    assert(checker.phase() == UpdateChecker::Phase::Building);
-    assert(checker.statusText() == QStringLiteral("Building update..."));
+    CHECK(checker.phase() == UpdateChecker::Phase::Building);
+    CHECK(checker.statusText() == QStringLiteral("Building update..."));
 
     checker.processInstallLine(QStringLiteral("[STAGE:60] Running all automated tests..."));
-    assert(checker.phase() == UpdateChecker::Phase::Testing);
-    assert(checker.statusText() == QStringLiteral("Testing update..."));
+    CHECK(checker.phase() == UpdateChecker::Phase::Testing);
+    CHECK(checker.statusText() == QStringLiteral("Testing update..."));
 
     checker.processInstallLine(QStringLiteral("[STAGE:80] Installing verified update..."));
-    assert(checker.phase() == UpdateChecker::Phase::Installing);
-    assert(checker.statusText() == QStringLiteral("Installing update..."));
+    CHECK(checker.phase() == UpdateChecker::Phase::Installing);
+    CHECK(checker.statusText() == QStringLiteral("Installing update..."));
 
     checker.processInstallLine(QStringLiteral("[STAGE:90] Verifying installed components and services..."));
-    assert(checker.phase() == UpdateChecker::Phase::Verifying);
+    CHECK(checker.phase() == UpdateChecker::Phase::Verifying);
 
     checker.processInstallLine(QStringLiteral("[REBOOT_REQUIRED:1]"));
-    assert(checker.rebootRequired());
+    CHECK(checker.rebootRequired());
 
     checker.processInstallLine(QStringLiteral("[STAGE:95] Restart required. Ready to reboot."));
-    assert(checker.phase() == UpdateChecker::Phase::RestartRequired);
-    assert(checker.statusText() == QStringLiteral("Restart required"));
+    CHECK(checker.phase() == UpdateChecker::Phase::RestartRequired);
+    CHECK(checker.statusText() == QStringLiteral("Restart required"));
 }
 
 void testPostBootVerificationSuccess() {
     QTemporaryDir tempDir;
-    assert(tempDir.isValid());
+    CHECK(tempDir.isValid());
 
     const QString pendingPath = QDir(tempDir.path()).filePath(QStringLiteral("pending-verification"));
     {
         QFile f(pendingPath);
-        assert(f.open(QIODevice::WriteOnly | QIODevice::Text));
+        CHECK(f.open(QIODevice::WriteOnly | QIODevice::Text));
         QTextStream out(&f);
         out << "TARGET_COMMIT=abcdef1234567890\n";
         out << "REBOOT_REQUIRED=1\n";
@@ -69,22 +77,22 @@ void testPostBootVerificationSuccess() {
 
     checker.verifyPendingUpdateOnBoot();
 
-    assert(notified);
-    assert(checker.phase() == UpdateChecker::Phase::Completed);
-    assert(checker.updateCompleted());
-    assert(checker.errorMessage().isEmpty());
-    assert(!QFile::exists(pendingPath));
-    assert(QFile::exists(QDir(tempDir.path()).filePath(QStringLiteral("last-completed"))));
+    CHECK(notified);
+    CHECK(checker.phase() == UpdateChecker::Phase::Completed);
+    CHECK(checker.updateCompleted());
+    CHECK(checker.errorMessage().isEmpty());
+    CHECK(!QFile::exists(pendingPath));
+    CHECK(QFile::exists(QDir(tempDir.path()).filePath(QStringLiteral("last-completed"))));
 }
 
 void testPostBootVerificationMismatch() {
     QTemporaryDir tempDir;
-    assert(tempDir.isValid());
+    CHECK(tempDir.isValid());
 
     const QString pendingPath = QDir(tempDir.path()).filePath(QStringLiteral("pending-verification"));
     {
         QFile f(pendingPath);
-        assert(f.open(QIODevice::WriteOnly | QIODevice::Text));
+        CHECK(f.open(QIODevice::WriteOnly | QIODevice::Text));
         QTextStream out(&f);
         out << "TARGET_COMMIT=9999999999999999\n";
         out << "REBOOT_REQUIRED=1\n";
@@ -100,11 +108,11 @@ void testPostBootVerificationMismatch() {
 
     checker.verifyPendingUpdateOnBoot();
 
-    assert(!notified);
-    assert(checker.phase() == UpdateChecker::Phase::Failed);
-    assert(!checker.updateCompleted());
-    assert(!checker.errorMessage().isEmpty());
-    assert(!QFile::exists(pendingPath));
+    CHECK(!notified);
+    CHECK(checker.phase() == UpdateChecker::Phase::Failed);
+    CHECK(!checker.updateCompleted());
+    CHECK(!checker.errorMessage().isEmpty());
+    CHECK(!QFile::exists(pendingPath));
 }
 
 void testRebootCallbackHandling() {
@@ -116,18 +124,18 @@ void testRebootCallbackHandling() {
     });
 
     checker.triggerReboot();
-    assert(rebootCalled);
-    assert(checker.restarting());
-    assert(checker.phase() == UpdateChecker::Phase::Restarting);
+    CHECK(rebootCalled);
+    CHECK(checker.restarting());
+    CHECK(checker.phase() == UpdateChecker::Phase::Restarting);
 
     UpdateChecker failingChecker(false);
     failingChecker.setRebootCallback([]() -> QString {
         return QStringLiteral("Permission denied");
     });
     failingChecker.triggerReboot();
-    assert(!failingChecker.restarting());
-    assert(failingChecker.phase() == UpdateChecker::Phase::RestartRequired);
-    assert(failingChecker.errorMessage().contains(QStringLiteral("Permission denied")));
+    CHECK(!failingChecker.restarting());
+    CHECK(failingChecker.phase() == UpdateChecker::Phase::RestartRequired);
+    CHECK(failingChecker.errorMessage().contains(QStringLiteral("Permission denied")));
 }
 
 } // namespace

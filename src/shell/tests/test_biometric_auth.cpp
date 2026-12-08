@@ -5,10 +5,18 @@
 #include <QFileInfo>
 #include <QTemporaryDir>
 
-#include <cassert>
 #include <cmath>
+#include <cstdlib>
 #include <iostream>
 #include <sys/stat.h>
+
+#define CHECK(cond)                                                                                \
+    do {                                                                                           \
+        if (!(cond)) {                                                                             \
+            std::cerr << "CHECK failed at " << __FILE__ << ":" << __LINE__ << ": " #cond "\n";    \
+            std::exit(1);                                                                          \
+        }                                                                                          \
+    } while (false)
 
 using os::shell::BiometricAuthManager;
 
@@ -63,7 +71,7 @@ BiometricAuthManager::FrameData makeDarkShutterFrame() {
 
 void testEnrollmentMatchingAndRemoval() {
     QTemporaryDir tempDir;
-    assert(tempDir.isValid());
+    CHECK(tempDir.isValid());
 
     BiometricAuthManager bio;
     bio.setStorageRootForTesting(tempDir.path());
@@ -77,16 +85,16 @@ void testEnrollmentMatchingAndRemoval() {
     };
 
     QString err;
-    assert(bio.evaluateFramesForEnrollment(enrollFrames, &err));
-    assert(bio.enrolled());
-    assert(bio.faceUnlockEnabled());
-    assert(!bio.cameraActive());
+    CHECK(bio.evaluateFramesForEnrollment(enrollFrames, &err));
+    CHECK(bio.enrolled());
+    CHECK(bio.faceUnlockEnabled());
+    CHECK(!bio.cameraActive());
 
     const QString tmplPath = QDir(tempDir.path()).filePath(QStringLiteral("os.tmpl"));
-    assert(QFileInfo::exists(tmplPath));
+    CHECK(QFileInfo::exists(tmplPath));
     struct stat st{};
-    assert(::stat(tmplPath.toUtf8().constData(), &st) == 0);
-    assert((st.st_mode & 0777) == 0600);
+    CHECK(::stat(tmplPath.toUtf8().constData(), &st) == 0);
+    CHECK((st.st_mode & 0777) == 0600);
 
     // Known face should match
     std::vector<BiometricAuthManager::FrameData> authFrames{
@@ -94,8 +102,8 @@ void testEnrollmentMatchingAndRemoval() {
         makeSyntheticFaceFrame(0, 2.5),
         makeSyntheticFaceFrame(0, -1.0)
     };
-    assert(bio.evaluateFramesForAuth(authFrames, &err));
-    assert(bio.authState() == BiometricAuthManager::AuthState::AuthSuccess);
+    CHECK(bio.evaluateFramesForAuth(authFrames, &err));
+    CHECK(bio.authState() == BiometricAuthManager::AuthState::AuthSuccess);
 
     // Unknown face should be rejected
     std::vector<BiometricAuthManager::FrameData> unknownFrames{
@@ -103,20 +111,20 @@ void testEnrollmentMatchingAndRemoval() {
         makeSyntheticFaceFrame(1, 2.0),
         makeSyntheticFaceFrame(1, -1.5)
     };
-    assert(!bio.evaluateFramesForAuth(unknownFrames, &err));
-    assert(bio.authState() == BiometricAuthManager::AuthState::AuthFailed);
-    assert(bio.failedAttempts() == 1);
+    CHECK(!bio.evaluateFramesForAuth(unknownFrames, &err));
+    CHECK(bio.authState() == BiometricAuthManager::AuthState::AuthFailed);
+    CHECK(bio.failedAttempts() == 1);
 
     // Remove enrollment
     bio.removeEnrollment();
-    assert(!bio.enrolled());
-    assert(!bio.faceUnlockEnabled());
-    assert(!QFileInfo::exists(tmplPath));
+    CHECK(!bio.enrolled());
+    CHECK(!bio.faceUnlockEnabled());
+    CHECK(!QFileInfo::exists(tmplPath));
 }
 
 void testLivenessAndShutterAndLockout() {
     QTemporaryDir tempDir;
-    assert(tempDir.isValid());
+    CHECK(tempDir.isValid());
 
     BiometricAuthManager bio;
     bio.setStorageRootForTesting(tempDir.path());
@@ -127,21 +135,21 @@ void testLivenessAndShutterAndLockout() {
         makeSyntheticFaceFrame(0, 2.0),
         makeSyntheticFaceFrame(0, -1.5)
     };
-    assert(bio.evaluateFramesForEnrollment(enrollFrames));
+    CHECK(bio.evaluateFramesForEnrollment(enrollFrames));
 
     // Static photo (identical frames) should fail liveness
     const auto staticFrame = makeSyntheticFaceFrame(0, 0.0);
     std::vector<BiometricAuthManager::FrameData> staticFrames{staticFrame, staticFrame, staticFrame};
     QString err;
-    assert(!bio.evaluateFramesForAuth(staticFrames, &err));
-    assert(bio.authState() == BiometricAuthManager::AuthState::AuthFailed);
+    CHECK(!bio.evaluateFramesForAuth(staticFrames, &err));
+    CHECK(bio.authState() == BiometricAuthManager::AuthState::AuthFailed);
 
     // Shutter closed / dark frame should trigger CameraUnavailable
     std::vector<BiometricAuthManager::FrameData> darkFrames{
         makeDarkShutterFrame(), makeDarkShutterFrame(), makeDarkShutterFrame()
     };
-    assert(!bio.evaluateFramesForAuth(darkFrames, &err));
-    assert(bio.authState() == BiometricAuthManager::AuthState::CameraUnavailable);
+    CHECK(!bio.evaluateFramesForAuth(darkFrames, &err));
+    CHECK(bio.authState() == BiometricAuthManager::AuthState::CameraUnavailable);
 
     // Repeated failures trigger lockout
     std::vector<BiometricAuthManager::FrameData> unknownFrames{
@@ -152,17 +160,17 @@ void testLivenessAndShutterAndLockout() {
     for (int i = 0; i < BiometricAuthManager::kMaxFailedAttempts; ++i) {
         bio.evaluateFramesForAuth(unknownFrames, &err);
     }
-    assert(bio.lockoutRemainingSeconds() > 0);
-    assert(!bio.evaluateFramesForAuth(enrollFrames, &err));
-    assert(bio.authState() == BiometricAuthManager::AuthState::PasswordFallback);
+    CHECK(bio.lockoutRemainingSeconds() > 0);
+    CHECK(!bio.evaluateFramesForAuth(enrollFrames, &err));
+    CHECK(bio.authState() == BiometricAuthManager::AuthState::PasswordFallback);
 
     // Security activity log recorded events without secrets
-    assert(!bio.securityActivity().isEmpty());
+    CHECK(!bio.securityActivity().isEmpty());
 }
 
 void testCameraUnavailableWithoutHardware() {
     QTemporaryDir tempDir;
-    assert(tempDir.isValid());
+    CHECK(tempDir.isValid());
 
     BiometricAuthManager bio;
     bio.setStorageRootForTesting(tempDir.path());
@@ -177,11 +185,11 @@ void testCameraUnavailableWithoutHardware() {
         },
         nullptr);
 
-    assert(!bio.cameraAvailable());
+    CHECK(!bio.cameraAvailable());
     bio.startEnrollment();
-    assert(!bio.enrolling());
-    assert(!bio.cameraActive());
-    assert(bio.authState() == BiometricAuthManager::AuthState::CameraUnavailable);
+    CHECK(!bio.enrolling());
+    CHECK(!bio.cameraActive());
+    CHECK(bio.authState() == BiometricAuthManager::AuthState::CameraUnavailable);
 }
 
 } // namespace
