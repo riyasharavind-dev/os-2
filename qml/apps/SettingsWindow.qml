@@ -17,6 +17,7 @@ Screen {
     readonly property var sidebarItems: [
         { id: "display",    label: "Display" },
         { id: "appearance", label: "Appearance" },
+        { id: "lockscreen", label: "Lock Screen" },
         { id: "power",      label: "Power" },
         { id: "system",     label: "System" },
         { id: "update",     label: "Update" }
@@ -135,6 +136,256 @@ Screen {
                     text: "Wallpaper and theme customization options will appear here."
                     color: "#64748b"
                     font.pixelSize: 13
+                }
+            }
+
+            // Lock Screen Settings
+            Flickable {
+                visible: settingsRoot.activeSection === "lockscreen"
+                anchors.fill: parent
+                anchors.margins: 24
+                contentWidth: width
+                contentHeight: lockCfgCol.implicitHeight + 16
+                clip: true
+
+                property string previewWallpaperUrl: lockScreenSettings.wallpaperUrl
+
+                Column {
+                    id: lockCfgCol
+                    width: parent.width
+                    spacing: 16
+
+                    Text {
+                        text: "Lock Screen"
+                        color: "#0f172a"
+                        font.pixelSize: 18
+                        font.weight: Font.DemiBold
+                    }
+
+                    // Independent Lock Screen Wallpaper Picker & Preview
+                    Rectangle {
+                        width: parent.width
+                        height: wpCol.implicitHeight + 24
+                        radius: 12
+                        color: "#f8fafc"
+                        border.width: 1
+                        border.color: "#e2e8f0"
+
+                        Column {
+                            id: wpCol
+                            anchors.left: parent.left
+                            anchors.right: parent.right
+                            anchors.top: parent.top
+                            anchors.margins: 12
+                            spacing: 10
+
+                            Text {
+                                text: "Lock Screen Wallpaper (Independent of Desktop)"
+                                color: "#0f172a"
+                                font.pixelSize: 13
+                                font.weight: Font.DemiBold
+                            }
+
+                            Row {
+                                width: parent.width
+                                spacing: 12
+
+                                // Live Preview
+                                Rectangle {
+                                    width: 152
+                                    height: 86
+                                    radius: 8
+                                    color: "#0b0f17"
+                                    clip: true
+                                    border.width: 1
+                                    border.color: "#cbd5e1"
+
+                                    Image {
+                                        anchors.fill: parent
+                                        source: lockCfgCol.parent.parent.previewWallpaperUrl
+                                        fillMode: Image.PreserveAspectCrop
+                                        smooth: true
+                                    }
+                                }
+
+                                Column {
+                                    width: Math.max(120, parent.width - 164)
+                                    spacing: 8
+
+                                    Flow {
+                                        width: parent.width
+                                        spacing: 6
+
+                                        Repeater {
+                                            model: lockScreenSettings.availableWallpapers()
+
+                                            Rectangle {
+                                                width: wpChipText.implicitWidth + 16
+                                                height: 26
+                                                radius: 13
+                                                readonly property bool isSel:
+                                                    lockCfgCol.parent.parent.previewWallpaperUrl === modelData.url
+                                                color: isSel ? "#dbeafe" : "#ffffff"
+                                                border.width: 1
+                                                border.color: isSel ? "#3b82f6" : "#cbd5e1"
+
+                                                Text {
+                                                    id: wpChipText
+                                                    anchors.centerIn: parent
+                                                    text: modelData.name
+                                                    color: isSel ? "#1d4ed8" : "#334155"
+                                                    font.pixelSize: 11
+                                                    font.weight: Font.Medium
+                                                }
+
+                                                MouseArea {
+                                                    anchors.fill: parent
+                                                    cursorShape: Qt.PointingHandCursor
+                                                    onClicked: lockCfgCol.parent.parent.previewWallpaperUrl = modelData.url
+                                                }
+                                            }
+                                        }
+                                    }
+
+                                    Row {
+                                        spacing: 8
+
+                                        Rectangle {
+                                            width: 68
+                                            height: 28
+                                            radius: 7
+                                            color: applyWpMouse.containsMouse ? "#0066d6" : "#007aff"
+                                            Text {
+                                                anchors.centerIn: parent
+                                                text: "Apply"
+                                                color: "#ffffff"
+                                                font.pixelSize: 12
+                                                font.weight: Font.Medium
+                                            }
+                                            MouseArea {
+                                                id: applyWpMouse
+                                                anchors.fill: parent
+                                                hoverEnabled: true
+                                                cursorShape: Qt.PointingHandCursor
+                                                onClicked: lockScreenSettings.wallpaperUrl =
+                                                           lockCfgCol.parent.parent.previewWallpaperUrl
+                                            }
+                                        }
+
+                                        Rectangle {
+                                            width: 114
+                                            height: 28
+                                            radius: 7
+                                            color: restWpMouse.containsMouse ? "#e2e8f0" : "#ffffff"
+                                            border.width: 1
+                                            border.color: "#cbd5e1"
+                                            Text {
+                                                anchors.centerIn: parent
+                                                text: "Restore Default"
+                                                color: "#334155"
+                                                font.pixelSize: 12
+                                                font.weight: Font.Medium
+                                            }
+                                            MouseArea {
+                                                id: restWpMouse
+                                                anchors.fill: parent
+                                                hoverEnabled: true
+                                                cursorShape: Qt.PointingHandCursor
+                                                onClicked: {
+                                                    lockScreenSettings.restoreDefaultWallpaper()
+                                                    lockCfgCol.parent.parent.previewWallpaperUrl =
+                                                        lockScreenSettings.wallpaperUrl
+                                                }
+                                            }
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    }
+
+                    // Clock, Island, Notification & Power Toggles
+                    Rectangle {
+                        width: parent.width
+                        height: togglesCol.implicitHeight + 20
+                        radius: 12
+                        color: "#f8fafc"
+                        border.width: 1
+                        border.color: "#e2e8f0"
+
+                        Column {
+                            id: togglesCol
+                            anchors.left: parent.left
+                            anchors.right: parent.right
+                            anchors.top: parent.top
+                            anchors.margins: 12
+                            spacing: 8
+
+                            Repeater {
+                                model: [
+                                    { key: "showClock",            label: "Show Digital Clock",               val: lockScreenSettings.showClock },
+                                    { key: "showDate",             label: "Show Date",                        val: lockScreenSettings.showDate },
+                                    { key: "showWeekday",          label: "Show Weekday",                     val: lockScreenSettings.showWeekday },
+                                    { key: "showSeconds",          label: "Show Seconds on Clock",            val: lockScreenSettings.showSeconds },
+                                    { key: "showIsland",           label: "Show Dynamic Island on Lock Screen", val: lockScreenSettings.showIsland },
+                                    { key: "notificationsEnabled", label: "Enable Lock Screen Notifications", val: lockScreenSettings.notificationsEnabled },
+                                    { key: "showPreviews",         label: "Show Notification Previews",       val: lockScreenSettings.showPreviews },
+                                    { key: "hideSensitive",        label: "Hide Sensitive Notification Content", val: lockScreenSettings.hideSensitive },
+                                    { key: "showUnreadBadge",      label: "Show Unread Notification Badge",   val: lockScreenSettings.showUnreadBadge },
+                                    { key: "showPowerControls",    label: "Show Power Controls on Lock Screen", val: lockScreenSettings.showPowerControls }
+                                ]
+
+                                Item {
+                                    width: togglesCol.width
+                                    height: 28
+
+                                    Text {
+                                        anchors.verticalCenter: parent.verticalCenter
+                                        anchors.left: parent.left
+                                        text: modelData.label
+                                        color: "#334155"
+                                        font.pixelSize: 13
+                                    }
+
+                                    Rectangle {
+                                        anchors.verticalCenter: parent.verticalCenter
+                                        anchors.right: parent.right
+                                        width: 40
+                                        height: 22
+                                        radius: 11
+                                        color: modelData.val ? "#007aff" : "#cbd5e1"
+
+                                        Rectangle {
+                                            width: 18
+                                            height: 18
+                                            radius: 9
+                                            y: 2
+                                            x: modelData.val ? 20 : 2
+                                            color: "#ffffff"
+                                        }
+
+                                        MouseArea {
+                                            anchors.fill: parent
+                                            cursorShape: Qt.PointingHandCursor
+                                            onClicked: {
+                                                var next = !modelData.val
+                                                if (modelData.key === "showClock") lockScreenSettings.showClock = next
+                                                else if (modelData.key === "showDate") lockScreenSettings.showDate = next
+                                                else if (modelData.key === "showWeekday") lockScreenSettings.showWeekday = next
+                                                else if (modelData.key === "showSeconds") lockScreenSettings.showSeconds = next
+                                                else if (modelData.key === "showIsland") lockScreenSettings.showIsland = next
+                                                else if (modelData.key === "notificationsEnabled") lockScreenSettings.notificationsEnabled = next
+                                                else if (modelData.key === "showPreviews") lockScreenSettings.showPreviews = next
+                                                else if (modelData.key === "hideSensitive") lockScreenSettings.hideSensitive = next
+                                                else if (modelData.key === "showUnreadBadge") lockScreenSettings.showUnreadBadge = next
+                                                else if (modelData.key === "showPowerControls") lockScreenSettings.showPowerControls = next
+                                            }
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    }
                 }
             }
 

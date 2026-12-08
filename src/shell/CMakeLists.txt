@@ -4,6 +4,8 @@ add_executable(os-shell
     AppRegistry.hpp
     FilesController.cpp
     FilesController.hpp
+    LockScreenSettings.cpp
+    LockScreenSettings.hpp
     NotificationManager.cpp
     NotificationManager.hpp
     SearchService.cpp
@@ -14,6 +16,8 @@ add_executable(os-shell
     StorageMonitor.hpp
     UpdateChecker.cpp
     UpdateChecker.hpp
+    UserAccounts.cpp
+    UserAccounts.hpp
     shell.qrc
 )
 

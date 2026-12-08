@@ -150,7 +150,7 @@ Rectangle {
 
         // Unavailable actions (honestly marked)
         Repeater {
-            model: ["Manage Accounts", "Lock Screen"]
+            model: ["Manage Accounts"]
 
             Rectangle {
                 width: menuCol.width
@@ -174,6 +174,35 @@ Rectangle {
                     text: "Unavailable"
                     color: "#94a3b8"
                     font.pixelSize: 10
+                }
+            }
+        }
+
+        // Lock Screen
+        Rectangle {
+            width: parent.width
+            height: 30
+            radius: 7
+            color: lockMouse.containsMouse ? "#007aff" : "transparent"
+
+            Text {
+                anchors.verticalCenter: parent.verticalCenter
+                anchors.left: parent.left
+                anchors.leftMargin: 10
+                text: "Lock Screen"
+                color: lockMouse.containsMouse ? "#ffffff" : "#0f172a"
+                font.pixelSize: 13
+                font.weight: Font.Medium
+            }
+
+            MouseArea {
+                id: lockMouse
+                anchors.fill: parent
+                hoverEnabled: true
+                cursorShape: Qt.PointingHandCursor
+                onClicked: {
+                    userMenuRoot.closeRequested()
+                    shellController.lockScreen()
                 }
             }
         }

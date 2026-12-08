@@ -128,6 +128,70 @@ void ShellController::attemptLogin(const QString& username, const QString& passw
     setStage("desktop");
 }
 
+void ShellController::lockScreen() {
+    if (stage_ == QStringLiteral("desktop") && !locked_) {
+        setAuthError(QString());
+        locked_ = true;
+        emit lockedChanged();
+        common::Logger::info("ShellController", "Screen locked");
+    }
+}
+
+void ShellController::attemptUnlock(const QString& password) {
+    if (!locked_ || authenticating_) {
+        return;
+    }
+    if (password.isEmpty()) {
+        setAuthError(QStringLiteral("Please enter your password."));
+        return;
+    }
+
+    setAuthError(QString());
+    setAuthenticating(true);
+
+    if (shellConfig_.authFd >= 0) {
+        std::string userStr = activeUsername_.toStdString();
+        std::string passStr = password.toStdString();
+        bool sent = ipc::sendString(shellConfig_.authFd, userStr) &&
+                    ipc::sendString(shellConfig_.authFd, passStr);
+        ipc::wipeString(passStr);
+
+        std::string reply;
+        bool gotReply = sent && ipc::recvString(shellConfig_.authFd, reply);
+        setAuthenticating(false);
+
+        if (!gotReply) {
+            setAuthError(QStringLiteral("Authentication service unavailable."));
+            return;
+        }
+        if (reply != "OK") {
+            const std::string prefix = "ERR:";
+            std::string errText = reply.rfind(prefix, 0) == 0
+                                      ? reply.substr(prefix.size())
+                                      : "Incorrect password.";
+            setAuthError(QString::fromStdString(errText));
+            return;
+        }
+
+        locked_ = false;
+        emit lockedChanged();
+        common::Logger::info("ShellController", "Screen unlocked via PAM");
+        return;
+    }
+
+    // Standalone fallback (no supervisor authFd)
+    os::auth::PamAuthenticator authenticator(shellConfig_.pamService.toStdString());
+    auto res = authenticator.authenticate(activeUsername_.toStdString(), password.toStdString());
+    setAuthenticating(false);
+    if (!res.authenticated) {
+        setAuthError(QString::fromStdString(
+            res.errorMessage.empty() ? "Incorrect password." : res.errorMessage));
+        return;
+    }
+    locked_ = false;
+    emit lockedChanged();
+}
+
 void ShellController::clearAuthError() {
     setAuthError(QString());
 }
@@ -173,9 +237,19 @@ void ShellController::setAuthenticating(bool busy) {
 void ShellController::updateSystemClock() {
     tzset();
     const QDateTime now = QDateTime::currentDateTime();
-    const QString formatted = QLocale::c().toString(now, QStringLiteral("ddd MMM d  h:mm AP"));
-    if (dateTimeText_ != formatted) {
+    const QLocale loc = QLocale::c();
+    const QString formatted = loc.toString(now, QStringLiteral("ddd MMM d  h:mm AP"));
+    const QString nextTime = loc.toString(now, QStringLiteral("h:mm AP"));
+    const QString nextTimeSec = loc.toString(now, QStringLiteral("h:mm:ss AP"));
+    const QString nextDate = loc.toString(now, QStringLiteral("MMMM d"));
+    const QString nextWeekday = loc.toString(now, QStringLiteral("dddd"));
+
+    if (dateTimeText_ != formatted || clockTimeWithSecondsText_ != nextTimeSec) {
         dateTimeText_ = formatted;
+        clockTimeText_ = nextTime;
+        clockTimeWithSecondsText_ = nextTimeSec;
+        clockDateText_ = nextDate;
+        clockWeekdayText_ = nextWeekday;
         emit dateTimeTextChanged();
     }
 }

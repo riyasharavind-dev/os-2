@@ -35,7 +35,12 @@ class ShellController : public QObject {
     Q_PROPERTY(QString activeUsername READ activeUsername NOTIFY activeUsernameChanged)
     Q_PROPERTY(QString authError READ authError NOTIFY authErrorChanged)
     Q_PROPERTY(bool authenticating READ authenticating NOTIFY authenticatingChanged)
+    Q_PROPERTY(bool locked READ locked NOTIFY lockedChanged)
     Q_PROPERTY(QString dateTimeText READ dateTimeText NOTIFY dateTimeTextChanged)
+    Q_PROPERTY(QString clockTimeText READ clockTimeText NOTIFY dateTimeTextChanged)
+    Q_PROPERTY(QString clockTimeWithSecondsText READ clockTimeWithSecondsText NOTIFY dateTimeTextChanged)
+    Q_PROPERTY(QString clockDateText READ clockDateText NOTIFY dateTimeTextChanged)
+    Q_PROPERTY(QString clockWeekdayText READ clockWeekdayText NOTIFY dateTimeTextChanged)
 
 public:
     ShellController(ShellConfig shellConfig,
@@ -52,10 +57,17 @@ public:
     QString activeUsername() const { return activeUsername_; }
     QString authError() const { return authError_; }
     bool authenticating() const { return authenticating_; }
+    bool locked() const { return locked_; }
     QString dateTimeText() const { return dateTimeText_; }
+    QString clockTimeText() const { return clockTimeText_; }
+    QString clockTimeWithSecondsText() const { return clockTimeWithSecondsText_; }
+    QString clockDateText() const { return clockDateText_; }
+    QString clockWeekdayText() const { return clockWeekdayText_; }
 
     Q_INVOKABLE void finishBoot();
     Q_INVOKABLE void attemptLogin(const QString& username, const QString& password);
+    Q_INVOKABLE void lockScreen();
+    Q_INVOKABLE void attemptUnlock(const QString& password);
     Q_INVOKABLE void clearAuthError();
     Q_INVOKABLE void logout();
     Q_INVOKABLE bool launchTerminal() const;
@@ -69,6 +81,7 @@ signals:
     void activeUsernameChanged();
     void authErrorChanged();
     void authenticatingChanged();
+    void lockedChanged();
     void dateTimeTextChanged();
 
 private:
@@ -85,7 +98,12 @@ private:
     QString activeUsername_;
     QString authError_;
     bool authenticating_ = false;
+    bool locked_ = false;
     QString dateTimeText_;
+    QString clockTimeText_;
+    QString clockTimeWithSecondsText_;
+    QString clockDateText_;
+    QString clockWeekdayText_;
     QTimer clockTimer_;
 };
 

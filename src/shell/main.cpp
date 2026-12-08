@@ -1,11 +1,13 @@
 #include "AppRegistry.hpp"
 #include "AuthIpc.hpp"
 #include "FilesController.hpp"
+#include "LockScreenSettings.hpp"
 #include "NotificationManager.hpp"
 #include "SearchService.hpp"
 #include "ShellController.hpp"
 #include "StorageMonitor.hpp"
 #include "UpdateChecker.hpp"
+#include "UserAccounts.hpp"
 #include "os/common/Config.hpp"
 #include "os/common/Logger.hpp"
 #include "os/display/DisplayManager.hpp"
@@ -85,6 +87,8 @@ int runUiProcess(int argc,
     os::shell::StorageMonitor storageMonitor;
     os::shell::FilesController filesController(&storageMonitor);
     os::shell::NotificationManager notificationManager;
+    os::shell::UserAccounts userAccounts;
+    os::shell::LockScreenSettings lockScreenSettings;
     os::shell::UpdateChecker updateChecker(initialStage == QStringLiteral("desktop"));
 
     QObject::connect(&updateChecker, &os::shell::UpdateChecker::newUpdateDetected,
@@ -104,6 +108,8 @@ int runUiProcess(int argc,
     engine.rootContext()->setContextProperty("storageMonitor", &storageMonitor);
     engine.rootContext()->setContextProperty("filesController", &filesController);
     engine.rootContext()->setContextProperty("notificationManager", &notificationManager);
+    engine.rootContext()->setContextProperty("userAccounts", &userAccounts);
+    engine.rootContext()->setContextProperty("lockScreenSettings", &lockScreenSettings);
     engine.rootContext()->setContextProperty("updateChecker", &updateChecker);
 
     const QUrl url(QStringLiteral("qrc:/qml/Main.qml"));
@@ -214,6 +220,8 @@ int runSupervisor(const char* selfPath,
         }
 
         const auto user = *sessionManager.activeUser();
+        os::shell::UserAccounts::recordLastUsedUser(QString::fromStdString(user.username));
+
         std::string devError;
         if (!displayManager.grantDisplayAccess(user.uid, user.gid, &devError)) {
             os::common::Logger::error("os-shell", devError);
@@ -223,8 +231,18 @@ int runSupervisor(const char* selfPath,
             continue;
         }
 
+        int deskSv[2]{-1, -1};
+        if (socketpair(AF_UNIX, SOCK_STREAM | SOCK_CLOEXEC, 0, deskSv) != 0) {
+            displayManager.restoreDisplayAccess();
+            sessionManager.endSession();
+            os::common::Logger::error("os-shell", "Failed to create desktop auth socketpair");
+            return 1;
+        }
+
         pid_t desktopPid = fork();
         if (desktopPid < 0) {
+            close(deskSv[0]);
+            close(deskSv[1]);
             displayManager.restoreDisplayAccess();
             sessionManager.endSession();
             os::common::Logger::error("os-shell", "Failed to fork desktop process");
@@ -232,25 +250,59 @@ int runSupervisor(const char* selfPath,
         }
 
         if (desktopPid == 0) {
+            close(deskSv[0]);
+            fcntl(deskSv[1], F_SETFD, 0);
             std::string credError;
             if (!os::session::SessionManager::applyChildProcessCredentials(user, &credError)) {
                 os::common::Logger::error("os-shell", "Credential drop failed: " + credError);
                 _exit(126);
             }
+            std::string deskFdArg = std::to_string(deskSv[1]);
             std::vector<char*> args{
                 const_cast<char*>(selfPath),
                 const_cast<char*>("--desktop"),
                 const_cast<char*>("--user"),
                 const_cast<char*>(user.username.c_str()),
+                const_cast<char*>("--auth-fd"),
+                const_cast<char*>(deskFdArg.c_str()),
                 nullptr};
             execv(selfPath, args.data());
             _exit(127);
         }
 
+        close(deskSv[1]);
         g_activeChildPid = desktopPid;
         os::common::Logger::info("os-shell",
                                  "Launched non-root desktop (pid=" + std::to_string(desktopPid) +
                                  ", uid=" + std::to_string(user.uid) + ")");
+
+        // Serve in-session PAM unlock verification requests until desktop exits
+        const std::string pamSvc = osConf.getString("pam_service", "os-login");
+        while (!g_stopRequested) {
+            std::string reqUser;
+            std::string reqPass;
+            if (!os::shell::ipc::recvString(deskSv[0], reqUser) ||
+                !os::shell::ipc::recvString(deskSv[0], reqPass)) {
+                os::shell::ipc::wipeString(reqPass);
+                break;
+            }
+            if (reqUser != user.username) {
+                os::shell::ipc::wipeString(reqPass);
+                os::shell::ipc::sendString(deskSv[0], "ERR:Use Switch User to sign in as another account.");
+                continue;
+            }
+            os::auth::PamAuthenticator pamAuth(pamSvc);
+            auto authRes = pamAuth.authenticate(reqUser, reqPass);
+            os::shell::ipc::wipeString(reqPass);
+            if (authRes.authenticated) {
+                os::shell::ipc::sendString(deskSv[0], "OK");
+            } else {
+                os::shell::ipc::sendString(
+                    deskSv[0],
+                    "ERR:" + (authRes.errorMessage.empty() ? "Incorrect password." : authRes.errorMessage));
+            }
+        }
+        close(deskSv[0]);
 
         int desktopStatus = 0;
         waitpid(desktopPid, &desktopStatus, 0);
@@ -306,7 +358,7 @@ int main(int argc, char* argv[]) {
                                  "Starting non-root desktop session (uid=" +
                                  std::to_string(getuid()) + ")");
         return runUiProcess(argc, argv, osConf, displayManager,
-                            QStringLiteral("desktop"), desktopUser, -1);
+                            QStringLiteral("desktop"), desktopUser, authFd);
     }
 
     if (greeterMode || geteuid() != 0) {

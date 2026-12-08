@@ -469,7 +469,7 @@ Rectangle {
         target: notificationManager
         function onNavigateRequested(actionType, actionTarget) {
             if (actionType === "settings") {
-                var validSettings = ["display", "appearance", "power", "system", "update"]
+                var validSettings = ["display", "appearance", "lockscreen", "power", "system", "update"]
                 if (validSettings.indexOf(actionTarget) !== -1) {
                     desktopRoot.openSettingsWindow(actionTarget)
                     desktopRoot.notificationCenterOpen = false
@@ -489,10 +489,34 @@ Rectangle {
         }
     }
 
-    // Always-visible centralized Island notification pill
+    Connections {
+        target: shellController
+        function onLockedChanged() {
+            if (shellController.locked) {
+                desktopRoot.contextMenuOpen = false
+                desktopRoot.appMenuOpen = false
+                desktopRoot.notificationCenterOpen = false
+            } else {
+                desktopRoot.forceActiveFocus()
+            }
+        }
+    }
+
+    // In-session Lock Screen overlay (preserves open windows, notifications, and Island)
+    LockScreen {
+        id: lockScreen
+        z: 990
+        visible: shellController.locked
+    }
+
+    // Always-visible centralized Dynamic Island (continuous across Desktop and Lock Screen)
     Island {
         id: island
-        z: 960
+        z: 995
+        visible: !shellController.locked || lockScreenSettings.showIsland
+        lockedMode: shellController.locked
+        hideSensitive: lockScreenSettings.hideSensitive
+        showPreviews: lockScreenSettings.notificationsEnabled && lockScreenSettings.showPreviews
         anchors.top: parent.top
         anchors.horizontalCenter: parent.horizontalCenter
         anchors.topMargin: 12

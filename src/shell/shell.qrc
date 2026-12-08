@@ -12,6 +12,7 @@
         <file alias="qml/desktop/DesktopIcon.qml">../../qml/desktop/DesktopIcon.qml</file>
         <file alias="qml/desktop/ContextMenu.qml">../../qml/desktop/ContextMenu.qml</file>
         <file alias="qml/desktop/Island.qml">../../qml/desktop/Island.qml</file>
+        <file alias="qml/desktop/LockScreen.qml">../../qml/desktop/LockScreen.qml</file>
         <file alias="qml/desktop/NotificationCenter.qml">../../qml/desktop/NotificationCenter.qml</file>
         <file alias="qml/desktop/UserMenu.qml">../../qml/desktop/UserMenu.qml</file>
         <file alias="qml/components/Screen.qml">../../qml/components/Screen.qml</file>

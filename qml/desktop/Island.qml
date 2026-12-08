@@ -1,19 +1,23 @@
 import QtQuick
 
 /**
- * @brief Always-visible top-center pure-black Island pill for centralized notifications.
+ * @brief Always-visible top-center pure-black rounded-rectangle Dynamic Island.
  */
 Rectangle {
     id: islandRoot
 
     property real maxWidth: 480
-    readonly property bool active: notificationManager.hasNotification
+    property bool lockedMode: false
+    property bool hideSensitive: false
+    property bool showPreviews: true
+    readonly property bool active: notificationManager.hasNotification &&
+                                   (!lockedMode || showPreviews)
 
-    height: active ? Math.max(40, notifRow.implicitHeight + 16) : 28
+    height: active ? Math.max(44, notifRow.implicitHeight + 16) : 30
     width: active
-           ? Math.min(maxWidth, Math.max(240, notifRow.implicitWidth + 32))
-           : 126
-    radius: height / 2
+           ? Math.min(maxWidth, Math.max(250, notifRow.implicitWidth + 32))
+           : 136
+    radius: active ? 18 : 11
 
     color: "#000000"
     border.width: 0
@@ -22,6 +26,9 @@ Rectangle {
         NumberAnimation { duration: 180; easing.type: Easing.OutCubic }
     }
     Behavior on height {
+        NumberAnimation { duration: 180; easing.type: Easing.OutCubic }
+    }
+    Behavior on radius {
         NumberAnimation { duration: 180; easing.type: Easing.OutCubic }
     }
 
@@ -59,14 +66,16 @@ Rectangle {
                 }
 
                 Text {
-                    visible: notificationManager.source.length > 0 && notificationManager.title.length > 0
+                    visible: notificationManager.source.length > 0
                     text: "•"
                     color: "#64748b"
                     font.pixelSize: 11
                 }
 
                 Text {
-                    text: notificationManager.title
+                    text: (islandRoot.lockedMode && islandRoot.hideSensitive)
+                          ? "Notification"
+                          : notificationManager.title
                     color: "#f8fafc"
                     font.pixelSize: 12
                     font.weight: Font.DemiBold
@@ -76,9 +85,12 @@ Rectangle {
 
             Text {
                 id: msgText
-                visible: notificationManager.message.length > 0
+                readonly property string displayMsg: (islandRoot.lockedMode && islandRoot.hideSensitive)
+                                                   ? "Content hidden while locked"
+                                                   : notificationManager.message
+                visible: displayMsg.length > 0
                 width: Math.min(islandRoot.maxWidth - 52, implicitWidth)
-                text: notificationManager.message
+                text: displayMsg
                 color: "#cbd5e1"
                 font.pixelSize: 11
                 elide: Text.ElideRight
@@ -88,10 +100,10 @@ Rectangle {
 
     MouseArea {
         anchors.fill: parent
-        enabled: islandRoot.active
-        cursorShape: islandRoot.active ? Qt.PointingHandCursor : Qt.ArrowCursor
+        enabled: islandRoot.active && !islandRoot.lockedMode
+        cursorShape: enabled ? Qt.PointingHandCursor : Qt.ArrowCursor
         onClicked: {
-            if (islandRoot.active) {
+            if (islandRoot.active && !islandRoot.lockedMode) {
                 notificationManager.openNotification(notificationManager.activeId)
             }
         }
