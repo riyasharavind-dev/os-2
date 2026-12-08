@@ -163,7 +163,10 @@ fi
 cmake --build "${SRC_DIR}/build" --parallel
 
 echo "[STAGE:60] Running all automated tests..."
-ctest --test-dir "${SRC_DIR}/build" --output-on-failure
+if ! ctest --test-dir "${SRC_DIR}/build" --output-on-failure; then
+    echo "Error: Automated test suite failed during update verification. See ${LOG_FILE}." >&2
+    exit 8
+fi
 
 BUILT_BINS=(
     "${SRC_DIR}/build/src/shell/os-shell"

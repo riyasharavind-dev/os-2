@@ -383,7 +383,10 @@ void UpdateChecker::processInstallLine(const QString& rawLine) {
     if (line.contains(QStringLiteral("error:"), Qt::CaseInsensitive) ||
         line.contains(QStringLiteral("Error:"), Qt::CaseSensitive) ||
         line.contains(QStringLiteral("fatal:"), Qt::CaseInsensitive) ||
+        line.contains(QStringLiteral("CHECK failed"), Qt::CaseSensitive) ||
         line.contains(QStringLiteral("***Failed"), Qt::CaseSensitive) ||
+        line.contains(QStringLiteral("***Exception"), Qt::CaseSensitive) ||
+        line.contains(QStringLiteral("(SEGFAULT)"), Qt::CaseSensitive) ||
         line.contains(QStringLiteral("(Failed)"), Qt::CaseSensitive) ||
         line.contains(QStringLiteral("(Subprocess aborted)"), Qt::CaseSensitive)) {
         lastInstallErrorLine_ = line;
