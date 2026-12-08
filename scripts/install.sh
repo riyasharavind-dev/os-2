@@ -22,11 +22,13 @@ if [[ -e /usr/share/plymouth/themes/os-minimal ]] && [[ ! -d /usr/share/plymouth
 fi
 mkdir -p /usr/share/plymouth/themes/os-minimal
 cmake --install "${BUILD_DIR}"
+install -m 0755 "${ROOT_DIR}/scripts/apply-update.sh" /usr/local/bin/os-apply-update
 sync
 
 echo "[2/5] Verifying installed files..."
 REQUIRED_FILES=(
     "/usr/local/bin/os-shell"
+    "/usr/local/bin/os-apply-update"
     "/etc/os/os.conf"
     "/etc/os/desktop.conf"
     "/usr/share/os/assets/logo.png"

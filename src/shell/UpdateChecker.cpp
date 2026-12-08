@@ -12,6 +12,7 @@
 #include <QNetworkReply>
 #include <QNetworkRequest>
 #include <QProcessEnvironment>
+#include <QStandardPaths>
 #include <QTextStream>
 #include <QUrl>
 
@@ -20,9 +21,18 @@ namespace os::shell {
 namespace {
 constexpr const char* kGitHubCommitsApi =
     "https://api.github.com/repos/riyasharavind-dev/os-2/commits/main";
-constexpr const char* kUpdateHelperPath = "/usr/local/bin/os-apply-update";
 constexpr const char* kDefaultStateDir = "/var/lib/os-update";
 constexpr const char* kDefaultLogFile = "/var/log/os-update.log";
+
+QString resolveUpdateHelperPath() {
+    for (const char* candidate : {"/usr/local/bin/os-apply-update", "/usr/bin/os-apply-update"}) {
+        const QString path = QString::fromLatin1(candidate);
+        if (QFileInfo::exists(path)) {
+            return path;
+        }
+    }
+    return QStandardPaths::findExecutable(QStringLiteral("os-apply-update"));
+}
 } // namespace
 
 UpdateChecker::UpdateChecker(bool enableAutoCheck, QObject* parent)
@@ -271,7 +281,8 @@ void UpdateChecker::installUpdate() {
     if (updating_ || checking_ || restarting_) {
         return;
     }
-    if (!QFileInfo::exists(QString::fromLatin1(kUpdateHelperPath))) {
+    const QString helperPath = resolveUpdateHelperPath();
+    if (helperPath.isEmpty()) {
         phase_ = Phase::Failed;
         errorMessage_ = QStringLiteral("Update helper not installed. Run sudo ./scripts/install.sh once.");
         emit stateChanged();
@@ -310,7 +321,7 @@ void UpdateChecker::installUpdate() {
             this, &UpdateChecker::handleInstallFinished);
 
     installProcess_->start(QStringLiteral("sudo"),
-                           {QStringLiteral("-n"), QString::fromLatin1(kUpdateHelperPath)});
+                           {QStringLiteral("-n"), helperPath});
 }
 
 void UpdateChecker::processInstallLine(const QString& rawLine) {
