@@ -49,6 +49,7 @@ public:
     Q_INVOKABLE void refresh();
     Q_INVOKABLE bool launch(const QString& execCommand) const;
     Q_INVOKABLE bool launchEntry(const QVariantMap& entry);
+    Q_INVOKABLE QString iconUrlForApp(const QString& appId) const;
 
 signals:
     void appsChanged();
