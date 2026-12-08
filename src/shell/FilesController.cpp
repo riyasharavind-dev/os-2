@@ -61,7 +61,8 @@ FilesController::FilesController(StorageMonitor* storageMonitor,
                 activeSection_ == QStringLiteral("music") ||
                 activeSection_ == QStringLiteral("documents") ||
                 activeSection_ == QStringLiteral("pictures")) {
-                refresh();
+                loadDirectory(currentPath_);
+                emit stateChanged();
             }
         });
     }
@@ -322,9 +323,6 @@ void FilesController::goUp() {
 }
 
 void FilesController::refresh() {
-    if (fileIndex_) {
-        fileIndex_->refresh();
-    }
     if (activeSection_ == QStringLiteral("storage")) {
         if (storageMonitor_) {
             storageMonitor_->refresh();
