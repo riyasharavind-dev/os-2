@@ -151,25 +151,98 @@ QVariantList BrowserController::downloads() const {
     return list;
 }
 
+bool BrowserController::webEngineEnabled() const {
+#if defined(OS_HAS_WEBENGINE) && OS_HAS_WEBENGINE
+    return true;
+#else
+    return false;
+#endif
+}
+
+void BrowserController::setSearchEngine(const QString& engine) {
+    const QString norm = engine.trimmed().toLower();
+    if (norm != QStringLiteral("duckduckgo") &&
+        norm != QStringLiteral("google") &&
+        norm != QStringLiteral("bing")) {
+        return;
+    }
+    if (searchEngine_ == norm) {
+        return;
+    }
+    searchEngine_ = norm;
+    emit searchEngineChanged();
+}
+
+bool BrowserController::isDirectUrl(const QString& input) {
+    const QString trimmed = input.trimmed();
+    if (trimmed.isEmpty() || trimmed.contains(' ')) {
+        return false;
+    }
+    if (trimmed.startsWith(QStringLiteral("http://"), Qt::CaseInsensitive) ||
+        trimmed.startsWith(QStringLiteral("https://"), Qt::CaseInsensitive) ||
+        trimmed.startsWith(QStringLiteral("file://"), Qt::CaseInsensitive)) {
+        return true;
+    }
+    if (trimmed.startsWith(QStringLiteral("localhost"), Qt::CaseInsensitive)) {
+        return true;
+    }
+    static const QRegularExpression domainRe(
+        QStringLiteral("^[a-zA-Z0-9-]+(\\.[a-zA-Z0-9-]+)+(:\\d+)?(/.*)?$"));
+    return domainRe.match(trimmed).hasMatch();
+}
+
+QString BrowserController::buildSearchUrl(const QString& query, const QString& engine) {
+    const QByteArray q = QUrl::toPercentEncoding(query.trimmed());
+    if (engine == QStringLiteral("google")) {
+        return QStringLiteral("https://www.google.com/search?q=") + QString::fromUtf8(q);
+    }
+    if (engine == QStringLiteral("bing")) {
+        return QStringLiteral("https://www.bing.com/search?q=") + QString::fromUtf8(q);
+    }
+    return QStringLiteral("https://duckduckgo.com/?q=") + QString::fromUtf8(q);
+}
+
+QString BrowserController::resolveNavigationTarget(const QString& input) const {
+    const QString trimmed = input.trimmed();
+    if (trimmed.isEmpty()) {
+        return QString();
+    }
+    if (isDirectUrl(trimmed)) {
+        if (trimmed.startsWith(QStringLiteral("http://"), Qt::CaseInsensitive) ||
+            trimmed.startsWith(QStringLiteral("https://"), Qt::CaseInsensitive) ||
+            trimmed.startsWith(QStringLiteral("file://"), Qt::CaseInsensitive)) {
+            return trimmed;
+        }
+        const QString scheme = trimmed.startsWith(QStringLiteral("localhost"), Qt::CaseInsensitive)
+                                   ? QStringLiteral("http://")
+                                   : QStringLiteral("https://");
+        return scheme + trimmed;
+    }
+    if (webEngineEnabled()) {
+        return buildSearchUrl(trimmed, searchEngine_);
+    }
+    const QByteArray q = QUrl::toPercentEncoding(trimmed);
+    return QStringLiteral("https://en.wikipedia.org/w/api.php?action=opensearch&search=") +
+           QString::fromUtf8(q) + QStringLiteral("&limit=12&format=json");
+}
+
 QString BrowserController::normalizeInputToUrl(const QString& input) {
     const QString trimmed = input.trimmed();
     if (trimmed.isEmpty()) {
         return QString();
     }
-    if (trimmed.startsWith(QStringLiteral("http://"), Qt::CaseInsensitive) ||
-        trimmed.startsWith(QStringLiteral("https://"), Qt::CaseInsensitive)) {
-        return trimmed;
-    }
-    if (!trimmed.contains(' ') &&
-        (trimmed.startsWith(QStringLiteral("localhost")) || trimmed.contains('.'))) {
-        const QString scheme = trimmed.startsWith(QStringLiteral("localhost"))
+    if (isDirectUrl(trimmed)) {
+        if (trimmed.startsWith(QStringLiteral("http://"), Qt::CaseInsensitive) ||
+            trimmed.startsWith(QStringLiteral("https://"), Qt::CaseInsensitive) ||
+            trimmed.startsWith(QStringLiteral("file://"), Qt::CaseInsensitive)) {
+            return trimmed;
+        }
+        const QString scheme = trimmed.startsWith(QStringLiteral("localhost"), Qt::CaseInsensitive)
                                    ? QStringLiteral("http://")
                                    : QStringLiteral("https://");
         return scheme + trimmed;
     }
-    const QByteArray q = QUrl::toPercentEncoding(trimmed);
-    return QStringLiteral("https://en.wikipedia.org/w/api.php?action=opensearch&search=") +
-           QString::fromUtf8(q) + QStringLiteral("&limit=12&format=json");
+    return buildSearchUrl(trimmed, QStringLiteral("duckduckgo"));
 }
 
 int BrowserController::newTab(const QString& url) {
@@ -216,7 +289,7 @@ void BrowserController::selectTab(int index) {
 }
 
 void BrowserController::navigate(const QString& input) {
-    const QString url = normalizeInputToUrl(input);
+    const QString url = resolveNavigationTarget(input);
     if (url.isEmpty()) {
         goHome();
         return;
@@ -616,6 +689,67 @@ void BrowserController::openDownload(int downloadId) {
     for (const auto& d : downloads_) {
         if (d.id == downloadId && d.status == QStringLiteral("completed") && filesController_) {
             filesController_->openFile(d.targetPath);
+            break;
+        }
+    }
+}
+
+QVariantMap BrowserController::prepareDownloadTarget(const QString& suggestedName) const {
+    QVariantMap out;
+    if (!fileIndex_) {
+        return out;
+    }
+    const QString dlDir = fileIndex_->downloadsDir();
+    QDir().mkpath(dlDir);
+    const QString clean = sanitizeFileName(suggestedName);
+    const QString targetPath = FileIndexService::uniqueFilePath(dlDir, clean);
+    out.insert(QStringLiteral("downloadDir"), dlDir);
+    out.insert(QStringLiteral("fileName"), QFileInfo(targetPath).fileName());
+    out.insert(QStringLiteral("targetPath"), targetPath);
+    return out;
+}
+
+int BrowserController::registerExternalDownload(const QString& fileName,
+                                                const QString& url,
+                                                const QString& targetPath) {
+    DownloadItem item;
+    item.id = nextDownloadId_++;
+    item.fileName = fileName;
+    item.url = url;
+    item.targetPath = targetPath;
+    item.category = FileIndexService::categorizeFile(QFileInfo(targetPath));
+    item.status = QStringLiteral("downloading");
+    downloads_.push_back(std::move(item));
+    emit downloadsChanged();
+    return downloads_.back().id;
+}
+
+void BrowserController::updateExternalDownload(int downloadId, qint64 received, qint64 total) {
+    for (auto& d : downloads_) {
+        if (d.id == downloadId) {
+            d.bytesReceived = received;
+            d.bytesTotal = total;
+            d.progress = total > 0 ? std::clamp(static_cast<double>(received) / total, 0.0, 1.0) : 0.0;
+            emit downloadsChanged();
+            break;
+        }
+    }
+}
+
+void BrowserController::finishExternalDownload(int downloadId, bool success, const QString& errorText) {
+    for (auto& d : downloads_) {
+        if (d.id == downloadId) {
+            if (success) {
+                d.status = QStringLiteral("completed");
+                d.progress = 1.0;
+                if (fileIndex_) {
+                    fileIndex_->refresh();
+                }
+            } else {
+                d.status = QStringLiteral("failed");
+                d.errorText = errorText;
+            }
+            emit downloadsChanged();
             break;
         }
     }

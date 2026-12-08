@@ -21,6 +21,11 @@
 #include <QGuiApplication>
 #include <QQmlApplicationEngine>
 #include <QQmlContext>
+#ifdef OS_HAS_WEBENGINE
+#if OS_HAS_WEBENGINE
+#include <QtWebEngineQuick>
+#endif
+#endif
 #include <csignal>
 #include <cstdlib>
 #include <cstring>
@@ -68,6 +73,13 @@ int runUiProcess(int argc,
                  const QString& initialUsername,
                  int authFd) {
     displayManager.configureQtEnvironment();
+
+#if defined(OS_HAS_WEBENGINE) && OS_HAS_WEBENGINE
+    if (!qEnvironmentVariableIsSet("QTWEBENGINE_CHROMIUM_FLAGS")) {
+        qputenv("QTWEBENGINE_CHROMIUM_FLAGS", "--no-sandbox --disable-gpu-sandbox");
+    }
+    QtWebEngineQuick::initialize();
+#endif
 
     QGuiApplication app(argc, argv);
 

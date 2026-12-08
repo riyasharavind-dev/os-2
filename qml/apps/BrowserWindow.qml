@@ -7,15 +7,35 @@ import "../components"
  */
 Screen {
     id: browserRoot
-    windowTitle: browserController.currentTitle.length > 0
-                 ? (browserController.currentTitle + " — Browser")
-                 : "Browser"
     width: 920
     height: 580
     minWidth: 640
     minHeight: 400
 
     property bool downloadsOpen: false
+    readonly property bool useWebEngine: webEngineLoader.status === Loader.Ready && webEngineLoader.item !== null
+    readonly property string activeUrl: useWebEngine ? webEngineLoader.item.currentUrl : browserController.currentUrl
+    readonly property string activeTitle: useWebEngine ? webEngineLoader.item.currentTitle : browserController.currentTitle
+    readonly property bool activeLoading: useWebEngine ? webEngineLoader.item.loading : browserController.currentLoading
+    readonly property bool activeCanGoBack: useWebEngine ? webEngineLoader.item.canGoBack : browserController.canGoBack
+    readonly property bool activeCanGoForward: useWebEngine ? webEngineLoader.item.canGoForward : browserController.canGoForward
+    readonly property string activeError: useWebEngine ? webEngineLoader.item.errorText : browserController.currentError
+
+    windowTitle: activeTitle.length > 0 ? (activeTitle + " — Browser") : "Browser"
+
+    function navigateActive(input) {
+        var target = browserController.resolveNavigationTarget(input)
+        if (target.length === 0) {
+            if (useWebEngine) webEngineLoader.item.navigateTo("")
+            else browserController.goHome()
+            return
+        }
+        if (useWebEngine) {
+            webEngineLoader.item.navigateTo(target)
+        } else {
+            browserController.navigate(input)
+        }
+    }
 
     Column {
         anchors.fill: parent
@@ -122,33 +142,36 @@ Screen {
 
                 Rectangle {
                     width: 28; height: 28; radius: 6
-                    color: browserController.canGoBack && backMouse.containsMouse ? "#f3f4f6" : "transparent"
-                    opacity: browserController.canGoBack ? 1.0 : 0.35
+                    color: browserRoot.activeCanGoBack && backMouse.containsMouse ? "#f3f4f6" : "transparent"
+                    opacity: browserRoot.activeCanGoBack ? 1.0 : 0.35
                     Text { anchors.centerIn: parent; text: "←"; color: "#111827"; font.pixelSize: 14 }
                     MouseArea {
-                        id: backMouse; anchors.fill: parent; hoverEnabled: true; enabled: browserController.canGoBack
-                        cursorShape: Qt.PointingHandCursor; onClicked: browserController.goBack()
+                        id: backMouse; anchors.fill: parent; hoverEnabled: true; enabled: browserRoot.activeCanGoBack
+                        cursorShape: Qt.PointingHandCursor
+                        onClicked: browserRoot.useWebEngine ? webEngineLoader.item.goBack() : browserController.goBack()
                     }
                 }
 
                 Rectangle {
                     width: 28; height: 28; radius: 6
-                    color: browserController.canGoForward && fwdMouse.containsMouse ? "#f3f4f6" : "transparent"
-                    opacity: browserController.canGoForward ? 1.0 : 0.35
+                    color: browserRoot.activeCanGoForward && fwdMouse.containsMouse ? "#f3f4f6" : "transparent"
+                    opacity: browserRoot.activeCanGoForward ? 1.0 : 0.35
                     Text { anchors.centerIn: parent; text: "→"; color: "#111827"; font.pixelSize: 14 }
                     MouseArea {
-                        id: fwdMouse; anchors.fill: parent; hoverEnabled: true; enabled: browserController.canGoForward
-                        cursorShape: Qt.PointingHandCursor; onClicked: browserController.goForward()
+                        id: fwdMouse; anchors.fill: parent; hoverEnabled: true; enabled: browserRoot.activeCanGoForward
+                        cursorShape: Qt.PointingHandCursor
+                        onClicked: browserRoot.useWebEngine ? webEngineLoader.item.goForward() : browserController.goForward()
                     }
                 }
 
                 Rectangle {
                     width: 28; height: 28; radius: 6
                     color: relMouse.containsMouse ? "#f3f4f6" : "transparent"
-                    Text { anchors.centerIn: parent; text: browserController.currentLoading ? "×" : "↻"; color: "#111827"; font.pixelSize: 14 }
+                    Text { anchors.centerIn: parent; text: browserRoot.activeLoading ? "×" : "↻"; color: "#111827"; font.pixelSize: 14 }
                     MouseArea {
                         id: relMouse; anchors.fill: parent; hoverEnabled: true
-                        cursorShape: Qt.PointingHandCursor; onClicked: browserController.reload()
+                        cursorShape: Qt.PointingHandCursor
+                        onClicked: browserRoot.useWebEngine ? webEngineLoader.item.reload() : browserController.reload()
                     }
                 }
 
@@ -158,18 +181,19 @@ Screen {
                     Text { anchors.centerIn: parent; text: "⌂"; color: "#111827"; font.pixelSize: 14 }
                     MouseArea {
                         id: homeMouse; anchors.fill: parent; hoverEnabled: true
-                        cursorShape: Qt.PointingHandCursor; onClicked: browserController.goHome()
+                        cursorShape: Qt.PointingHandCursor
+                        onClicked: browserRoot.useWebEngine ? webEngineLoader.item.navigateTo("about:blank") : browserController.goHome()
                     }
                 }
 
                 // Address / Search Field
                 TextField {
                     id: urlField
-                    width: Math.max(180, parent.width - 280)
+                    width: Math.max(160, parent.width - 375)
                     height: 32
-                    placeholderText: "Search or enter website URL"
+                    placeholderText: "Search with " + browserController.searchEngine + " or enter URL"
                     placeholderTextColor: "#9ca3af"
-                    text: browserController.currentUrl
+                    text: browserRoot.activeUrl
                     color: "#111827"
                     font.pixelSize: 13
                     leftPadding: 12
@@ -181,8 +205,30 @@ Screen {
                         border.width: 1
                         border.color: urlField.activeFocus ? "#0078d4" : "#e5e7eb"
                     }
-                    Keys.onReturnPressed: browserController.navigate(text)
-                    Keys.onEnterPressed: browserController.navigate(text)
+                    Keys.onReturnPressed: browserRoot.navigateActive(text)
+                    Keys.onEnterPressed: browserRoot.navigateActive(text)
+                }
+
+                // Configurable Search Engine Switcher (DuckDuckGo / Google / Bing)
+                Rectangle {
+                    width: 88; height: 28; radius: 6
+                    color: engMouse.containsMouse ? "#e5e7eb" : "#f3f4f6"
+                    border.width: 1; border.color: "#d1d5db"
+                    Text {
+                        anchors.centerIn: parent
+                        text: browserController.searchEngine === "duckduckgo"
+                              ? "DuckDuckGo"
+                              : (browserController.searchEngine === "google" ? "Google" : "Bing")
+                        color: "#111827"; font.pixelSize: 11; font.weight: Font.Medium
+                    }
+                    MouseArea {
+                        id: engMouse; anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor
+                        onClicked: {
+                            if (browserController.searchEngine === "duckduckgo") browserController.searchEngine = "google"
+                            else if (browserController.searchEngine === "google") browserController.searchEngine = "bing"
+                            else browserController.searchEngine = "duckduckgo"
+                        }
+                    }
                 }
 
                 // Direct Download URL Button
@@ -228,12 +274,33 @@ Screen {
                 height: parent.height
                 color: "#ffffff"
 
+                // Full Qt WebEngine renderer (loaded only when compiled & installed)
+                Loader {
+                    id: webEngineLoader
+                    anchors.fill: parent
+                    source: browserController.webEngineEnabled ? "qrc:/qml/apps/WebEngineTabView.qml" : ""
+                    visible: browserRoot.useWebEngine && browserRoot.activeUrl.length > 0 && browserRoot.activeUrl !== "about:blank" && browserRoot.activeError.length === 0
+                    z: 2
+                }
+
+                // Loading progress bar
+                Rectangle {
+                    visible: browserRoot.activeLoading
+                    anchors.top: parent.top
+                    anchors.left: parent.left
+                    height: 3
+                    width: browserRoot.useWebEngine ? (parent.width * (webEngineLoader.item.loadProgress / 100.0)) : (parent.width * 0.45)
+                    color: "#0078d4"
+                    z: 10
+                }
+
                 // Start / Home Page when no URL is loaded
                 Column {
-                    visible: browserController.currentUrl.length === 0 && !browserController.currentLoading
+                    visible: (browserRoot.activeUrl.length === 0 || browserRoot.activeUrl === "about:blank") && !browserRoot.activeLoading
                     anchors.centerIn: parent
-                    width: Math.min(460, parent.width - 48)
+                    width: Math.min(480, parent.width - 48)
                     spacing: 14
+                    z: 5
 
                     Text {
                         anchors.horizontalCenter: parent.horizontalCenter
@@ -247,8 +314,10 @@ Screen {
                         width: parent.width
                         horizontalAlignment: Text.AlignHCenter
                         wrapMode: Text.WordWrap
-                        text: "Enter a website URL or search query above. Downloaded files are saved once to your centralized Downloads folder and automatically categorized into Videos, Music, Documents, or Pictures."
-                        color: "#64748b"
+                        text: browserRoot.useWebEngine
+                              ? "Qt WebEngine active (HTML5 / JavaScript / HTTPS). Search with DuckDuckGo or enter any website URL above."
+                              : "Running in lightweight HTTP/Search fallback mode. Install qt6-webengine-dev and qml6-module-qtwebengine-quick and rebuild for full HTML5/JS rendering."
+                        color: browserRoot.useWebEngine ? "#15803d" : "#b45309"
                         font.pixelSize: 12
                         lineHeight: 1.4
                     }
@@ -263,18 +332,19 @@ Screen {
 
                 // Error Page
                 Column {
-                    visible: browserController.currentError.length > 0 && !browserController.currentLoading
+                    visible: browserRoot.activeError.length > 0 && !browserRoot.activeLoading
                     anchors.centerIn: parent
                     width: Math.min(440, parent.width - 48)
                     spacing: 10
+                    z: 5
 
                     Text { text: "Unable to Load Page"; color: "#dc2626"; font.pixelSize: 16; font.weight: Font.DemiBold }
-                    Text { width: parent.width; wrapMode: Text.WordWrap; text: browserController.currentError; color: "#4b5563"; font.pixelSize: 13 }
+                    Text { width: parent.width; wrapMode: Text.WordWrap; text: browserRoot.activeError; color: "#4b5563"; font.pixelSize: 13 }
                 }
 
-                // Loaded Page Content + Clickable Links
+                // Loaded Page Content + Clickable Links (Fallback when WebEngine is unavailable)
                 Flickable {
-                    visible: browserController.currentUrl.length > 0 && browserController.currentError.length === 0
+                    visible: !browserRoot.useWebEngine && browserController.currentUrl.length > 0 && browserController.currentError.length === 0
                     anchors.fill: parent
                     anchors.margins: 18
                     contentWidth: width

@@ -102,15 +102,42 @@ int main(int argc, char** argv) {
     CHECK(index.entriesForCategory(QStringLiteral("videos")).size() == 1);
     CHECK(index.entriesForCategory(QStringLiteral("downloads")).size() == 4);
 
-    // 5. BrowserController tabs and URL normalization
+    // 5. BrowserController tabs, URL detection, DuckDuckGo/Google/Bing search, and download hooks
     BrowserController browser(&index, &files);
     CHECK(browser.tabs().size() == 1);
     browser.newTab();
     CHECK(browser.tabs().size() == 2);
     browser.closeTab(1);
     CHECK(browser.tabs().size() == 1);
+
+    CHECK(BrowserController::isDirectUrl(QStringLiteral("example.com")));
+    CHECK(BrowserController::isDirectUrl(QStringLiteral("https://example.com/path")));
+    CHECK(BrowserController::isDirectUrl(QStringLiteral("localhost:8080")));
+    CHECK(!BrowserController::isDirectUrl(QStringLiteral("youtube")));
+    CHECK(!BrowserController::isDirectUrl(QStringLiteral("c++ qt6 & cmake")));
+
     CHECK(BrowserController::normalizeInputToUrl(QStringLiteral("example.com")) == QStringLiteral("https://example.com"));
-    CHECK(BrowserController::normalizeInputToUrl(QStringLiteral("hello world")).startsWith(QStringLiteral("https://en.wikipedia.org/w/api.php?action=opensearch&search=")));
+    const QString ddgUrl = BrowserController::buildSearchUrl(QStringLiteral("c++ qt6 & cmake"), QStringLiteral("duckduckgo"));
+    CHECK(ddgUrl.startsWith(QStringLiteral("https://duckduckgo.com/?q=")));
+    CHECK(ddgUrl.contains(QStringLiteral("%26")));
+    CHECK(BrowserController::buildSearchUrl(QStringLiteral("test"), QStringLiteral("google")) == QStringLiteral("https://www.google.com/search?q=test"));
+    CHECK(BrowserController::buildSearchUrl(QStringLiteral("test"), QStringLiteral("bing")) == QStringLiteral("https://www.bing.com/search?q=test"));
+
+    browser.setSearchEngine(QStringLiteral("google"));
+    CHECK(browser.searchEngine() == QStringLiteral("google"));
+    browser.setSearchEngine(QStringLiteral("duckduckgo"));
+    CHECK(browser.searchEngine() == QStringLiteral("duckduckgo"));
+
+    const QVariantMap dlTarget = browser.prepareDownloadTarget(QStringLiteral("report.pdf"));
+    CHECK(dlTarget.value(QStringLiteral("fileName")).toString() == QStringLiteral("report.pdf"));
+    const int dlId = browser.registerExternalDownload(
+        QStringLiteral("report.pdf"),
+        QStringLiteral("https://example.com/report.pdf"),
+        dlTarget.value(QStringLiteral("targetPath")).toString());
+    CHECK(browser.downloads().size() == 1);
+    browser.updateExternalDownload(dlId, 50, 100);
+    browser.finishExternalDownload(dlId, true, QString());
+    CHECK(browser.downloads().first().toMap().value(QStringLiteral("status")).toString() == QStringLiteral("completed"));
 
     std::cout << "test_browser_and_index: all assertions passed\n";
     return 0;

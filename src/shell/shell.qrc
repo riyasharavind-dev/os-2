@@ -18,6 +18,7 @@
         <file alias="qml/components/Screen.qml">../../qml/components/Screen.qml</file>
         <file alias="qml/components/SearchBar.qml">../../qml/components/SearchBar.qml</file>
         <file alias="qml/apps/BrowserWindow.qml">../../qml/apps/BrowserWindow.qml</file>
+        <file alias="qml/apps/WebEngineTabView.qml">../../qml/apps/WebEngineTabView.qml</file>
         <file alias="qml/apps/FilesWindow.qml">../../qml/apps/FilesWindow.qml</file>
         <file alias="qml/apps/SettingsWindow.qml">../../qml/apps/SettingsWindow.qml</file>
         <file alias="assets/logo.png">../../assets/logo.png</file>

@@ -5,7 +5,7 @@
 - **Source Editing**: Edit source code in `D:\os-dev` (Windows) and sync to the Ubuntu Server 24.04.5 LTS VM (`ownos-dev`) via Git (`main` branch). Do not edit the VM directly over SSH.
 - **Required Linux Packages**:
   - `cmake` (>= 3.22), `ninja-build`, `g++` (C++20), `pkg-config`, `git`
-  - Qt 6 development packages (`qt6-base-dev`, `qt6-declarative-dev`)
+  - Qt 6 development packages (`qt6-base-dev`, `qt6-declarative-dev`, and optionally `qt6-webengine-dev` + `qml6-module-qtwebengine-quick` for full HTML5/JS Browser rendering)
   - `libdrm-dev`, `libpam0g-dev`, `libinput-dev`, Mesa EGL/GBM (`libgbm-dev`, `libegl-dev`)
 
 ---

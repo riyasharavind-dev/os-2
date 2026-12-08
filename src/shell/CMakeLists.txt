@@ -42,6 +42,13 @@ target_link_libraries(os-shell
         Qt6::Quick
 )
 
+if(Qt6WebEngineQuick_FOUND)
+    target_link_libraries(os-shell PRIVATE Qt6::WebEngineQuick)
+    target_compile_definitions(os-shell PRIVATE OS_HAS_WEBENGINE=1)
+else()
+    target_compile_definitions(os-shell PRIVATE OS_HAS_WEBENGINE=0)
+endif()
+
 install(TARGETS os-shell
     RUNTIME DESTINATION bin
 )
