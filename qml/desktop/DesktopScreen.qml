@@ -329,6 +329,7 @@ Rectangle {
     LauncherButton {
         id: launcherButton
         z: 950
+        visible: !desktopRoot.appMenuOpen
         active: desktopRoot.appMenuOpen
         anchors.left: parent.left
         anchors.bottom: parent.bottom

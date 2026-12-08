@@ -36,8 +36,8 @@ Rectangle {
 
     gradient: Gradient {
         orientation: Gradient.Vertical
-        GradientStop { position: 0.0; color: "#EBEEF6FF" }
-        GradientStop { position: 1.0; color: "#DECFDFF5" }
+        GradientStop { position: 0.0; color: "#7AEAF4FF" }
+        GradientStop { position: 1.0; color: "#66D4E4F8" }
     }
 
     // Clicking empty background closes user menu or launcher
@@ -235,15 +235,15 @@ Rectangle {
         anchors.bottom: parent.bottom
         height: 68
 
-        // Fixed bottom-left User Profile button (positioned beside LauncherButton at x=18)
+        // Fixed bottom-left icon-only User Profile button
         Rectangle {
             id: userProfileButton
             anchors.left: parent.left
-            anchors.leftMargin: 66
+            anchors.leftMargin: 18
             anchors.bottom: parent.bottom
             anchors.bottomMargin: 16
+            width: 36
             height: 36
-            width: userBtnRow.implicitWidth + 22
             radius: 18
 
             gradient: Gradient {
@@ -255,42 +255,44 @@ Rectangle {
             border.width: 1
             border.color: menuRoot.userMenuOpen ? "#FFFFFFFF" : "#99FFFFFF"
 
-            Row {
-                id: userBtnRow
+            Rectangle {
+                anchors.fill: parent
+                radius: parent.radius
+                color: userBtnMouse.containsMouse ? "#180f172a" : "transparent"
+            }
+
+            Canvas {
+                width: 18
+                height: 18
                 anchors.centerIn: parent
-                spacing: 8
+                antialiasing: true
 
-                Rectangle {
-                    width: 24
-                    height: 24
-                    radius: 12
-                    anchors.verticalCenter: parent.verticalCenter
-                    color: "#2563eb"
+                onPaint: {
+                    var ctx = getContext("2d")
+                    ctx.reset()
+                    ctx.strokeStyle = "#0f172a"
+                    ctx.fillStyle = "#0f172a"
+                    ctx.lineWidth = 1.65
 
-                    Text {
-                        anchors.centerIn: parent
-                        text: {
-                            var u = shellController.activeUsername
-                            return (u && u.length > 0) ? u.charAt(0).toUpperCase() : "U"
-                        }
-                        color: "#ffffff"
-                        font.pixelSize: 11
-                        font.weight: Font.DemiBold
-                    }
-                }
+                    // Outer circle
+                    ctx.beginPath()
+                    ctx.arc(9, 9, 7.2, 0, Math.PI * 2, false)
+                    ctx.stroke()
 
-                Text {
-                    anchors.verticalCenter: parent.verticalCenter
-                    text: shellController.activeUsername.length > 0
-                          ? shellController.activeUsername
-                          : "User"
-                    color: "#0f172a"
-                    font.pixelSize: 13
-                    font.weight: Font.Medium
+                    // Head
+                    ctx.beginPath()
+                    ctx.arc(9, 6.7, 2.2, 0, Math.PI * 2, false)
+                    ctx.fill()
+
+                    // Shoulders
+                    ctx.beginPath()
+                    ctx.arc(9, 14.2, 4.5, Math.PI * 1.18, Math.PI * 1.82, false)
+                    ctx.fill()
                 }
             }
 
             MouseArea {
+                id: userBtnMouse
                 anchors.fill: parent
                 hoverEnabled: true
                 cursorShape: Qt.PointingHandCursor
