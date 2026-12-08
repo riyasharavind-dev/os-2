@@ -147,6 +147,8 @@ public:
                 QString execLine;
                 QString tryExec;
                 QString internalId;
+                QString onlyShowIn;
+                QString notShowIn;
 
                 while (!in.atEnd()) {
                     const QString line = in.readLine().trimmed();
@@ -185,8 +187,27 @@ public:
                         execLine = val;
                     } else if (key == QStringLiteral("TryExec") && tryExec.isEmpty()) {
                         tryExec = val;
+                    } else if (key == QStringLiteral("OnlyShowIn") && onlyShowIn.isEmpty()) {
+                        onlyShowIn = val;
+                    } else if (key == QStringLiteral("NotShowIn") && notShowIn.isEmpty()) {
+                        notShowIn = val;
                     } else if (key == QStringLiteral("X-OS-Internal") && isSystemDir) {
                         internalId = val;
+                    }
+                }
+
+                if (!onlyShowIn.isEmpty()) {
+                    const QStringList allowed = onlyShowIn.split(';', Qt::SkipEmptyParts);
+                    if (!allowed.contains(QStringLiteral("OS"), Qt::CaseInsensitive) &&
+                        !allowed.contains(QStringLiteral("X-OS"), Qt::CaseInsensitive)) {
+                        continue;
+                    }
+                }
+                if (!notShowIn.isEmpty()) {
+                    const QStringList excluded = notShowIn.split(';', Qt::SkipEmptyParts);
+                    if (excluded.contains(QStringLiteral("OS"), Qt::CaseInsensitive) ||
+                        excluded.contains(QStringLiteral("X-OS"), Qt::CaseInsensitive)) {
+                        continue;
                     }
                 }
 

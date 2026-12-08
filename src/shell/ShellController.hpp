@@ -60,6 +60,9 @@ public:
     Q_INVOKABLE void logout();
     Q_INVOKABLE bool launchTerminal() const;
     Q_INVOKABLE QString systemInfoSummary() const;
+    Q_INVOKABLE QString userAccountDetails() const;
+    Q_INVOKABLE QString executePowerAction(const QString& action);
+    Q_INVOKABLE QString powerCapabilitiesSummary() const;
 
 signals:
     void stageChanged();

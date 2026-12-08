@@ -17,6 +17,7 @@ Screen {
     readonly property var sidebarItems: [
         { id: "display",    label: "Display" },
         { id: "appearance", label: "Appearance" },
+        { id: "power",      label: "Power" },
         { id: "system",     label: "System" },
         { id: "update",     label: "Update" }
     ]
@@ -134,6 +135,47 @@ Screen {
                     text: "Wallpaper and theme customization options will appear here."
                     color: "#64748b"
                     font.pixelSize: 13
+                }
+            }
+
+            // Power Settings
+            Column {
+                visible: settingsRoot.activeSection === "power"
+                anchors.fill: parent
+                anchors.margins: 24
+                spacing: 12
+
+                Text {
+                    text: "Power"
+                    color: "#0f172a"
+                    font.pixelSize: 18
+                    font.weight: Font.DemiBold
+                }
+                Rectangle {
+                    width: parent.width
+                    height: pwrCapText.implicitHeight + 24
+                    radius: 10
+                    color: "#f8fafc"
+                    border.width: 1
+                    border.color: "#e2e8f0"
+
+                    Text {
+                        id: pwrCapText
+                        anchors.fill: parent
+                        anchors.margins: 12
+                        text: shellController.powerCapabilitiesSummary()
+                        color: "#334155"
+                        font.pixelSize: 13
+                        lineHeight: 1.45
+                        wrapMode: Text.WordWrap
+                    }
+                }
+                Text {
+                    width: parent.width
+                    wrapMode: Text.WordWrap
+                    text: "Restart, Shut Down, and Sleep actions are available from the User Profile menu in the Launcher."
+                    color: "#64748b"
+                    font.pixelSize: 12
                 }
             }
 

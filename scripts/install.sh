@@ -57,6 +57,12 @@ if [[ -f /usr/local/bin/os-apply-update ]]; then
         visudo -cf "${SUDOERS_FILE}" >/dev/null
     fi
 fi
+POWER_SUDOERS="/etc/sudoers.d/os-power"
+printf '%%sudo ALL=(root) NOPASSWD: /bin/systemctl reboot, /bin/systemctl poweroff, /bin/systemctl suspend\n' > "${POWER_SUDOERS}"
+chmod 0440 "${POWER_SUDOERS}"
+if command -v visudo >/dev/null 2>&1; then
+    visudo -cf "${POWER_SUDOERS}" >/dev/null
+fi
 chmod 0644 /etc/os/os.conf /etc/os/desktop.conf /etc/pam.d/os-login /etc/systemd/system/os-session.service
 
 echo "[3/5] Preserving existing default target and SSH access..."

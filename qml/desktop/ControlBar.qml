@@ -12,7 +12,6 @@ Rectangle {
 
     signal wifiClicked()
     signal searchClicked()
-    signal profileClicked()
     signal controlsClicked()
     signal bellClicked()
 
@@ -45,12 +44,6 @@ Rectangle {
             anchors.verticalCenter: parent.verticalCenter
             iconName: "search"
             onClicked: barRoot.searchClicked()
-        }
-
-        ControlBarIcon {
-            anchors.verticalCenter: parent.verticalCenter
-            iconName: "profile"
-            onClicked: barRoot.profileClicked()
         }
 
         ControlBarIcon {

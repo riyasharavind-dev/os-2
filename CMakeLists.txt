@@ -71,11 +71,13 @@ install(FILES
     assets/logo.png
     assets/wallpaper.png
     assets/settings.png
+    assets/files.png
     DESTINATION ${OS_DATA_DIR}/assets
 )
 
 install(FILES
     config/applications/os-settings.desktop
+    config/applications/os-files.desktop
     DESTINATION /usr/share/applications
 )
 

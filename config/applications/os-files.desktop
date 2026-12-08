@@ -1,0 +1,8 @@
+[Desktop Entry]
+Type=Application
+Name=Files
+Comment=Browse files and storage devices
+Icon=/usr/share/os/assets/files.png
+Exec=os-shell --desktop
+X-OS-Internal=files
+Categories=System;FileManager;

@@ -107,7 +107,11 @@ Rectangle {
         } else if (notificationCenterOpen) {
             notificationCenterOpen = false
         } else if (appMenuOpen) {
-            appMenuOpen = false
+            if (appMenu.userMenuOpen) {
+                appMenu.userMenuOpen = false
+            } else {
+                appMenuOpen = false
+            }
         } else if (systemInfoVisible) {
             systemInfoVisible = false
         }
@@ -303,14 +307,11 @@ Rectangle {
 
     AppMenu {
         id: appMenu
-        z: 950
-        visible: desktopRoot.appMenuOpen
+        z: 945
+        open: desktopRoot.appMenuOpen
         apps: appRegistry.apps
         anchors.fill: parent
-        anchors.topMargin: 28
-        anchors.leftMargin: 28
-        anchors.rightMargin: 28
-        anchors.bottomMargin: 66
+        onOpenPowerSettingsRequested: desktopRoot.openSettingsWindow("power")
         onCloseRequested: desktopRoot.appMenuOpen = false
     }
 
@@ -319,6 +320,8 @@ Rectangle {
         function onInternalAppRequested(internalId) {
             if (internalId === "settings") {
                 desktopRoot.openSettingsWindow("update")
+            } else if (internalId === "files") {
+                desktopRoot.openFilesWindow("")
             }
         }
     }
@@ -370,7 +373,7 @@ Rectangle {
         target: notificationManager
         function onNavigateRequested(actionType, actionTarget) {
             if (actionType === "settings") {
-                var validSettings = ["display", "appearance", "system", "update"]
+                var validSettings = ["display", "appearance", "power", "system", "update"]
                 if (validSettings.indexOf(actionTarget) !== -1) {
                     desktopRoot.openSettingsWindow(actionTarget)
                     desktopRoot.notificationCenterOpen = false

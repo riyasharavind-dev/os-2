@@ -9,6 +9,8 @@
 #include <QStandardPaths>
 #include <QSysInfo>
 #include <ctime>
+#include <pwd.h>
+#include <unistd.h>
 
 namespace os::shell {
 
@@ -208,6 +210,74 @@ QString ShellController::systemInfoSummary() const {
              QSysInfo::kernelVersion(),
              QSysInfo::currentCpuArchitecture(),
              QSysInfo::machineHostName());
+}
+
+QString ShellController::userAccountDetails() const {
+    const uid_t uid = getuid();
+    struct passwd* pw = getpwuid(uid);
+    const QString user = (pw && pw->pw_name)
+                             ? QString::fromUtf8(pw->pw_name)
+                             : (activeUsername_.isEmpty() ? QStringLiteral("unknown") : activeUsername_);
+    const QString home = (pw && pw->pw_dir) ? QString::fromUtf8(pw->pw_dir) : QStringLiteral("/");
+    const QString sh = (pw && pw->pw_shell) ? QString::fromUtf8(pw->pw_shell) : QStringLiteral("/bin/sh");
+    return QStringLiteral("User: %1\nUID: %2  •  GID: %3\nHome: %4\nShell: %5")
+        .arg(user)
+        .arg(uid)
+        .arg(pw ? pw->pw_gid : getgid())
+        .arg(home, sh);
+}
+
+QString ShellController::executePowerAction(const QString& action) {
+    if (action != QStringLiteral("reboot") &&
+        action != QStringLiteral("poweroff") &&
+        action != QStringLiteral("suspend")) {
+        return QStringLiteral("Invalid power action.");
+    }
+
+    QString systemctlPath = QStandardPaths::findExecutable(QStringLiteral("systemctl"));
+    if (systemctlPath.isEmpty()) {
+        systemctlPath = QStringLiteral("/bin/systemctl");
+    }
+
+    common::Logger::info("ShellController",
+                         "Executing power action: " + action.toStdString());
+
+    if (action != QStringLiteral("suspend") && sessionManager_) {
+        sessionManager_->endSession();
+    }
+
+    int rc = QProcess::execute(systemctlPath, {action});
+    if (rc == 0) {
+        return {};
+    }
+
+    // Fallback to non-interactive sudo if configured by install.sh
+    const QString sudoPath = QStandardPaths::findExecutable(QStringLiteral("sudo"));
+    if (!sudoPath.isEmpty()) {
+        rc = QProcess::execute(sudoPath, {QStringLiteral("-n"), systemctlPath, action});
+        if (rc == 0) {
+            return {};
+        }
+    }
+
+    const QString err = QStringLiteral("Permission denied for '%1'. Run sudo ./scripts/install.sh to authorize power actions.")
+                            .arg(action);
+    common::Logger::warn("ShellController", err.toStdString());
+    return err;
+}
+
+QString ShellController::powerCapabilitiesSummary() const {
+    QString systemctlPath = QStandardPaths::findExecutable(QStringLiteral("systemctl"));
+    if (systemctlPath.isEmpty()) {
+        systemctlPath = QStringLiteral("/bin/systemctl");
+    }
+    const bool hasSystemctl = QStandardPaths::findExecutable(QStringLiteral("systemctl")).isEmpty() == false;
+    const bool canSudoReboot = (QProcess::execute(
+                                    QStringLiteral("sudo"),
+                                    {QStringLiteral("-n"), QStringLiteral("-l"), systemctlPath, QStringLiteral("reboot")}) == 0);
+    return QStringLiteral("Power Backend: systemd (%1)\nRestart / Shut Down / Sleep: %2")
+        .arg(hasSystemctl ? QStringLiteral("available") : QStringLiteral("unavailable"),
+             canSudoReboot ? QStringLiteral("authorized") : QStringLiteral("requires sudoers/polkit authorization"));
 }
 
 } // namespace os::shell

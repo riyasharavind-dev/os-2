@@ -32,7 +32,7 @@ if [[ "${PURGE}" == "true" ]]; then
     echo "[3/4] Removing installed OS shell files (--purge)..."
     rm -f /usr/local/bin/os-shell /usr/local/bin/os-display-probe /usr/local/bin/os-apply-update /usr/local/bin/os-boot-renderer
     rm -f /etc/initramfs-tools/hooks/os-boot-renderer /etc/initramfs-tools/scripts/init-top/os-boot-renderer
-    rm -f /etc/sudoers.d/os-update
+    rm -f /etc/sudoers.d/os-update /etc/sudoers.d/os-power
     rm -f /etc/systemd/system/os-session.service
     rm -f /etc/pam.d/os-login
     rm -rf /etc/os /usr/share/os
