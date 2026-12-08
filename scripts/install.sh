@@ -73,6 +73,11 @@ systemd-analyze verify /etc/systemd/system/os-session.service || true
 systemctl enable os-session.service
 systemctl set-default graphical.target
 
+if [[ "${1:-}" != "--skip-splash" ]] && [[ -f "${ROOT_DIR}/scripts/setup-boot-splash.sh" ]]; then
+    echo "[4b/5] Configuring minimal Plymouth boot splash..."
+    bash "${ROOT_DIR}/scripts/setup-boot-splash.sh"
+fi
+
 echo "[5/5] Installation complete."
 echo ""
 echo "Verified:"

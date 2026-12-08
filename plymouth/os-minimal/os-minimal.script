@@ -1,0 +1,69 @@
+// Pure black background (#000000)
+Window.SetBackgroundTopColor(0.0, 0.0, 0.0);
+Window.SetBackgroundBottomColor(0.0, 0.0, 0.0);
+
+screen_w = Window.GetWidth();
+screen_h = Window.GetHeight();
+
+bar_w = 220;
+bar_h = 4;
+bar_x = Math.Int((screen_w - bar_w) / 2);
+bar_y = Math.Int(screen_h * 0.56);
+
+track_img = Image("track.png");
+fill_img = Image("fill.png");
+
+track_sprite = Sprite(track_img);
+track_sprite.SetPosition(bar_x, bar_y, 10);
+
+fill_sprite = Sprite();
+fill_sprite.SetPosition(bar_x, bar_y, 20);
+
+target_progress = 0.04;
+displayed_progress = 0.02;
+tick_counter = 0;
+
+fun update_bar() {
+    diff = target_progress - displayed_progress;
+    if (diff > 0.001) {
+        displayed_progress = displayed_progress + diff * 0.14;
+    } else {
+        displayed_progress = target_progress;
+    }
+
+    if (displayed_progress < 0.02) {
+        displayed_progress = 0.02;
+    }
+    if (displayed_progress > 1.0) {
+        displayed_progress = 1.0;
+    }
+
+    fill_w = Math.Int(bar_w * displayed_progress);
+    if (fill_w < 4) {
+        fill_w = 4;
+    }
+    scaled_fill = fill_img.Scale(fill_w, bar_h);
+    fill_sprite.SetImage(scaled_fill);
+}
+
+fun progress_callback(duration, progress) {
+    if (progress > target_progress) {
+        target_progress = progress;
+    }
+}
+
+fun refresh_callback() {
+    tick_counter = tick_counter + 1;
+    // Gentle indeterminate creep if systemd progress pauses early in boot
+    if (tick_counter % 15 == 0 && target_progress < 0.85) {
+        target_progress = target_progress + 0.004;
+    }
+    update_bar();
+}
+
+Plymouth.SetBootProgressFunction(progress_callback);
+Plymouth.SetRefreshFunction(refresh_callback);
+
+// Ensure no text, password prompts, or messages are ever rendered on the minimal boot screen
+fun message_callback(text) {}
+Plymouth.SetMessageFunction(message_callback);

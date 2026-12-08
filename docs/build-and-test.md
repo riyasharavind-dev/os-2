@@ -18,9 +18,10 @@ sudo ./scripts/install.sh
 This installs:
 - `/usr/local/bin/os-shell` and `/usr/local/bin/os-display-probe`
 - `/etc/os/os.conf` and `/etc/os/desktop.conf`
-- `/usr/share/os/assets/logo.png` and `/usr/share/os/assets/wallpaper.png`
+- `/usr/share/os/assets/logo.png`, `wallpaper.png`, and `settings.png`
 - `/etc/pam.d/os-login`
 - `/etc/systemd/system/os-session.service`
+- `/usr/share/plymouth/themes/os-minimal/` (pure black `#000000` + thin white loading bar) and `/etc/default/grub.d/90-os-boot.cfg` (`quiet splash loglevel=3`)
 
 It preserves SSH (`ssh.service`) and VT2–VT6 (`getty@tty2..6`), enables `os-session.service`, and sets the default target to `graphical.target` (backing up the previous target to `/etc/os/.previous-default-target`).
 

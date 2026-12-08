@@ -35,8 +35,19 @@ if [[ "${PURGE}" == "true" ]]; then
     rm -f /etc/systemd/system/os-session.service
     rm -f /etc/pam.d/os-login
     rm -rf /etc/os /usr/share/os
+    update-alternatives --remove default.plymouth /usr/share/plymouth/themes/os-minimal/os-minimal.plymouth 2>/dev/null || true
+    rm -rf /usr/share/plymouth/themes/os-minimal
 else
     echo "[3/4] Keeping installed files (pass --purge to remove binaries/configs)."
+fi
+
+if [[ -f /etc/default/grub.d/90-os-boot.cfg ]]; then
+    echo "[3b/4] Restoring default GRUB and Plymouth boot settings..."
+    rm -f /etc/default/grub.d/90-os-boot.cfg
+    rm -f /etc/plymouth/plymouthd.conf
+    update-alternatives --auto default.plymouth 2>/dev/null || true
+    update-grub 2>/dev/null || true
+    update-initramfs -u 2>/dev/null || true
 fi
 
 echo "[4/4] Reloading systemd..."

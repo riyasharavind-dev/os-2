@@ -94,3 +94,11 @@ install(PROGRAMS
     DESTINATION bin
     RENAME os-apply-update
 )
+
+install(FILES
+    plymouth/os-minimal/os-minimal.plymouth
+    plymouth/os-minimal/os-minimal.script
+    plymouth/os-minimal/track.png
+    plymouth/os-minimal/fill.png
+    DESTINATION /usr/share/plymouth/themes/os-minimal
+)

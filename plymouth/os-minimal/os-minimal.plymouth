@@ -1,0 +1,8 @@
+[Plymouth Theme]
+Name=OS Minimal
+Description=Minimal pure black boot screen with a thin white horizontal loading bar
+ModuleName=script
+
+[script]
+ImageDir=/usr/share/plymouth/themes/os-minimal
+ScriptFile=/usr/share/plymouth/themes/os-minimal/os-minimal.script
