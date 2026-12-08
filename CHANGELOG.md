@@ -5,6 +5,10 @@ All notable changes to **Project OS (`os-2`)** are documented in this file.
 ## [Unreleased]
 
 ### Fixed & Hardened
+- **Production Browser Fixes (Google Default Search, Per-Tab WebEngine, Download Guard & Settings)**:
+  - Switched default Browser search engine to **Google** (`https://www.google.com/search?q=...`) with clean URL vs query separation, `Keys.onReturnPressed`/`onEnterPressed` event acceptance (`event.accepted = true`), and configurable Google/DuckDuckGo/Bing selection.
+  - Upgraded `BrowserWindow.qml` and `WebEngineTabView.qml` to instantiate per-tab `WebEngineView` instances (`Repeater` over tabs), interactive site permission prompts, pause/resume/cancel download controls, Private Browsing (`offTheRecord` `WebEngineProfile`), and a **Browser Settings** panel (default search engine, Private Browsing toggle, Clear History, Clear Cookies & Cache, Downloads path).
+  - Eliminated accidental `download.bin` saves on search queries/search URLs (`BrowserController::downloadUrl` guard + removal of the address-bar Download button) and excluded `.crdownload` alongside `.part` incomplete downloads from `FileIndexService`.
 - **Deterministic CTest Suite & Reliable Updater Pipeline**:
   - Fixed synthetic face contrast in `biometric_auth_test` (`src/shell/tests/test_biometric_auth.cpp`) so `detectFaceRegion` passes deterministically (`meanEdge >= 3.2`), resolving `Update failed (exit 8): Errors while running CTest`.
   - Hardened `scripts/apply-update.sh` with pre-flight disk space (`>= 256 MB`) and toolchain checks, explicit `Building` (`[STAGE:45]`) and `Testing` (`[STAGE:60]`) phases, `Verifying` (`[STAGE:90]`), and CTest failure surfacing in `UpdateChecker.cpp`.

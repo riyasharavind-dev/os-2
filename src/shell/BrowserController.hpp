@@ -37,6 +37,7 @@ class BrowserController : public QObject {
     Q_PROPERTY(QVariantList downloads READ downloads NOTIFY downloadsChanged)
     Q_PROPERTY(bool webEngineEnabled READ webEngineEnabled CONSTANT)
     Q_PROPERTY(QString searchEngine READ searchEngine WRITE setSearchEngine NOTIFY searchEngineChanged)
+    Q_PROPERTY(bool privateMode READ privateMode WRITE setPrivateMode NOTIFY privateModeChanged)
 
 public:
     explicit BrowserController(FileIndexService* fileIndex,
@@ -47,6 +48,8 @@ public:
     bool webEngineEnabled() const;
     QString searchEngine() const { return searchEngine_; }
     void setSearchEngine(const QString& engine);
+    bool privateMode() const { return privateMode_; }
+    void setPrivateMode(bool enabled);
 
     QVariantList tabs() const;
     int activeTabIndex() const { return activeTabIndex_; }
@@ -71,18 +74,20 @@ public:
     Q_INVOKABLE void downloadUrl(const QString& url);
     Q_INVOKABLE void cancelDownload(int downloadId);
     Q_INVOKABLE void openDownload(int downloadId);
+    Q_INVOKABLE void clearHistory();
     Q_INVOKABLE QString resolveNavigationTarget(const QString& input) const;
     Q_INVOKABLE QVariantMap prepareDownloadTarget(const QString& suggestedName) const;
     Q_INVOKABLE int registerExternalDownload(const QString& fileName,
                                                const QString& url,
                                                const QString& targetPath);
     Q_INVOKABLE void updateExternalDownload(int downloadId, qint64 received, qint64 total);
+    Q_INVOKABLE void setExternalDownloadPaused(int downloadId, bool paused);
     Q_INVOKABLE void finishExternalDownload(int downloadId, bool success, const QString& errorText);
     Q_INVOKABLE void logWebEngineError(const QString& source, const QString& message) const;
 
     static bool isDirectUrl(const QString& input);
     static QString buildSearchUrl(const QString& query,
-                                  const QString& engine = QStringLiteral("duckduckgo"));
+                                  const QString& engine = QStringLiteral("google"));
     static QString normalizeInputToUrl(const QString& input);
 
 signals:
@@ -90,6 +95,8 @@ signals:
     void activeTabChanged();
     void downloadsChanged();
     void searchEngineChanged();
+    void privateModeChanged();
+    void clearBrowserDataRequested();
 
 private:
     struct TabState {
@@ -129,7 +136,8 @@ private:
     FileIndexService* fileIndex_ = nullptr;
     FilesController* filesController_ = nullptr;
     QNetworkAccessManager networkManager_;
-    QString searchEngine_ = QStringLiteral("duckduckgo");
+    QString searchEngine_ = QStringLiteral("google");
+    bool privateMode_ = false;
     std::vector<TabState> tabs_;
     std::vector<DownloadItem> downloads_;
     int activeTabIndex_ = 0;

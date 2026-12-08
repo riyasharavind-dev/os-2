@@ -58,8 +58,9 @@ int main(int argc, char** argv) {
     const QString moviePath = QDir(dlDir).filePath(QStringLiteral("movie.mp4"));
     createDummyFile(moviePath, QByteArray(1024, 'M'));
 
-    // Incomplete .part download must NOT be indexed
+    // Incomplete .part and .crdownload downloads must NOT be indexed
     createDummyFile(QDir(dlDir).filePath(QStringLiteral("partial.mp4.part")), QByteArray("incomplete"));
+    createDummyFile(QDir(dlDir).filePath(QStringLiteral("Unconfirmed 123.crdownload")), QByteArray("incomplete"));
 
     // Other categorized files in Downloads
     createDummyFile(QDir(dlDir).filePath(QStringLiteral("song.mp3")), QByteArray("audio"));
@@ -102,38 +103,53 @@ int main(int argc, char** argv) {
     CHECK(index.entriesForCategory(QStringLiteral("videos")).size() == 1);
     CHECK(index.entriesForCategory(QStringLiteral("downloads")).size() == 4);
 
-    // 5. BrowserController tabs, URL detection, DuckDuckGo/Google/Bing search, and download hooks
+    // 5. BrowserController tabs, URL detection, Google default search, privacy, and download guards
     BrowserController browser(&index, &files);
     CHECK(browser.tabs().size() == 1);
+    CHECK(browser.searchEngine() == QStringLiteral("google"));
+    CHECK(!browser.privateMode());
+    browser.setPrivateMode(true);
+    CHECK(browser.privateMode());
+    browser.setPrivateMode(false);
+
     browser.newTab();
     CHECK(browser.tabs().size() == 2);
     browser.closeTab(1);
     CHECK(browser.tabs().size() == 1);
 
     CHECK(BrowserController::isDirectUrl(QStringLiteral("example.com")));
+    CHECK(BrowserController::isDirectUrl(QStringLiteral("https://youtube.com")));
     CHECK(BrowserController::isDirectUrl(QStringLiteral("https://example.com/path")));
     CHECK(BrowserController::isDirectUrl(QStringLiteral("localhost:8080")));
     CHECK(!BrowserController::isDirectUrl(QStringLiteral("youtube")));
+    CHECK(!BrowserController::isDirectUrl(QStringLiteral("best laptops")));
     CHECK(!BrowserController::isDirectUrl(QStringLiteral("c++ qt6 & cmake")));
 
     CHECK(BrowserController::normalizeInputToUrl(QStringLiteral("example.com")) == QStringLiteral("https://example.com"));
+    CHECK(BrowserController::normalizeInputToUrl(QStringLiteral("youtube")) == QStringLiteral("https://www.google.com/search?q=youtube"));
+    CHECK(browser.resolveNavigationTarget(QStringLiteral("youtube")) == QStringLiteral("https://www.google.com/search?q=youtube"));
+    CHECK(browser.resolveNavigationTarget(QStringLiteral("best laptops")) == QStringLiteral("https://www.google.com/search?q=best%20laptops"));
+    CHECK(browser.resolveNavigationTarget(QStringLiteral("https://youtube.com")) == QStringLiteral("https://youtube.com"));
+    CHECK(browser.resolveNavigationTarget(QStringLiteral("example.com")) == QStringLiteral("https://example.com"));
+
     const QString ddgUrl = BrowserController::buildSearchUrl(QStringLiteral("c++ qt6 & cmake"), QStringLiteral("duckduckgo"));
     CHECK(ddgUrl.startsWith(QStringLiteral("https://duckduckgo.com/?q=")));
     CHECK(ddgUrl.contains(QStringLiteral("%26")));
     CHECK(BrowserController::buildSearchUrl(QStringLiteral("test"), QStringLiteral("google")) == QStringLiteral("https://www.google.com/search?q=test"));
     CHECK(BrowserController::buildSearchUrl(QStringLiteral("test"), QStringLiteral("bing")) == QStringLiteral("https://www.bing.com/search?q=test"));
 
-    browser.setSearchEngine(QStringLiteral("google"));
-    CHECK(browser.searchEngine() == QStringLiteral("google"));
-    CHECK(browser.resolveNavigationTarget(QStringLiteral("linux kernel")) == QStringLiteral("https://www.google.com/search?q=linux%20kernel"));
     browser.setSearchEngine(QStringLiteral("duckduckgo"));
     CHECK(browser.searchEngine() == QStringLiteral("duckduckgo"));
     CHECK(browser.resolveNavigationTarget(QStringLiteral("youtube")) == QStringLiteral("https://duckduckgo.com/?q=youtube"));
-    CHECK(browser.resolveNavigationTarget(QStringLiteral("best laptops")) == QStringLiteral("https://duckduckgo.com/?q=best%20laptops"));
-    CHECK(browser.resolveNavigationTarget(QStringLiteral("https://www.youtube.com")) == QStringLiteral("https://www.youtube.com"));
-    CHECK(browser.resolveNavigationTarget(QStringLiteral("https://example.com")) == QStringLiteral("https://example.com"));
     CHECK(browser.resolveNavigationTarget(QStringLiteral("linux kernel")) == QStringLiteral("https://duckduckgo.com/?q=linux%20kernel"));
     CHECK(!browser.resolveNavigationTarget(QStringLiteral("linux kernel")).contains(QStringLiteral("wikipedia.org/w/api.php")));
+    browser.setSearchEngine(QStringLiteral("google"));
+
+    // Search queries and search URLs must never trigger download.bin
+    browser.downloadUrl(QStringLiteral("youtube"));
+    browser.downloadUrl(QStringLiteral("https://www.google.com/search?q=youtube"));
+    browser.downloadUrl(QStringLiteral("https://duckduckgo.com/?q=youtube"));
+    CHECK(browser.downloads().isEmpty());
 
     const QVariantMap dlTarget = browser.prepareDownloadTarget(QStringLiteral("report.pdf"));
     CHECK(dlTarget.value(QStringLiteral("fileName")).toString() == QStringLiteral("report.pdf"));
@@ -143,8 +159,13 @@ int main(int argc, char** argv) {
         dlTarget.value(QStringLiteral("targetPath")).toString());
     CHECK(browser.downloads().size() == 1);
     browser.updateExternalDownload(dlId, 50, 100);
+    browser.setExternalDownloadPaused(dlId, true);
+    CHECK(browser.downloads().first().toMap().value(QStringLiteral("status")).toString() == QStringLiteral("paused"));
+    browser.setExternalDownloadPaused(dlId, false);
+    CHECK(browser.downloads().first().toMap().value(QStringLiteral("status")).toString() == QStringLiteral("downloading"));
     browser.finishExternalDownload(dlId, true, QString());
     CHECK(browser.downloads().first().toMap().value(QStringLiteral("status")).toString() == QStringLiteral("completed"));
+    browser.clearHistory();
 
     std::cout << "test_browser_and_index: all assertions passed\n";
     return 0;

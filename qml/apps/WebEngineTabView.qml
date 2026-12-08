@@ -13,8 +13,12 @@ Item {
     property bool loading: false
     property int loadProgress: 0
     property string errorText: ""
+    property bool privateMode: false
+    property var activeDownloads: ({})
     readonly property bool canGoBack: webView.canGoBack
     readonly property bool canGoForward: webView.canGoForward
+
+    signal permissionRequested(string securityOrigin, int feature)
 
     function navigateTo(url) {
         errorText = ""
@@ -41,18 +45,97 @@ Item {
         webView.stop()
     }
 
+    function clearBrowserData() {
+        standardProfile.clearHttpCache()
+        standardProfile.cookieStore().deleteAllCookies()
+    }
+
+    function grantFeaturePermission(originUrl, feature, grant) {
+        webView.grantFeaturePermission(
+            originUrl,
+            feature,
+            grant ? WebEngineView.PermissionGrantedByUser : WebEngineView.PermissionDeniedByUser)
+    }
+
+    function pauseDownload(dlId) {
+        var req = activeDownloads[dlId]
+        if (req) {
+            req.pause()
+            browserController.setExternalDownloadPaused(dlId, true)
+        }
+    }
+
+    function resumeDownload(dlId) {
+        var req = activeDownloads[dlId]
+        if (req) {
+            req.resume()
+            browserController.setExternalDownloadPaused(dlId, false)
+        }
+    }
+
+    function cancelDownload(dlId) {
+        var req = activeDownloads[dlId]
+        if (req) {
+            req.cancel()
+        }
+    }
+
+    function handleDownloadRequested(download) {
+        var info = browserController.prepareDownloadTarget(download.downloadFileName)
+        if (!info || !info.downloadDir) {
+            download.cancel()
+            return
+        }
+        download.downloadDirectory = info.downloadDir
+        download.downloadFileName = info.fileName
+        var dlId = browserController.registerExternalDownload(
+                    info.fileName, download.url.toString(), info.targetPath)
+        activeDownloads[dlId] = download
+
+        download.receivedBytesChanged.connect(function() {
+            browserController.updateExternalDownload(dlId, download.receivedBytes, download.totalBytes)
+        })
+        download.stateChanged.connect(function() {
+            if (download.state === WebEngineDownloadRequest.DownloadCompleted) {
+                delete activeDownloads[dlId]
+                browserController.finishExternalDownload(dlId, true, "")
+            } else if (download.state === WebEngineDownloadRequest.DownloadCancelled) {
+                delete activeDownloads[dlId]
+                browserController.finishExternalDownload(dlId, false, "Cancelled")
+            } else if (download.state === WebEngineDownloadRequest.DownloadInterrupted) {
+                delete activeDownloads[dlId]
+                browserController.finishExternalDownload(dlId, false, download.interruptReasonString)
+            }
+        })
+        download.accept()
+    }
+
+    WebEngineProfile {
+        id: standardProfile
+        storageName: "os-browser-standard"
+        offTheRecord: false
+        httpUserAgent: "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0.0.0 Safari/537.36"
+        persistentCookiesPolicy: WebEngineProfile.AllowPersistentCookies
+        onDownloadRequested: function(download) { weRoot.handleDownloadRequested(download) }
+    }
+
+    WebEngineProfile {
+        id: privateProfile
+        offTheRecord: true
+        httpUserAgent: "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0.0.0 Safari/537.36"
+        persistentCookiesPolicy: WebEngineProfile.NoPersistentCookies
+        onDownloadRequested: function(download) { weRoot.handleDownloadRequested(download) }
+    }
+
     WebEngineView {
         id: webView
         anchors.fill: parent
+        profile: weRoot.privateMode ? privateProfile : standardProfile
         settings.javascriptEnabled: true
         settings.localStorageEnabled: true
         settings.dnsPrefetchEnabled: true
+        settings.playbackRequiresUserGesture: false
         settings.fullScreenSupportEnabled: false
-
-        Component.onCompleted: {
-            profile.httpUserAgent = "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0.0.0 Safari/537.36"
-            profile.persistentCookiesPolicy = WebEngineProfile.AllowPersistentCookies
-        }
 
         onUrlChanged: weRoot.currentUrl = url.toString()
         onTitleChanged: weRoot.currentTitle = title.length > 0 ? title : url.toString()
@@ -65,6 +148,9 @@ Item {
             error.rejectCertificate()
             weRoot.errorText = "SSL Certificate Error: " + error.description
             browserController.logWebEngineError("SSL", error.description)
+        }
+        onFeaturePermissionRequested: function(securityOrigin, feature) {
+            weRoot.permissionRequested(securityOrigin.toString(), feature)
         }
         onLoadingChanged: function(loadRequest) {
             weRoot.loading = (loadRequest.status === WebEngineView.LoadStartedStatus)
@@ -80,32 +166,6 @@ Item {
 
         onNewWindowRequested: function(request) {
             weRoot.navigateTo(request.requestedUrl.toString())
-        }
-
-        profile.onDownloadRequested: function(download) {
-            var info = browserController.prepareDownloadTarget(download.downloadFileName)
-            if (!info || !info.downloadDir) {
-                download.cancel()
-                return
-            }
-            download.downloadDirectory = info.downloadDir
-            download.downloadFileName = info.fileName
-            var dlId = browserController.registerExternalDownload(
-                        info.fileName, download.url.toString(), info.targetPath)
-
-            download.receivedBytesChanged.connect(function() {
-                browserController.updateExternalDownload(dlId, download.receivedBytes, download.totalBytes)
-            })
-            download.stateChanged.connect(function() {
-                if (download.state === WebEngineDownloadRequest.DownloadCompleted) {
-                    browserController.finishExternalDownload(dlId, true, "")
-                } else if (download.state === WebEngineDownloadRequest.DownloadCancelled) {
-                    browserController.finishExternalDownload(dlId, false, "Cancelled")
-                } else if (download.state === WebEngineDownloadRequest.DownloadInterrupted) {
-                    browserController.finishExternalDownload(dlId, false, download.interruptReasonString)
-                }
-            })
-            download.accept()
         }
     }
 }

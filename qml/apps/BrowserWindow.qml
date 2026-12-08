@@ -13,25 +13,39 @@ Screen {
     minHeight: 400
 
     property bool downloadsOpen: false
-    readonly property bool useWebEngine: webEngineLoader.status === Loader.Ready && webEngineLoader.item !== null
-    readonly property string activeUrl: useWebEngine ? webEngineLoader.item.currentUrl : browserController.currentUrl
-    readonly property string activeTitle: useWebEngine ? webEngineLoader.item.currentTitle : browserController.currentTitle
-    readonly property bool activeLoading: useWebEngine ? webEngineLoader.item.loading : browserController.currentLoading
-    readonly property bool activeCanGoBack: useWebEngine ? webEngineLoader.item.canGoBack : browserController.canGoBack
-    readonly property bool activeCanGoForward: useWebEngine ? webEngineLoader.item.canGoForward : browserController.canGoForward
-    readonly property string activeError: useWebEngine ? webEngineLoader.item.errorText : browserController.currentError
+    property bool settingsOpen: false
+    property bool permissionPromptVisible: false
+    property string pendingPermissionOrigin: ""
+    property int pendingPermissionFeature: 0
+    property int pendingPermissionTabIndex: -1
 
-    windowTitle: activeTitle.length > 0 ? (activeTitle + " — Browser") : "Browser"
+    readonly property var currentWebItem: (browserController.webEngineEnabled &&
+                                           browserController.activeTabIndex >= 0 &&
+                                           browserController.activeTabIndex < webEngineRepeater.count &&
+                                           webEngineRepeater.itemAt(browserController.activeTabIndex) &&
+                                           webEngineRepeater.itemAt(browserController.activeTabIndex).status === Loader.Ready)
+                                          ? webEngineRepeater.itemAt(browserController.activeTabIndex).item
+                                          : null
+    readonly property bool useWebEngine: currentWebItem !== null
+    readonly property string activeUrl: useWebEngine ? currentWebItem.currentUrl : browserController.currentUrl
+    readonly property string activeTitle: useWebEngine ? currentWebItem.currentTitle : browserController.currentTitle
+    readonly property bool activeLoading: useWebEngine ? currentWebItem.loading : browserController.currentLoading
+    readonly property int activeLoadProgress: useWebEngine ? currentWebItem.loadProgress : 45
+    readonly property bool activeCanGoBack: useWebEngine ? currentWebItem.canGoBack : browserController.canGoBack
+    readonly property bool activeCanGoForward: useWebEngine ? currentWebItem.canGoForward : browserController.canGoForward
+    readonly property string activeError: useWebEngine ? currentWebItem.errorText : browserController.currentError
+
+    windowTitle: (browserController.privateMode ? "[Private] " : "") + (activeTitle.length > 0 ? (activeTitle + " — Browser") : "Browser")
 
     function navigateActive(input) {
         var target = browserController.resolveNavigationTarget(input)
         if (target.length === 0) {
-            if (useWebEngine) webEngineLoader.item.navigateTo("")
+            if (useWebEngine) currentWebItem.navigateTo("")
             else browserController.goHome()
             return
         }
         if (useWebEngine) {
-            webEngineLoader.item.navigateTo(target)
+            currentWebItem.navigateTo(target)
         } else {
             browserController.navigate(input)
         }
@@ -148,7 +162,7 @@ Screen {
                     MouseArea {
                         id: backMouse; anchors.fill: parent; hoverEnabled: true; enabled: browserRoot.activeCanGoBack
                         cursorShape: Qt.PointingHandCursor
-                        onClicked: browserRoot.useWebEngine ? webEngineLoader.item.goBack() : browserController.goBack()
+                        onClicked: browserRoot.useWebEngine ? browserRoot.currentWebItem.goBack() : browserController.goBack()
                     }
                 }
 
@@ -160,7 +174,7 @@ Screen {
                     MouseArea {
                         id: fwdMouse; anchors.fill: parent; hoverEnabled: true; enabled: browserRoot.activeCanGoForward
                         cursorShape: Qt.PointingHandCursor
-                        onClicked: browserRoot.useWebEngine ? webEngineLoader.item.goForward() : browserController.goForward()
+                        onClicked: browserRoot.useWebEngine ? browserRoot.currentWebItem.goForward() : browserController.goForward()
                     }
                 }
 
@@ -171,7 +185,7 @@ Screen {
                     MouseArea {
                         id: relMouse; anchors.fill: parent; hoverEnabled: true
                         cursorShape: Qt.PointingHandCursor
-                        onClicked: browserRoot.useWebEngine ? webEngineLoader.item.reload() : browserController.reload()
+                        onClicked: browserRoot.useWebEngine ? browserRoot.currentWebItem.reload() : browserController.reload()
                     }
                 }
 
@@ -182,16 +196,16 @@ Screen {
                     MouseArea {
                         id: homeMouse; anchors.fill: parent; hoverEnabled: true
                         cursorShape: Qt.PointingHandCursor
-                        onClicked: browserRoot.useWebEngine ? webEngineLoader.item.navigateTo("about:blank") : browserController.goHome()
+                        onClicked: browserRoot.useWebEngine ? browserRoot.currentWebItem.navigateTo("about:blank") : browserController.goHome()
                     }
                 }
 
                 // Address / Search Field
                 TextField {
                     id: urlField
-                    width: Math.max(160, parent.width - 375)
+                    width: Math.max(160, parent.width - 332)
                     height: 32
-                    placeholderText: "Search with " + browserController.searchEngine + " or enter URL"
+                    placeholderText: "Search with " + (browserController.searchEngine === "google" ? "Google" : (browserController.searchEngine === "duckduckgo" ? "DuckDuckGo" : "Bing")) + " or enter URL"
                     placeholderTextColor: "#9ca3af"
                     color: "#111827"
                     font.pixelSize: 13
@@ -200,12 +214,18 @@ Screen {
                     selectByMouse: true
                     background: Rectangle {
                         radius: 16
-                        color: "#f3f4f6"
+                        color: browserController.privateMode ? "#eef2ff" : "#f3f4f6"
                         border.width: 1
-                        border.color: urlField.activeFocus ? "#0078d4" : "#e5e7eb"
+                        border.color: urlField.activeFocus ? "#0078d4" : (browserController.privateMode ? "#818cf8" : "#e5e7eb")
                     }
-                    Keys.onReturnPressed: browserRoot.navigateActive(text)
-                    Keys.onEnterPressed: browserRoot.navigateActive(text)
+                    Keys.onReturnPressed: function(event) {
+                        event.accepted = true
+                        browserRoot.navigateActive(text)
+                    }
+                    Keys.onEnterPressed: function(event) {
+                        event.accepted = true
+                        browserRoot.navigateActive(text)
+                    }
 
                     Connections {
                         target: browserRoot
@@ -217,41 +237,24 @@ Screen {
                     }
                 }
 
-                // Configurable Search Engine Switcher (DuckDuckGo / Google / Bing)
+                // Configurable Search Engine Switcher (Google / DuckDuckGo / Bing)
                 Rectangle {
                     width: 88; height: 28; radius: 6
                     color: engMouse.containsMouse ? "#e5e7eb" : "#f3f4f6"
                     border.width: 1; border.color: "#d1d5db"
                     Text {
                         anchors.centerIn: parent
-                        text: browserController.searchEngine === "duckduckgo"
-                              ? "DuckDuckGo"
-                              : (browserController.searchEngine === "google" ? "Google" : "Bing")
+                        text: browserController.searchEngine === "google"
+                              ? "Google"
+                              : (browserController.searchEngine === "duckduckgo" ? "DuckDuckGo" : "Bing")
                         color: "#111827"; font.pixelSize: 11; font.weight: Font.Medium
                     }
                     MouseArea {
                         id: engMouse; anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor
                         onClicked: {
-                            if (browserController.searchEngine === "duckduckgo") browserController.searchEngine = "google"
-                            else if (browserController.searchEngine === "google") browserController.searchEngine = "bing"
-                            else browserController.searchEngine = "duckduckgo"
-                        }
-                    }
-                }
-
-                // Direct Download URL Button
-                Rectangle {
-                    width: 82; height: 28; radius: 6
-                    color: dlUrlMouse.containsMouse ? "#dbeafe" : "#f3f4f6"
-                    border.width: 1; border.color: "#d1d5db"
-                    Text { anchors.centerIn: parent; text: "Download"; color: "#1e40af"; font.pixelSize: 11; font.weight: Font.Medium }
-                    MouseArea {
-                        id: dlUrlMouse; anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor
-                        onClicked: {
-                            if (urlField.text.trim().length > 0) {
-                                browserController.downloadUrl(urlField.text)
-                                browserRoot.downloadsOpen = true
-                            }
+                            if (browserController.searchEngine === "google") browserController.searchEngine = "duckduckgo"
+                            else if (browserController.searchEngine === "duckduckgo") browserController.searchEngine = "bing"
+                            else browserController.searchEngine = "google"
                         }
                     }
                 }
@@ -263,7 +266,24 @@ Screen {
                     Text { anchors.centerIn: parent; text: "⬇"; color: "#111827"; font.pixelSize: 13 }
                     MouseArea {
                         id: dlBtnMouse; anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor
-                        onClicked: browserRoot.downloadsOpen = !browserRoot.downloadsOpen
+                        onClicked: {
+                            browserRoot.downloadsOpen = !browserRoot.downloadsOpen
+                            if (browserRoot.downloadsOpen) browserRoot.settingsOpen = false
+                        }
+                    }
+                }
+
+                // Settings & Privacy Drawer Toggle
+                Rectangle {
+                    width: 34; height: 28; radius: 6
+                    color: browserRoot.settingsOpen ? "#dbeafe" : (cfgBtnMouse.containsMouse ? "#f3f4f6" : "transparent")
+                    Text { anchors.centerIn: parent; text: "⚙"; color: "#111827"; font.pixelSize: 14 }
+                    MouseArea {
+                        id: cfgBtnMouse; anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor
+                        onClicked: {
+                            browserRoot.settingsOpen = !browserRoot.settingsOpen
+                            if (browserRoot.settingsOpen) browserRoot.downloadsOpen = false
+                        }
                     }
                 }
             }
@@ -278,17 +298,85 @@ Screen {
 
             // Page Viewport
             Rectangle {
-                width: browserRoot.downloadsOpen ? (parent.width - 280) : parent.width
+                width: (browserRoot.downloadsOpen || browserRoot.settingsOpen) ? (parent.width - 280) : parent.width
                 height: parent.height
                 color: "#ffffff"
 
-                // Full Qt WebEngine renderer (loaded only when compiled & installed)
-                Loader {
-                    id: webEngineLoader
-                    anchors.fill: parent
-                    source: browserController.webEngineEnabled ? "qrc:/qml/apps/WebEngineTabView.qml" : ""
-                    visible: browserRoot.useWebEngine && browserRoot.activeUrl.length > 0 && browserRoot.activeUrl !== "about:blank" && browserRoot.activeError.length === 0
-                    z: 2
+                // Per-tab Qt WebEngine renderer (loaded only when compiled & installed)
+                Repeater {
+                    id: webEngineRepeater
+                    model: browserController.webEngineEnabled ? browserController.tabs.length : 0
+                    delegate: Loader {
+                        anchors.fill: parent
+                        source: "qrc:/qml/apps/WebEngineTabView.qml"
+                        visible: index === browserController.activeTabIndex && browserRoot.activeUrl.length > 0 && browserRoot.activeUrl !== "about:blank" && browserRoot.activeError.length === 0
+                        z: 2
+                        onLoaded: {
+                            item.privateMode = Qt.binding(function() { return browserController.privateMode })
+                            item.permissionRequested.connect(function(origin, feature) {
+                                browserRoot.pendingPermissionOrigin = origin
+                                browserRoot.pendingPermissionFeature = feature
+                                browserRoot.pendingPermissionTabIndex = index
+                                browserRoot.permissionPromptVisible = true
+                            })
+                        }
+                    }
+                }
+
+                // Website Permission Prompt Banner
+                Rectangle {
+                    visible: browserRoot.permissionPromptVisible
+                    anchors.top: parent.top
+                    anchors.left: parent.left
+                    anchors.right: parent.right
+                    height: 44
+                    color: "#eff6ff"
+                    z: 15
+                    Row {
+                        anchors.fill: parent
+                        anchors.leftMargin: 12
+                        anchors.rightMargin: 12
+                        spacing: 10
+                        Text {
+                            anchors.verticalCenter: parent.verticalCenter
+                            width: Math.max(120, parent.width - 150)
+                            text: "Allow " + browserRoot.pendingPermissionOrigin + " to access requested browser feature?"
+                            color: "#1e3a8a"
+                            font.pixelSize: 12
+                            elide: Text.ElideRight
+                        }
+                        Rectangle {
+                            anchors.verticalCenter: parent.verticalCenter
+                            width: 58; height: 26; radius: 4; color: "#0078d4"
+                            Text { anchors.centerIn: parent; text: "Allow"; color: "#ffffff"; font.pixelSize: 11 }
+                            MouseArea {
+                                anchors.fill: parent; cursorShape: Qt.PointingHandCursor
+                                onClicked: {
+                                    var ldr = webEngineRepeater.itemAt(browserRoot.pendingPermissionTabIndex)
+                                    if (ldr && ldr.item) {
+                                        ldr.item.grantFeaturePermission(browserRoot.pendingPermissionOrigin, browserRoot.pendingPermissionFeature, true)
+                                    }
+                                    browserRoot.permissionPromptVisible = false
+                                }
+                            }
+                        }
+                        Rectangle {
+                            anchors.verticalCenter: parent.verticalCenter
+                            width: 58; height: 26; radius: 4; color: "#e5e7eb"
+                            Text { anchors.centerIn: parent; text: "Deny"; color: "#111827"; font.pixelSize: 11 }
+                            MouseArea {
+                                anchors.fill: parent; cursorShape: Qt.PointingHandCursor
+                                onClicked: {
+                                    var ldr = webEngineRepeater.itemAt(browserRoot.pendingPermissionTabIndex)
+                                    if (ldr && ldr.item) {
+                                        ldr.item.grantFeaturePermission(browserRoot.pendingPermissionOrigin, browserRoot.pendingPermissionFeature, false)
+                                    }
+                                    browserRoot.permissionPromptVisible = false
+                                }
+                            }
+                        }
+                    }
+                    Rectangle { anchors.left: parent.left; anchors.right: parent.right; anchors.bottom: parent.bottom; height: 1; color: "#bfdbfe" }
                 }
 
                 // Loading progress bar
@@ -297,7 +385,7 @@ Screen {
                     anchors.top: parent.top
                     anchors.left: parent.left
                     height: 3
-                    width: browserRoot.useWebEngine ? (parent.width * (webEngineLoader.item.loadProgress / 100.0)) : (parent.width * 0.45)
+                    width: browserRoot.useWebEngine ? (parent.width * (browserRoot.activeLoadProgress / 100.0)) : (parent.width * 0.45)
                     color: "#0078d4"
                     z: 10
                 }
@@ -312,7 +400,7 @@ Screen {
 
                     Text {
                         anchors.horizontalCenter: parent.horizontalCenter
-                        text: "Project OS Browser"
+                        text: browserController.privateMode ? "Project OS Browser (Private)" : "Project OS Browser"
                         color: "#0f172a"
                         font.pixelSize: 22
                         font.weight: Font.DemiBold
@@ -323,7 +411,7 @@ Screen {
                         horizontalAlignment: Text.AlignHCenter
                         wrapMode: Text.WordWrap
                         text: browserRoot.useWebEngine
-                              ? "Qt WebEngine active (HTML5 / JavaScript / HTTPS). Search with DuckDuckGo or enter any website URL above."
+                              ? "Qt WebEngine active (HTML5 / JavaScript / HTTPS). Search with Google or enter any website URL above."
                               : "Running in lightweight HTTP/Search fallback mode. Install qt6-webengine-dev and qml6-module-qtwebengine-quick and rebuild for full HTML5/JS rendering."
                         color: browserRoot.useWebEngine ? "#15803d" : "#b45309"
                         font.pixelSize: 12
@@ -506,9 +594,9 @@ Screen {
                                 Text { width: parent.width; text: modelData.fileName; color: "#111827"; font.pixelSize: 12; font.weight: Font.Medium; elide: Text.ElideRight }
 
                                 Rectangle {
-                                    visible: modelData.status === "downloading"
+                                    visible: modelData.status === "downloading" || modelData.status === "paused"
                                     width: parent.width; height: 4; radius: 2; color: "#e5e7eb"
-                                    Rectangle { width: parent.width * modelData.progress; height: parent.height; radius: 2; color: "#0078d4" }
+                                    Rectangle { width: parent.width * modelData.progress; height: parent.height; radius: 2; color: modelData.status === "paused" ? "#f59e0b" : "#0078d4" }
                                 }
 
                                 Text {
@@ -517,7 +605,9 @@ Screen {
                                           ? ("Saved • Category: " + modelData.category)
                                           : (modelData.status === "failed"
                                              ? ("Failed: " + modelData.errorText)
-                                             : (modelData.status === "cancelled" ? "Cancelled" : Math.round(modelData.progress * 100) + "%"))
+                                             : (modelData.status === "paused"
+                                                ? ("Paused • " + Math.round(modelData.progress * 100) + "%")
+                                                : (modelData.status === "cancelled" ? "Cancelled" : Math.round(modelData.progress * 100) + "%")))
                                     color: modelData.status === "failed" ? "#dc2626" : "#6b7280"
                                     font.pixelSize: 11
                                     elide: Text.ElideRight
@@ -535,16 +625,135 @@ Screen {
                                         }
                                     }
                                     Rectangle {
-                                        visible: modelData.status === "downloading"
+                                        visible: browserRoot.useWebEngine && (modelData.status === "downloading" || modelData.status === "paused")
+                                        width: 60; height: 22; radius: 4; color: "#fef3c7"
+                                        Text { anchors.centerIn: parent; text: modelData.status === "paused" ? "Resume" : "Pause"; color: "#92400e"; font.pixelSize: 11 }
+                                        MouseArea {
+                                            anchors.fill: parent; cursorShape: Qt.PointingHandCursor
+                                            onClicked: {
+                                                if (!browserRoot.currentWebItem) return
+                                                if (modelData.status === "paused") browserRoot.currentWebItem.resumeDownload(modelData.id)
+                                                else browserRoot.currentWebItem.pauseDownload(modelData.id)
+                                            }
+                                        }
+                                    }
+                                    Rectangle {
+                                        visible: modelData.status === "downloading" || modelData.status === "paused"
                                         width: 60; height: 22; radius: 4; color: "#fee2e2"
                                         Text { anchors.centerIn: parent; text: "Cancel"; color: "#dc2626"; font.pixelSize: 11 }
                                         MouseArea {
                                             anchors.fill: parent; cursorShape: Qt.PointingHandCursor
-                                            onClicked: browserController.cancelDownload(modelData.id)
+                                            onClicked: {
+                                                if (browserRoot.currentWebItem) browserRoot.currentWebItem.cancelDownload(modelData.id)
+                                                browserController.cancelDownload(modelData.id)
+                                            }
                                         }
                                     }
                                 }
                             }
+                        }
+                    }
+                }
+            }
+
+            // Settings & Privacy Side Panel
+            Rectangle {
+                visible: browserRoot.settingsOpen
+                width: 280
+                height: parent.height
+                color: "#f9fafb"
+
+                Rectangle { anchors.top: parent.top; anchors.bottom: parent.bottom; anchors.left: parent.left; width: 1; color: "#e5e7eb" }
+
+                Column {
+                    anchors.fill: parent
+                    anchors.margins: 12
+                    spacing: 14
+
+                    Text { text: "Browser Settings"; color: "#111827"; font.pixelSize: 14; font.weight: Font.DemiBold }
+
+                    Column {
+                        width: parent.width
+                        spacing: 6
+                        Text { text: "Default Search Engine"; color: "#374151"; font.pixelSize: 12; font.weight: Font.Medium }
+                        Row {
+                            spacing: 6
+                            Repeater {
+                                model: [
+                                    { id: "google", label: "Google" },
+                                    { id: "duckduckgo", label: "DuckDuckGo" },
+                                    { id: "bing", label: "Bing" }
+                                ]
+                                Rectangle {
+                                    width: 78; height: 26; radius: 5
+                                    color: browserController.searchEngine === modelData.id ? "#0078d4" : "#e5e7eb"
+                                    Text {
+                                        anchors.centerIn: parent
+                                        text: modelData.label
+                                        color: browserController.searchEngine === modelData.id ? "#ffffff" : "#111827"
+                                        font.pixelSize: 11
+                                    }
+                                    MouseArea {
+                                        anchors.fill: parent; cursorShape: Qt.PointingHandCursor
+                                        onClicked: browserController.searchEngine = modelData.id
+                                    }
+                                }
+                            }
+                        }
+                    }
+
+                    Rectangle {
+                        width: parent.width; height: 34; radius: 6
+                        color: browserController.privateMode ? "#eef2ff" : "#ffffff"
+                        border.width: 1; border.color: browserController.privateMode ? "#6366f1" : "#d1d5db"
+                        Text {
+                            anchors.centerIn: parent
+                            text: browserController.privateMode ? "Private Browsing: ON" : "Private Browsing: OFF"
+                            color: browserController.privateMode ? "#4338ca" : "#111827"
+                            font.pixelSize: 12; font.weight: Font.Medium
+                        }
+                        MouseArea {
+                            anchors.fill: parent; cursorShape: Qt.PointingHandCursor
+                            onClicked: browserController.privateMode = !browserController.privateMode
+                        }
+                    }
+
+                    Column {
+                        width: parent.width
+                        spacing: 8
+                        Text { text: "Privacy & Data"; color: "#374151"; font.pixelSize: 12; font.weight: Font.Medium }
+                        Rectangle {
+                            width: parent.width; height: 30; radius: 6; color: "#ffffff"; border.width: 1; border.color: "#d1d5db"
+                            Text { anchors.centerIn: parent; text: "Clear Browsing History"; color: "#111827"; font.pixelSize: 12 }
+                            MouseArea {
+                                anchors.fill: parent; cursorShape: Qt.PointingHandCursor
+                                onClicked: browserController.clearHistory()
+                            }
+                        }
+                        Rectangle {
+                            width: parent.width; height: 30; radius: 6; color: "#ffffff"; border.width: 1; border.color: "#d1d5db"
+                            Text { anchors.centerIn: parent; text: "Clear Cookies & Cache"; color: "#dc2626"; font.pixelSize: 12 }
+                            MouseArea {
+                                anchors.fill: parent; cursorShape: Qt.PointingHandCursor
+                                onClicked: {
+                                    if (browserRoot.currentWebItem) {
+                                        browserRoot.currentWebItem.clearBrowserData()
+                                    }
+                                }
+                            }
+                        }
+                    }
+
+                    Column {
+                        width: parent.width
+                        spacing: 4
+                        Text { text: "Download Location"; color: "#374151"; font.pixelSize: 12; font.weight: Font.Medium }
+                        Text {
+                            width: parent.width
+                            text: fileIndexService.downloadsDir
+                            color: "#0078d4"
+                            font.pixelSize: 11
+                            wrapMode: Text.WrapAnywhere
                         }
                     }
                 }

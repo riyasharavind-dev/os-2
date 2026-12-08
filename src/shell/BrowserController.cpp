@@ -175,6 +175,22 @@ void BrowserController::setSearchEngine(const QString& engine) {
     emit searchEngineChanged();
 }
 
+void BrowserController::setPrivateMode(bool enabled) {
+    if (privateMode_ == enabled) {
+        return;
+    }
+    privateMode_ = enabled;
+    emit privateModeChanged();
+}
+
+void BrowserController::clearHistory() {
+    for (auto& tab : tabs_) {
+        tab.backStack.clear();
+        tab.forwardStack.clear();
+    }
+    emit activeTabChanged();
+}
+
 bool BrowserController::isDirectUrl(const QString& input) {
     const QString trimmed = input.trimmed();
     if (trimmed.isEmpty() || trimmed.contains(' ')) {
@@ -239,7 +255,7 @@ QString BrowserController::normalizeInputToUrl(const QString& input) {
                                    : QStringLiteral("https://");
         return scheme + trimmed;
     }
-    return buildSearchUrl(trimmed, QStringLiteral("duckduckgo"));
+    return buildSearchUrl(trimmed, QStringLiteral("google"));
 }
 
 int BrowserController::newTab(const QString& url) {
@@ -451,15 +467,18 @@ void BrowserController::loadUrlInTab(int tabIndex, const QString& url, bool push
         } else {
             const int httpStatus = reply->attribute(QNetworkRequest::HttpStatusCodeAttribute).toInt();
             const QByteArray data = reply->readAll();
-            const bool isDdgSearch = t.url.startsWith(QStringLiteral("https://duckduckgo.com/?q="), Qt::CaseInsensitive);
-            if (!isDdgSearch) {
+            const bool isSearchPage =
+                t.url.startsWith(QStringLiteral("https://www.google.com/search?"), Qt::CaseInsensitive) ||
+                t.url.startsWith(QStringLiteral("https://duckduckgo.com/?q="), Qt::CaseInsensitive) ||
+                t.url.startsWith(QStringLiteral("https://www.bing.com/search?"), Qt::CaseInsensitive);
+            if (!isSearchPage) {
                 t.url = reply->url().toString();
             }
             parseHtmlIntoTab(t, reply->url(), data);
-            if (isDdgSearch && (httpStatus == 202 || t.links.isEmpty())) {
+            if (isSearchPage && (httpStatus == 202 || httpStatus == 429 || t.links.isEmpty())) {
                 t.errorText = QStringLiteral(
-                    "DuckDuckGo returned HTTP %1 with no renderable results in lightweight HTTP mode. "
-                    "Install qt6-webengine-dev and qml6-module-qtwebengine-quick and rebuild for full DuckDuckGo & JavaScript rendering.")
+                    "Search engine returned HTTP %1 with no renderable results in lightweight HTTP mode. "
+                    "Install qt6-webengine-dev and qml6-module-qtwebengine-quick and rebuild for full Search & JavaScript rendering.")
                                   .arg(httpStatus);
             }
         }
@@ -547,11 +566,23 @@ void BrowserController::parseHtmlIntoTab(TabState& tab, const QUrl& baseUrl, con
 }
 
 void BrowserController::downloadUrl(const QString& url) {
-    const QString normalized = normalizeInputToUrl(url);
+    const QString trimmed = url.trimmed();
+    if (trimmed.isEmpty() || !isDirectUrl(trimmed)) {
+        return;
+    }
+    const QString normalized = normalizeInputToUrl(trimmed);
     if (normalized.isEmpty()) {
         return;
     }
-    QNetworkRequest req{QUrl{normalized}};
+    const QUrl parsed(normalized);
+    const QString host = parsed.host().toLower();
+    const QString path = parsed.path().toLower();
+    if ((host.contains(QStringLiteral("google.")) && path == QStringLiteral("/search")) ||
+        (host.contains(QStringLiteral("duckduckgo.com")) && parsed.query().contains(QStringLiteral("q="))) ||
+        (host.contains(QStringLiteral("bing.com")) && path == QStringLiteral("/search"))) {
+        return;
+    }
+    QNetworkRequest req{parsed};
     req.setRawHeader("User-Agent", "ProjectOS-Browser/1.0");
     req.setAttribute(QNetworkRequest::RedirectPolicyAttribute, QNetworkRequest::NoLessSafeRedirectPolicy);
     QNetworkReply* reply = networkManager_.get(req);
@@ -727,6 +758,17 @@ void BrowserController::updateExternalDownload(int downloadId, qint64 received, 
             d.bytesReceived = received;
             d.bytesTotal = total;
             d.progress = total > 0 ? std::clamp(static_cast<double>(received) / total, 0.0, 1.0) : 0.0;
+            emit downloadsChanged();
+            break;
+        }
+    }
+}
+
+void BrowserController::setExternalDownloadPaused(int downloadId, bool paused) {
+    for (auto& d : downloads_) {
+        if (d.id == downloadId &&
+            (d.status == QStringLiteral("downloading") || d.status == QStringLiteral("paused"))) {
+            d.status = paused ? QStringLiteral("paused") : QStringLiteral("downloading");
             emit downloadsChanged();
             break;
         }

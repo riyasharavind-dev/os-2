@@ -134,7 +134,8 @@ QVariantList FileIndexService::entriesForCategory(const QString& categoryId) con
             QDir::Dirs | QDir::Files | QDir::NoDotAndDotDot,
             QDir::DirsFirst | QDir::IgnoreCase | QDir::Name);
         for (const QFileInfo& fi : infoList) {
-            if (!fi.isDir() && fi.fileName().endsWith(QStringLiteral(".part"), Qt::CaseInsensitive)) {
+            if (!fi.isDir() && (fi.fileName().endsWith(QStringLiteral(".part"), Qt::CaseInsensitive) ||
+                                fi.fileName().endsWith(QStringLiteral(".crdownload"), Qt::CaseInsensitive))) {
                 continue;
             }
             QVariantMap item;
@@ -184,7 +185,8 @@ QVariantList FileIndexService::entriesForCategory(const QString& categoryId) con
                 }
                 continue;
             }
-            if (fi.fileName().endsWith(QStringLiteral(".part"), Qt::CaseInsensitive)) {
+            if (fi.fileName().endsWith(QStringLiteral(".part"), Qt::CaseInsensitive) ||
+                fi.fileName().endsWith(QStringLiteral(".crdownload"), Qt::CaseInsensitive)) {
                 continue;
             }
             if (categorizeFile(fi) != categoryId) {
