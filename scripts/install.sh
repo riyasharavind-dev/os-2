@@ -58,7 +58,7 @@ if [[ -f /usr/local/bin/os-apply-update ]]; then
     fi
 fi
 POWER_SUDOERS="/etc/sudoers.d/os-power"
-printf '%%sudo ALL=(root) NOPASSWD: /bin/systemctl reboot, /bin/systemctl poweroff, /bin/systemctl suspend\n' > "${POWER_SUDOERS}"
+printf '%%sudo ALL=(root) NOPASSWD: /usr/bin/systemctl reboot, /usr/bin/systemctl poweroff, /usr/bin/systemctl suspend, /bin/systemctl reboot, /bin/systemctl poweroff, /bin/systemctl suspend\n' > "${POWER_SUDOERS}"
 chmod 0440 "${POWER_SUDOERS}"
 if command -v visudo >/dev/null 2>&1; then
     visudo -cf "${POWER_SUDOERS}" >/dev/null

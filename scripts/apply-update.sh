@@ -40,6 +40,10 @@ mkdir -p /usr/share/plymouth/themes/os-minimal
 cmake --install "${SRC_DIR}/build"
 sync
 
+POWER_SUDOERS="/etc/sudoers.d/os-power"
+printf '%%sudo ALL=(root) NOPASSWD: /usr/bin/systemctl reboot, /usr/bin/systemctl poweroff, /usr/bin/systemctl suspend, /bin/systemctl reboot, /bin/systemctl poweroff, /bin/systemctl suspend\n' > "${POWER_SUDOERS}"
+chmod 0440 "${POWER_SUDOERS}"
+
 if ! head -c 4 /usr/local/bin/os-shell | grep -q $'\x7fELF'; then
     echo "Error: Installed binary verification failed." >&2
     exit 1
