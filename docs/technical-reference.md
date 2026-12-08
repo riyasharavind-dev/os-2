@@ -43,6 +43,7 @@ D:\os-dev/
 | `appRegistry` | `os::shell::AppRegistry` | Dynamic `.desktop` app discovery (`QFileSystemWatcher`) and launching |
 | `searchService` | `os::shell::SearchService` | Modular `ISearchProvider` query engine (apps) |
 | `storageMonitor` | `os::shell::StorageMonitor` | Block/mounted storage monitoring, partition/USB capacity, and `ejectVolume()` |
+| `batteryMonitor` | `os::shell::BatteryMonitor` | Real `/sys/class/power_supply` battery percentage, status, and hardware telemetry |
 | `filesController` | `os::shell::FilesController` | File Manager navigation, search, sort, selection, trash, and file operations |
 | `notificationManager` | `os::shell::NotificationManager` | Island preview queue + Notification Center history + action navigation |
 | `userAccounts` | `os::shell::UserAccounts` | Local user discovery (`/etc/passwd`) and avatar resolution |

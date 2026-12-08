@@ -5,6 +5,9 @@ All notable changes to **Project OS (`os-2`)** are documented in this file.
 ## [Unreleased]
 
 ### Added
+- **Unified Bottom Control Panel & Battery Integration**:
+  - Merged Top and Bottom Control Bars into a single edge-aligned bottom taskbar (`ControlBar.qml`, `DesktopScreen.qml`) with Launcher + running apps on the left and Control Center on the right (Search removed from Control Center).
+  - Added `BatteryMonitor` (`src/shell/BatteryMonitor.{hpp,cpp}`) reading `/sys/class/power_supply`, circular battery ring + external percentage in the bottom panel, **Settings → Battery** (`SettingsWindow.qml`), and `battery_monitor_test` (`CTest`).
 - **Complete File Manager (`File Manager`)**:
   - Renamed *Files* to **File Manager** across `config/applications/os-files.desktop`, `FilesWindow.qml`, `DesktopScreen.qml`, and `FilesController.cpp`.
   - Added **Trash** and **Storage / Devices** sidebar support, Back/Forward/Up, editable Address bar, Search, Grid/List view switch, Sort options (Name/Size/Date/Type), folder & file-type icons, multi-file selection, drag-and-drop moves, right-click context menu, New Folder, Rename, Copy/Cut/Paste, Move, Trash/Restore, Properties, Open With, and Safe USB Eject (`StorageMonitor::ejectVolume`).

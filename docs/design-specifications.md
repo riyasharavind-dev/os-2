@@ -21,10 +21,11 @@ This document captures the UI and interaction design of Project OS components al
   - User avatar/monogram, password-only unlock via `--auth-fd`, and Switch User picker.
   - Bottom-left Notification button + privacy-aware drawer and Power button (Sleep, Restart, Shut Down with confirmation dialog).
 
-## 4. Desktop Environment & Control Bars (`Implemented`)
-- **Desktop (`qml/desktop/DesktopScreen.qml`)**: Aspect-fitted configurable wallpaper (`WallpaperManager`), desktop icons (`Files`, `Settings`), context menu (`ContextMenu.qml`), and window host.
-- **Top Control Bar (`qml/desktop/ControlBar.qml`)**: System status controls (Wi-Fi/network, volume, battery if available, Notification Center toggle, Date/Time, User Menu).
-- **Bottom Control Bar (`qml/desktop/BottomControlBar.qml`)**: Centered pill containing the Launcher button (`LauncherButton.qml`) and currently running/minimized application icons with active indicators and focus/restore behavior.
+## 4. Desktop Environment & Unified Bottom Control Panel (`Implemented`)
+- **Desktop (`qml/desktop/DesktopScreen.qml`)**: Aspect-fitted configurable wallpaper (`WallpaperManager`), desktop icons (`File Manager`, `Settings`), context menu (`ContextMenu.qml`), and window host.
+- **Unified Bottom Control Panel (`qml/desktop/ControlBar.qml`)**: Edge-aligned bottom taskbar spanning the desktop width (`height: 44px`, zero bottom gap):
+  - **Left**: Launcher button (`appMenuOpen` toggle) + divider + running/minimized application icons with active indicators.
+  - **Right (Control Center)**: Wi-Fi, Settings/Controls, **Circular Battery Indicator** (ring arc + external percentage text from `BatteryMonitor`, handling charging/discharging/full/unavailable), Notification Center bell, and Date/Time. Search has been removed from the Control Center.
 
 ## 5. Full-Screen Launcher & Universal Search (`Implemented` / `Partially Implemented`)
 - **Launcher (`qml/desktop/AppMenu.qml`)**: Full-screen translucent overlay driven dynamically by `AppRegistry` (`.desktop` discovery). Hides the Launcher icon while open, and includes User/Power controls.

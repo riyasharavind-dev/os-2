@@ -2,6 +2,8 @@ add_executable(os-shell
     main.cpp
     AppRegistry.cpp
     AppRegistry.hpp
+    BatteryMonitor.cpp
+    BatteryMonitor.hpp
     BiometricAuthManager.cpp
     BiometricAuthManager.hpp
     FilesController.cpp
@@ -114,3 +116,22 @@ target_link_libraries(os-files-controller-test
 )
 
 add_test(NAME files_controller_test COMMAND os-files-controller-test)
+
+add_executable(os-battery-monitor-test
+    tests/test_battery_monitor.cpp
+    BatteryMonitor.cpp
+    BatteryMonitor.hpp
+)
+
+target_include_directories(os-battery-monitor-test
+    PRIVATE
+        ${CMAKE_CURRENT_SOURCE_DIR}
+        ${CMAKE_SOURCE_DIR}/include
+)
+
+target_link_libraries(os-battery-monitor-test
+    PRIVATE
+        Qt6::Core
+)
+
+add_test(NAME battery_monitor_test COMMAND os-battery-monitor-test)

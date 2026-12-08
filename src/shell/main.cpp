@@ -1,5 +1,6 @@
 #include "AppRegistry.hpp"
 #include "AuthIpc.hpp"
+#include "BatteryMonitor.hpp"
 #include "BiometricAuthManager.hpp"
 #include "FilesController.hpp"
 #include "LockScreenSettings.hpp"
@@ -87,6 +88,7 @@ int runUiProcess(int argc,
     os::shell::AppRegistry appRegistry;
     os::shell::SearchService searchService(&appRegistry);
     os::shell::StorageMonitor storageMonitor;
+    os::shell::BatteryMonitor batteryMonitor;
     os::shell::FilesController filesController(&storageMonitor);
     os::shell::NotificationManager notificationManager;
     os::shell::UserAccounts userAccounts;
@@ -127,6 +129,7 @@ int runUiProcess(int argc,
     engine.rootContext()->setContextProperty("appRegistry", &appRegistry);
     engine.rootContext()->setContextProperty("searchService", &searchService);
     engine.rootContext()->setContextProperty("storageMonitor", &storageMonitor);
+    engine.rootContext()->setContextProperty("batteryMonitor", &batteryMonitor);
     engine.rootContext()->setContextProperty("filesController", &filesController);
     engine.rootContext()->setContextProperty("notificationManager", &notificationManager);
     engine.rootContext()->setContextProperty("userAccounts", &userAccounts);

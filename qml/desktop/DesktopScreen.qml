@@ -265,15 +265,15 @@ Rectangle {
         }
     }
 
-    // Application windows workspace between Top Control Bar and Bottom Control Bar
+    // Application windows workspace (top clearance for Dynamic Island, bottom clearance for unified Control Panel)
     Item {
         id: windowLayer
         anchors.top: parent.top
         anchors.bottom: parent.bottom
         anchors.left: parent.left
         anchors.right: parent.right
-        anchors.topMargin: 56
-        anchors.bottomMargin: 60
+        anchors.topMargin: 52
+        anchors.bottomMargin: 44
         z: 5
     }
 
@@ -408,40 +408,17 @@ Rectangle {
         }
     }
 
-    // Top System Control Bar (moved to top-right, alongside top-center Island)
+    // Unified edge-aligned Bottom Control Panel (Launcher + Running Apps + System Controls)
     ControlBar {
         id: controlBar
         z: 950
         visible: !desktopRoot.appMenuOpen
-        anchors.top: parent.top
+        anchors.left: parent.left
         anchors.right: parent.right
-        anchors.topMargin: 12
-        anchors.rightMargin: 18
-        hasUnreadNotifications: notificationManager.unreadCount > 0
-        onSearchClicked: {
-            desktopRoot.contextMenuOpen = false
-            desktopRoot.notificationCenterOpen = false
-            appRegistry.refresh()
-            desktopRoot.appMenuOpen = true
-        }
-        onControlsClicked: desktopRoot.openSettingsWindow("update")
-        onBellClicked: {
-            desktopRoot.contextMenuOpen = false
-            desktopRoot.appMenuOpen = false
-            desktopRoot.notificationCenterOpen = !desktopRoot.notificationCenterOpen
-        }
-    }
-
-    // Bottom Control Bar (Launcher + Running Applications)
-    BottomControlBar {
-        id: bottomControlBar
-        z: 950
-        visible: !desktopRoot.appMenuOpen
+        anchors.bottom: parent.bottom
         launcherActive: desktopRoot.appMenuOpen
         runningWindows: desktopRoot.runningWindows
-        anchors.bottom: parent.bottom
-        anchors.horizontalCenter: parent.horizontalCenter
-        anchors.bottomMargin: 14
+        hasUnreadNotifications: notificationManager.unreadCount > 0
         onLauncherClicked: {
             desktopRoot.contextMenuOpen = false
             desktopRoot.notificationCenterOpen = false
@@ -452,6 +429,13 @@ Rectangle {
         }
         onWindowClicked: function(windowId) {
             desktopRoot.toggleOrFocusWindow(windowId)
+        }
+        onControlsClicked: desktopRoot.openSettingsWindow("update")
+        onBatteryClicked: desktopRoot.openSettingsWindow("battery")
+        onBellClicked: {
+            desktopRoot.contextMenuOpen = false
+            desktopRoot.appMenuOpen = false
+            desktopRoot.notificationCenterOpen = !desktopRoot.notificationCenterOpen
         }
     }
 
@@ -469,7 +453,7 @@ Rectangle {
         target: notificationManager
         function onNavigateRequested(actionType, actionTarget) {
             if (actionType === "settings") {
-                var validSettings = ["display", "appearance", "lockscreen", "power", "system", "update"]
+                var validSettings = ["display", "appearance", "lockscreen", "security", "battery", "power", "system", "update"]
                 if (validSettings.indexOf(actionTarget) !== -1) {
                     desktopRoot.openSettingsWindow(actionTarget)
                     desktopRoot.notificationCenterOpen = false

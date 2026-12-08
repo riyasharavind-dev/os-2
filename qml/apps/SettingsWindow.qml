@@ -19,6 +19,7 @@ Screen {
         { id: "appearance", label: "Appearance" },
         { id: "lockscreen", label: "Lock Screen" },
         { id: "security",   label: "Security & Privacy" },
+        { id: "battery",    label: "Battery" },
         { id: "power",      label: "Power" },
         { id: "system",     label: "System" },
         { id: "update",     label: "Update" }
@@ -933,6 +934,183 @@ Screen {
                                         elide: Text.ElideRight
                                     }
                                 }
+                            }
+                        }
+                    }
+                }
+            }
+
+            // Battery Page
+            Flickable {
+                visible: settingsRoot.activeSection === "battery"
+                anchors.fill: parent
+                anchors.margins: 24
+                contentWidth: width
+                contentHeight: batCol.implicitHeight + 20
+                clip: true
+
+                onVisibleChanged: {
+                    if (visible) {
+                        batteryMonitor.refresh()
+                    }
+                }
+
+                Column {
+                    id: batCol
+                    width: parent.width
+                    spacing: 16
+
+                    Text {
+                        text: "Battery"
+                        color: "#0f172a"
+                        font.pixelSize: 18
+                        font.weight: Font.DemiBold
+                    }
+
+                    // Battery Status Card
+                    Rectangle {
+                        width: parent.width
+                        height: batStatusRow.implicitHeight + 28
+                        radius: 12
+                        color: "#f8fafc"
+                        border.width: 1
+                        border.color: "#e2e8f0"
+
+                        Row {
+                            id: batStatusRow
+                            anchors.verticalCenter: parent.verticalCenter
+                            anchors.left: parent.left
+                            anchors.right: parent.right
+                            anchors.margins: 16
+                            spacing: 16
+
+                            Canvas {
+                                width: 42
+                                height: 42
+                                anchors.verticalCenter: parent.verticalCenter
+                                antialiasing: true
+
+                                readonly property bool avail: batteryMonitor.available
+                                readonly property int pct: batteryMonitor.percentage
+                                readonly property bool chg: batteryMonitor.charging
+                                readonly property bool isFull: batteryMonitor.full
+
+                                onAvailChanged: requestPaint()
+                                onPctChanged: requestPaint()
+                                onChgChanged: requestPaint()
+                                onIsFullChanged: requestPaint()
+                                Component.onCompleted: requestPaint()
+
+                                onPaint: {
+                                    var ctx = getContext("2d")
+                                    ctx.reset()
+                                    var cx = 21
+                                    var cy = 21
+                                    var r = 16
+                                    ctx.strokeStyle = "#cbd5e1"
+                                    ctx.lineWidth = 4
+                                    ctx.lineCap = "round"
+                                    ctx.beginPath()
+                                    ctx.arc(cx, cy, r, 0, Math.PI * 2, false)
+                                    ctx.stroke()
+
+                                    if (avail && pct > 0) {
+                                        ctx.strokeStyle = (chg || isFull) ? "#16a34a" : (pct <= 15 ? "#dc2626" : "#2563eb")
+                                        ctx.beginPath()
+                                        var start = -Math.PI / 2
+                                        ctx.arc(cx, cy, r, start, start + Math.PI * 2 * (pct / 100.0), false)
+                                        ctx.stroke()
+                                    }
+                                }
+                            }
+
+                            Column {
+                                anchors.verticalCenter: parent.verticalCenter
+                                width: parent.width - 60
+                                spacing: 4
+
+                                Text {
+                                    text: batteryMonitor.available
+                                          ? (batteryMonitor.percentage + "% — " + batteryMonitor.status)
+                                          : "No Battery Detected"
+                                    color: "#0f172a"
+                                    font.pixelSize: 16
+                                    font.weight: Font.DemiBold
+                                }
+
+                                Text {
+                                    width: parent.width
+                                    wrapMode: Text.WordWrap
+                                    text: batteryMonitor.available
+                                          ? "Telemetry read directly from Linux power supply (/sys/class/power_supply)."
+                                          : "This device is running on AC / virtualized power without a hardware battery."
+                                    color: "#64748b"
+                                    font.pixelSize: 12
+                                }
+                            }
+                        }
+                    }
+
+                    // Hardware Telemetry (shown only when supported/exposed by hardware)
+                    Rectangle {
+                        visible: batteryMonitor.available
+                        width: parent.width
+                        height: batDetailsCol.implicitHeight + 28
+                        radius: 12
+                        color: "#f8fafc"
+                        border.width: 1
+                        border.color: "#e2e8f0"
+
+                        Column {
+                            id: batDetailsCol
+                            anchors.left: parent.left
+                            anchors.right: parent.right
+                            anchors.top: parent.top
+                            anchors.margins: 16
+                            spacing: 8
+
+                            Text {
+                                text: "Hardware Details"
+                                color: "#0f172a"
+                                font.pixelSize: 14
+                                font.weight: Font.DemiBold
+                            }
+
+                            Row {
+                                visible: batteryMonitor.manufacturer.length > 0
+                                width: parent.width
+                                Text { width: 150; text: "Manufacturer"; color: "#64748b"; font.pixelSize: 12 }
+                                Text { text: batteryMonitor.manufacturer; color: "#0f172a"; font.pixelSize: 12 }
+                            }
+                            Row {
+                                visible: batteryMonitor.modelName.length > 0
+                                width: parent.width
+                                Text { width: 150; text: "Model"; color: "#64748b"; font.pixelSize: 12 }
+                                Text { text: batteryMonitor.modelName; color: "#0f172a"; font.pixelSize: 12 }
+                            }
+                            Row {
+                                visible: batteryMonitor.technology.length > 0
+                                width: parent.width
+                                Text { width: 150; text: "Technology"; color: "#64748b"; font.pixelSize: 12 }
+                                Text { text: batteryMonitor.technology; color: "#0f172a"; font.pixelSize: 12 }
+                            }
+                            Row {
+                                visible: batteryMonitor.healthSummary.length > 0
+                                width: parent.width
+                                Text { width: 150; text: "Battery Health"; color: "#64748b"; font.pixelSize: 12 }
+                                Text { text: batteryMonitor.healthSummary; color: "#0f172a"; font.pixelSize: 12 }
+                            }
+                            Row {
+                                visible: batteryMonitor.powerDrawText.length > 0
+                                width: parent.width
+                                Text { width: 150; text: "Power Draw"; color: "#64748b"; font.pixelSize: 12 }
+                                Text { text: batteryMonitor.powerDrawText; color: "#0f172a"; font.pixelSize: 12 }
+                            }
+                            Row {
+                                visible: batteryMonitor.cycleCount >= 0
+                                width: parent.width
+                                Text { width: 150; text: "Cycle Count"; color: "#64748b"; font.pixelSize: 12 }
+                                Text { text: String(batteryMonitor.cycleCount); color: "#0f172a"; font.pixelSize: 12 }
                             }
                         }
                     }
