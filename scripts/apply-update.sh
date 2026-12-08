@@ -82,14 +82,14 @@ if [[ ! -d "${SRC_DIR}/.git" ]]; then
     rm -rf "${SRC_DIR}"
     git clone --branch main --single-branch "${REPO_URL}" "${SRC_DIR}"
 else
-    git -C "${SRC_DIR}" checkout -- scripts/*.sh 2>/dev/null || true
-    git -C "${SRC_DIR}" fetch origin main
-    git -C "${SRC_DIR}" reset --hard origin/main
+    git -c safe.directory="${SRC_DIR}" -C "${SRC_DIR}" checkout -- scripts/*.sh 2>/dev/null || true
+    git -c safe.directory="${SRC_DIR}" -C "${SRC_DIR}" fetch origin main
+    git -c safe.directory="${SRC_DIR}" -C "${SRC_DIR}" reset --hard origin/main
 fi
 chmod +x "${SRC_DIR}/scripts/"*.sh 2>/dev/null || true
 
 echo "[STAGE:35] Verifying update package and compatibility..."
-NEW_COMMIT="$(git -C "${SRC_DIR}" rev-parse --verify HEAD)"
+NEW_COMMIT="$(git -c safe.directory="${SRC_DIR}" -C "${SRC_DIR}" rev-parse --verify HEAD)"
 if [[ -z "${NEW_COMMIT}" ]]; then
     echo "Error: Unable to resolve downloaded commit SHA." >&2
     exit 1
@@ -100,7 +100,7 @@ if [[ -n "${OS_UPDATE_EXPECTED_COMMIT:-}" ]] && [[ "${NEW_COMMIT}" != "${OS_UPDA
     exit 1
 fi
 
-git -C "${SRC_DIR}" fsck --connectivity-only --no-progress
+git -c safe.directory="${SRC_DIR}" -C "${SRC_DIR}" fsck --connectivity-only --no-progress
 
 REQUIRED_SRC_FILES=(
     "${SRC_DIR}/CMakeLists.txt"
@@ -130,7 +130,11 @@ fi
 
 echo "[STAGE:50] Building and verifying OS components..."
 touch "${SRC_DIR}/src/shell/shell.qrc" "${SRC_DIR}/src/probe/probe.qrc"
-cmake -S "${SRC_DIR}" -B "${SRC_DIR}/build" "${GENERATOR_ARG[@]}" -DCMAKE_BUILD_TYPE=Release
+if ! cmake -S "${SRC_DIR}" -B "${SRC_DIR}/build" "${GENERATOR_ARG[@]}" -DCMAKE_BUILD_TYPE=Release; then
+    echo "[OS-UPDATE] Retrying CMake configure with a clean build directory..."
+    rm -rf "${SRC_DIR}/build"
+    cmake -S "${SRC_DIR}" -B "${SRC_DIR}/build" "${GENERATOR_ARG[@]}" -DCMAKE_BUILD_TYPE=Release
+fi
 cmake --build "${SRC_DIR}/build" --parallel
 
 if command -v ctest >/dev/null 2>&1; then
@@ -247,7 +251,7 @@ if [[ -f /run/reboot-required ]]; then
 elif [[ -z "${OLD_COMMIT}" ]] || [[ "${OLD_COMMIT}" == "${NEW_COMMIT}" ]]; then
     REBOOT_REQUIRED=1
 else
-    CHANGED_FILES="$(git -C "${SRC_DIR}" diff --name-only "${OLD_COMMIT}" "${NEW_COMMIT}" || true)"
+    CHANGED_FILES="$(git -c safe.directory="${SRC_DIR}" -C "${SRC_DIR}" diff --name-only "${OLD_COMMIT}" "${NEW_COMMIT}" || true)"
     if echo "${CHANGED_FILES}" | grep -qE '^(src/|qml/|systemd/|initramfs/|plymouth/|config/|CMakeLists\.txt|scripts/(apply-update|install|setup-boot-splash|enable-boot-renderer)\.sh)'; then
         REBOOT_REQUIRED=1
     fi

@@ -366,6 +366,10 @@ void UpdateChecker::processInstallLine(const QString& rawLine) {
         return;
     }
 
+    if (line.startsWith(QStringLiteral("[OS-UPDATE]"))) {
+        return;
+    }
+
     lastInstallErrorLine_ = line;
 }
 
@@ -391,7 +395,7 @@ void UpdateChecker::handleInstallFinished(int exitCode, QProcess::ExitStatus exi
                             ? QStringLiteral("Update failed (exit %1). Previous OS version preserved. Logs: %2")
                                   .arg(exitCode)
                                   .arg(logFilePath())
-                            : QStringLiteral("Update failed (exit %1): %2 (Logs: %3)")
+                            : QStringLiteral("Update failed (exit %1): %2 — Logs: %3")
                                   .arg(exitCode)
                                   .arg(lastInstallErrorLine_, logFilePath());
         updateStageText_ = QStringLiteral("Update failed. Previous OS preserved.");
