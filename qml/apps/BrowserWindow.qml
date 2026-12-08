@@ -193,7 +193,6 @@ Screen {
                     height: 32
                     placeholderText: "Search with " + browserController.searchEngine + " or enter URL"
                     placeholderTextColor: "#9ca3af"
-                    text: browserRoot.activeUrl
                     color: "#111827"
                     font.pixelSize: 13
                     leftPadding: 12
@@ -207,6 +206,15 @@ Screen {
                     }
                     Keys.onReturnPressed: browserRoot.navigateActive(text)
                     Keys.onEnterPressed: browserRoot.navigateActive(text)
+
+                    Connections {
+                        target: browserRoot
+                        function onActiveUrlChanged() {
+                            if (!urlField.activeFocus) {
+                                urlField.text = browserRoot.activeUrl
+                            }
+                        }
+                    }
                 }
 
                 // Configurable Search Engine Switcher (DuckDuckGo / Google / Bing)

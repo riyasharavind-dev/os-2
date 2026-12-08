@@ -169,6 +169,7 @@ target_include_directories(os-browser-and-index-test
 
 target_link_libraries(os-browser-and-index-test
     PRIVATE
+        os_common
         Qt6::Core
         Qt6::Gui
         Qt6::Network

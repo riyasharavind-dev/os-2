@@ -76,7 +76,8 @@ int runUiProcess(int argc,
 
 #if defined(OS_HAS_WEBENGINE) && OS_HAS_WEBENGINE
     if (!qEnvironmentVariableIsSet("QTWEBENGINE_CHROMIUM_FLAGS")) {
-        qputenv("QTWEBENGINE_CHROMIUM_FLAGS", "--no-sandbox --disable-gpu-sandbox");
+        qputenv("QTWEBENGINE_CHROMIUM_FLAGS",
+                "--no-sandbox --disable-gpu-sandbox --disable-dev-shm-usage");
     }
     QtWebEngineQuick::initialize();
 #endif

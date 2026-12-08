@@ -78,6 +78,7 @@ public:
                                                const QString& targetPath);
     Q_INVOKABLE void updateExternalDownload(int downloadId, qint64 received, qint64 total);
     Q_INVOKABLE void finishExternalDownload(int downloadId, bool success, const QString& errorText);
+    Q_INVOKABLE void logWebEngineError(const QString& source, const QString& message) const;
 
     static bool isDirectUrl(const QString& input);
     static QString buildSearchUrl(const QString& query,

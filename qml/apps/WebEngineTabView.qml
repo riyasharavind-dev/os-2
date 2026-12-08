@@ -46,10 +46,26 @@ Item {
         anchors.fill: parent
         settings.javascriptEnabled: true
         settings.localStorageEnabled: true
+        settings.dnsPrefetchEnabled: true
         settings.fullScreenSupportEnabled: false
+
+        Component.onCompleted: {
+            profile.httpUserAgent = "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0.0.0 Safari/537.36"
+            profile.persistentCookiesPolicy = WebEngineProfile.AllowPersistentCookies
+        }
 
         onUrlChanged: weRoot.currentUrl = url.toString()
         onTitleChanged: weRoot.currentTitle = title.length > 0 ? title : url.toString()
+        onJavaScriptConsoleMessage: function(level, message, lineNumber, sourceID) {
+            if (level >= WebEngineView.WarningMessageLevel) {
+                browserController.logWebEngineError(sourceID + ":" + lineNumber, message)
+            }
+        }
+        onCertificateError: function(error) {
+            error.rejectCertificate()
+            weRoot.errorText = "SSL Certificate Error: " + error.description
+            browserController.logWebEngineError("SSL", error.description)
+        }
         onLoadingChanged: function(loadRequest) {
             weRoot.loading = (loadRequest.status === WebEngineView.LoadStartedStatus)
             if (loadRequest.status === WebEngineView.LoadFailedStatus) {

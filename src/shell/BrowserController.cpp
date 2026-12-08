@@ -1,6 +1,7 @@
 #include "BrowserController.hpp"
 #include "FileIndexService.hpp"
 #include "FilesController.hpp"
+#include "os/common/Logger.hpp"
 
 #include <QDir>
 #include <QFile>
@@ -448,11 +449,19 @@ void BrowserController::loadUrlInTab(int tabIndex, const QString& url, bool push
             t.textContent.clear();
             t.links.clear();
         } else {
+            const int httpStatus = reply->attribute(QNetworkRequest::HttpStatusCodeAttribute).toInt();
             const QByteArray data = reply->readAll();
-            if (!t.url.startsWith(QStringLiteral("https://duckduckgo.com/?q="), Qt::CaseInsensitive)) {
+            const bool isDdgSearch = t.url.startsWith(QStringLiteral("https://duckduckgo.com/?q="), Qt::CaseInsensitive);
+            if (!isDdgSearch) {
                 t.url = reply->url().toString();
             }
             parseHtmlIntoTab(t, reply->url(), data);
+            if (isDdgSearch && (httpStatus == 202 || t.links.isEmpty())) {
+                t.errorText = QStringLiteral(
+                    "DuckDuckGo returned HTTP %1 with no renderable results in lightweight HTTP mode. "
+                    "Install qt6-webengine-dev and qml6-module-qtwebengine-quick and rebuild for full DuckDuckGo & JavaScript rendering.")
+                                  .arg(httpStatus);
+            }
         }
         emit tabsChanged();
         emit activeTabChanged();
@@ -741,6 +750,10 @@ void BrowserController::finishExternalDownload(int downloadId, bool success, con
             break;
         }
     }
+}
+
+void BrowserController::logWebEngineError(const QString& source, const QString& message) const {
+    common::Logger::warn("BrowserWebEngine", source.toStdString() + ": " + message.toStdString());
 }
 
 } // namespace os::shell

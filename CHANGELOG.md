@@ -11,7 +11,7 @@ All notable changes to **Project OS (`os-2`)** are documented in this file.
 ### Added
 - **Qt WebEngine & DuckDuckGo Search Integration in Browser**:
   - Added optional `Qt6::WebEngineQuick` detection (`OS_HAS_WEBENGINE`) in `CMakeLists.txt`, `main.cpp` (`QtWebEngineQuick::initialize()`), and `WebEngineTabView.qml` for full HTML5/CSS/JS/HTTPS rendering and `WebEngineDownloadRequest` streaming into XDG `Downloads`.
-  - Added clean `isDirectUrl()` vs `buildSearchUrl()` separation with DuckDuckGo default search (configurable for Google and Bing) and special-character encoding in `BrowserController`, removing Wikipedia OpenSearch fallback and rendering real web search results (title, URL, description).
+  - Added clean `isDirectUrl()` vs `buildSearchUrl()` separation with DuckDuckGo default search (configurable for Google and Bing) and special-character encoding in `BrowserController`, WebEngine JS console & SSL error logging, `AllowPersistentCookies`, `--disable-dev-shm-usage`, and clean `urlField` focus handling.
 - **Native OS Browser & Centralized File Categorization**:
   - Added `BrowserController` (`src/shell/BrowserController.{hpp,cpp}`), `BrowserWindow.qml`, and `config/applications/os-browser.desktop` with multi-tab browsing, URL/search navigation, and streaming downloads into XDG `Downloads` (`.part` staging, unique filenames, no auto-execution).
   - Added `FileIndexService` (`src/shell/FileIndexService.{hpp,cpp}`) integrated with `FilesController` so files downloaded once into `Downloads` appear in **Videos**, **Music**, **Documents**, and **Pictures** without physical duplication.

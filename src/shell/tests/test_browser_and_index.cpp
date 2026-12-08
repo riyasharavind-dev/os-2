@@ -128,6 +128,10 @@ int main(int argc, char** argv) {
     CHECK(browser.resolveNavigationTarget(QStringLiteral("linux kernel")) == QStringLiteral("https://www.google.com/search?q=linux%20kernel"));
     browser.setSearchEngine(QStringLiteral("duckduckgo"));
     CHECK(browser.searchEngine() == QStringLiteral("duckduckgo"));
+    CHECK(browser.resolveNavigationTarget(QStringLiteral("youtube")) == QStringLiteral("https://duckduckgo.com/?q=youtube"));
+    CHECK(browser.resolveNavigationTarget(QStringLiteral("best laptops")) == QStringLiteral("https://duckduckgo.com/?q=best%20laptops"));
+    CHECK(browser.resolveNavigationTarget(QStringLiteral("https://www.youtube.com")) == QStringLiteral("https://www.youtube.com"));
+    CHECK(browser.resolveNavigationTarget(QStringLiteral("https://example.com")) == QStringLiteral("https://example.com"));
     CHECK(browser.resolveNavigationTarget(QStringLiteral("linux kernel")) == QStringLiteral("https://duckduckgo.com/?q=linux%20kernel"));
     CHECK(!browser.resolveNavigationTarget(QStringLiteral("linux kernel")).contains(QStringLiteral("wikipedia.org/w/api.php")));
 
