@@ -227,7 +227,7 @@ Rectangle {
         id: filesDesktopIcon
         x: 24
         y: 62
-        label: "Files"
+        label: "File Manager"
         iconType: "folder"
         sizeMode: desktopRoot.iconViewMode
         selected: desktopRoot.filesIconSelected

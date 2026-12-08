@@ -5,6 +5,10 @@ All notable changes to **Project OS (`os-2`)** are documented in this file.
 ## [Unreleased]
 
 ### Added
+- **Complete File Manager (`File Manager`)**:
+  - Renamed *Files* to **File Manager** across `config/applications/os-files.desktop`, `FilesWindow.qml`, `DesktopScreen.qml`, and `FilesController.cpp`.
+  - Added **Trash** and **Storage / Devices** sidebar support, Back/Forward/Up, editable Address bar, Search, Grid/List view switch, Sort options (Name/Size/Date/Type), folder & file-type icons, multi-file selection, drag-and-drop moves, right-click context menu, New Folder, Rename, Copy/Cut/Paste, Move, Trash/Restore, Properties, Open With, and Safe USB Eject (`StorageMonitor::ejectVolume`).
+  - Added `files_controller_test` (`src/shell/tests/test_files_controller.cpp`) and updated engineering docs.
 - **Face Unlock and Security & Privacy System**:
   - `BiometricAuthManager` (`src/shell/BiometricAuthManager.{hpp,cpp}`) with Linux V4L2 camera detection, physical privacy shutter / dark-frame handling, local face detection & temporal liveness checks, `0600` SHA-256 protected templates (`~/.local/share/os-biometrics/`), 5-attempt lockout protection, and security activity logging.
   - `PamAuthenticator::verifyAccount()` (`pam_acct_mgmt`) and `--auth-fd` `\x01BIO:` supervisor verification in `main.cpp` and `ShellController::completeBiometricUnlock()`.

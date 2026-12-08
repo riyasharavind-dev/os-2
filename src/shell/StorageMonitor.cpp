@@ -3,9 +3,13 @@
 #include <QDir>
 #include <QFile>
 #include <QFileInfo>
+#include <QProcess>
 #include <QSet>
+#include <QStandardPaths>
 #include <QStorageInfo>
 #include <QVariantMap>
+
+#include <unistd.h>
 
 namespace os::shell {
 
@@ -64,12 +68,11 @@ bool checkRemovableDevice(const QByteArray& deviceBytes, const QString& rootPath
         rootPath.startsWith(QStringLiteral("/run/media/"))) {
         return true;
     }
-    QString dev = QString::fromUtf8(deviceBytes);
+    const QString dev = QString::fromUtf8(deviceBytes);
     if (!dev.startsWith(QStringLiteral("/dev/"))) {
         return false;
     }
     QString base = QFileInfo(dev).fileName();
-    // Strip trailing partition digits (e.g. sda1 -> sda)
     while (!base.isEmpty() && base.back().isDigit()) {
         base.chop(1);
     }
@@ -99,7 +102,7 @@ QString friendlyVolumeName(const QStorageInfo& vol, bool removable) {
     if (!folderName.isEmpty()) {
         return folderName;
     }
-    return removable ? QStringLiteral("Removable Drive") : QStringLiteral("Local Volume");
+    return removable ? QStringLiteral("USB Drive") : QStringLiteral("Local Partition");
 }
 
 } // namespace
@@ -155,6 +158,7 @@ void StorageMonitor::refresh() {
         QVariantMap item;
         item.insert(QStringLiteral("label"), friendlyVolumeName(vol, removable));
         item.insert(QStringLiteral("rootPath"), rootPath);
+        item.insert(QStringLiteral("devicePath"), QString::fromUtf8(vol.device()));
         item.insert(QStringLiteral("fileSystem"), fsType);
         item.insert(QStringLiteral("totalText"), formatBytes(totalBytes));
         item.insert(QStringLiteral("usedText"), formatBytes(usedBytes));
@@ -168,6 +172,57 @@ void StorageMonitor::refresh() {
         volumes_ = nextVolumes;
         emit volumesChanged();
     }
+}
+
+bool StorageMonitor::ejectVolume(const QString& rootPath) {
+    lastError_.clear();
+    lastStatus_.clear();
+
+    if (rootPath.isEmpty() || rootPath == QStringLiteral("/")) {
+        lastError_ = QStringLiteral("System root partition cannot be ejected.");
+        emit operationStatusChanged();
+        return false;
+    }
+
+    QStorageInfo targetInfo(rootPath);
+    if (!targetInfo.isValid() || !targetInfo.isReady()) {
+        lastError_ = QStringLiteral("Device is unavailable or already ejected.");
+        emit operationStatusChanged();
+        refresh();
+        return false;
+    }
+
+    const QString devPath = QString::fromUtf8(targetInfo.device());
+    ::sync();
+
+    // Prefer udisksctl for unprivileged safe unmount + power-off when available
+    const QString udisksctl = QStandardPaths::findExecutable(QStringLiteral("udisksctl"));
+    if (!udisksctl.isEmpty() && devPath.startsWith(QStringLiteral("/dev/"))) {
+        QProcess proc;
+        proc.start(udisksctl, {QStringLiteral("unmount"), QStringLiteral("-b"), devPath});
+        if (proc.waitForFinished(8000) && proc.exitCode() == 0) {
+            lastStatus_ = QStringLiteral("Drive safely ejected.");
+            emit operationStatusChanged();
+            refresh();
+            return true;
+        }
+    }
+
+    QProcess umountProc;
+    umountProc.start(QStringLiteral("umount"), {rootPath});
+    if (umountProc.waitForFinished(8000) && umountProc.exitCode() == 0) {
+        lastStatus_ = QStringLiteral("Drive safely ejected.");
+        emit operationStatusChanged();
+        refresh();
+        return true;
+    }
+
+    const QString errOut = QString::fromUtf8(umountProc.readAllStandardError()).trimmed();
+    lastError_ = errOut.isEmpty()
+                     ? QStringLiteral("Failed to eject device (device may be busy or require permissions).")
+                     : errOut;
+    emit operationStatusChanged();
+    return false;
 }
 
 } // namespace os::shell

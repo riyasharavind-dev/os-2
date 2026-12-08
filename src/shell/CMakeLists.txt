@@ -92,3 +92,25 @@ target_link_libraries(os-biometric-auth-test
 )
 
 add_test(NAME biometric_auth_test COMMAND os-biometric-auth-test)
+
+add_executable(os-files-controller-test
+    tests/test_files_controller.cpp
+    FilesController.cpp
+    FilesController.hpp
+    StorageMonitor.cpp
+    StorageMonitor.hpp
+)
+
+target_include_directories(os-files-controller-test
+    PRIVATE
+        ${CMAKE_CURRENT_SOURCE_DIR}
+        ${CMAKE_SOURCE_DIR}/include
+)
+
+target_link_libraries(os-files-controller-test
+    PRIVATE
+        Qt6::Core
+        Qt6::Gui
+)
+
+add_test(NAME files_controller_test COMMAND os-files-controller-test)

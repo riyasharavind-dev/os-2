@@ -6,7 +6,7 @@ import QtQuick
 Item {
     id: iconRoot
 
-    property string label: "Files"
+    property string label: "File Manager"
     property string iconType: "folder"
     property bool selected: false
     property string sizeMode: "medium"

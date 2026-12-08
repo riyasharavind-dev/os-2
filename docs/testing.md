@@ -15,6 +15,7 @@ Project OS combines automated C++ unit tests (`CTest`) with structured manual ve
 | `bootgfx_core_test` | `src/bootgfx/tests/test_bootgfx_core.cpp` | `BootRenderer` core progress/buffer logic | `Needs Verification` on latest VM build |
 | `update_checker_test` | `src/shell/tests/test_update_checker.cpp` | Stage/reboot parsing, post-boot commit match/mismatch, reboot callback | `Needs Verification` (run `ctest` on VM) |
 | `biometric_auth_test` | `src/shell/tests/test_biometric_auth.cpp` | Enrollment, `0600` template, match/reject, liveness, shutter-closed, lockout, camera-unavailable | `Needs Verification` (run `ctest` on VM) |
+| `files_controller_test` | `src/shell/tests/test_files_controller.cpp` | Navigation (Back/Forward/Up), Search/Sort, New Folder, Rename, Copy/Paste, Move, Trash/Restore, Properties | `Needs Verification` (run `ctest` on VM) |
 
 Run command on Ubuntu VM:
 ```bash

@@ -42,8 +42,8 @@ D:\os-dev/
 | `shellController` | `os::shell::ShellController` | Stage state, PAM login/unlock IPC, lock screen state, clock text, power actions |
 | `appRegistry` | `os::shell::AppRegistry` | Dynamic `.desktop` app discovery (`QFileSystemWatcher`) and launching |
 | `searchService` | `os::shell::SearchService` | Modular `ISearchProvider` query engine (apps) |
-| `storageMonitor` | `os::shell::StorageMonitor` | Block/mounted storage monitoring |
-| `filesController` | `os::shell::FilesController` | File browsing and filesystem operations |
+| `storageMonitor` | `os::shell::StorageMonitor` | Block/mounted storage monitoring, partition/USB capacity, and `ejectVolume()` |
+| `filesController` | `os::shell::FilesController` | File Manager navigation, search, sort, selection, trash, and file operations |
 | `notificationManager` | `os::shell::NotificationManager` | Island preview queue + Notification Center history + action navigation |
 | `userAccounts` | `os::shell::UserAccounts` | Local user discovery (`/etc/passwd`) and avatar resolution |
 | `lockScreenSettings` | `os::shell::LockScreenSettings` | Lock Screen wallpaper & privacy/clock/control persistence |
