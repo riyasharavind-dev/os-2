@@ -33,6 +33,9 @@ if [[ ! -s "${SRC_DIR}/build/src/shell/os-shell" ]]; then
 fi
 
 echo "[STAGE:80] Installing updated OS binaries and assets..."
+if [[ -e /usr/share/plymouth/themes/os-minimal ]] && [[ ! -d /usr/share/plymouth/themes/os-minimal ]]; then
+    rm -f /usr/share/plymouth/themes/os-minimal
+fi
 mkdir -p /usr/share/plymouth/themes/os-minimal
 cmake --install "${SRC_DIR}/build"
 sync
