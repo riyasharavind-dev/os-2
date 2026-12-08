@@ -14,6 +14,8 @@ namespace os::shell {
 struct AppEntry {
     QString id;
     QString name;
+    QString description;
+    QString categories;
     QString iconUrl;
     QString execCommand;
     QString internalId;

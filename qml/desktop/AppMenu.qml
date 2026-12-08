@@ -1,8 +1,9 @@
 import QtQuick
+import "../components"
 
 /**
- * @brief Full-screen OS Application Launcher with responsive vertical scrolling
- * and a fixed bottom-left User Profile & Power Management section.
+ * @brief Full-screen OS Application Launcher with dark translucent backdrop,
+ * top-left Search Bar, vertically scrollable grid, and fixed bottom-left User Menu.
  */
 Rectangle {
     id: menuRoot
@@ -18,6 +19,11 @@ Rectangle {
     signal closeRequested()
     signal openPowerSettingsRequested()
 
+    function clearSearch() {
+        searchBar.clearSearch()
+        searchService.clear()
+    }
+
     visible: opacity > 0.01
     opacity: open ? 1.0 : 0.0
     radius: 0
@@ -27,6 +33,8 @@ Rectangle {
             userMenuOpen = false
             pendingPowerAction = ""
             powerError = ""
+            searchBar.clearSearch()
+            searchService.clear()
         }
     }
 
@@ -34,10 +42,11 @@ Rectangle {
         NumberAnimation { duration: 180; easing.type: Easing.OutCubic }
     }
 
+    // Dark translucent frosted backdrop matching reference image
     gradient: Gradient {
         orientation: Gradient.Vertical
-        GradientStop { position: 0.0; color: "#7AEAF4FF" }
-        GradientStop { position: 1.0; color: "#66D4E4F8" }
+        GradientStop { position: 0.0; color: "#CC090C12" }
+        GradientStop { position: 1.0; color: "#D90D111A" }
     }
 
     // Clicking empty background closes user menu or launcher
@@ -55,24 +64,33 @@ Rectangle {
         }
     }
 
-    // Header
+    // Fixed Header with Top-Left Universal Search Bar
     Item {
         id: headerBar
         anchors.top: parent.top
         anchors.left: parent.left
         anchors.right: parent.right
-        anchors.topMargin: 36
+        anchors.topMargin: 28
         anchors.leftMargin: 48
         anchors.rightMargin: 48
         height: 40
 
-        Text {
-            anchors.verticalCenter: parent.verticalCenter
+        SearchBar {
+            id: searchBar
             anchors.left: parent.left
-            text: "Applications"
-            color: "#0f172a"
-            font.pixelSize: 22
-            font.weight: Font.DemiBold
+            anchors.verticalCenter: parent.verticalCenter
+            width: Math.min(340, Math.max(220, parent.width * 0.28))
+            placeholderText: "Search"
+            onTextChanged: searchService.query = text
+            onEscapePressed: {
+                if (searchBar.text.length > 0) {
+                    searchBar.clearSearch()
+                } else if (menuRoot.userMenuOpen) {
+                    menuRoot.userMenuOpen = false
+                } else {
+                    menuRoot.closeRequested()
+                }
+            }
         }
 
         Rectangle {
@@ -81,12 +99,12 @@ Rectangle {
             width: 32
             height: 32
             radius: 16
-            color: closeBtnMouse.containsMouse ? "#240f172a" : "#120f172a"
+            color: closeBtnMouse.containsMouse ? "#33FFFFFF" : "#1AFFFFFF"
 
             Text {
                 anchors.centerIn: parent
                 text: "×"
-                color: "#0f172a"
+                color: "#f8fafc"
                 font.pixelSize: 18
                 font.weight: Font.Medium
             }
@@ -101,12 +119,14 @@ Rectangle {
         }
     }
 
-    // Empty state
+    // Empty state (no apps or no search matches)
     Text {
         anchors.centerIn: parent
         visible: !menuRoot.apps || menuRoot.apps.length === 0
-        text: "No applications installed"
-        color: "#334155"
+        text: searchBar.text.trim().length > 0
+              ? "No matching applications"
+              : "No applications installed"
+        color: "#cbd5e1"
         font.pixelSize: 15
         font.weight: Font.Medium
     }
@@ -118,7 +138,7 @@ Rectangle {
         anchors.left: parent.left
         anchors.right: parent.right
         anchors.bottom: bottomBar.top
-        anchors.topMargin: 20
+        anchors.topMargin: 24
         anchors.leftMargin: 48
         anchors.rightMargin: 48
         anchors.bottomMargin: 12
@@ -150,7 +170,7 @@ Rectangle {
                     Rectangle {
                         anchors.fill: parent
                         radius: 16
-                        color: itemMouse.containsMouse ? "#220f172a" : "transparent"
+                        color: itemMouse.containsMouse ? "#24FFFFFF" : "transparent"
                     }
 
                     Column {
@@ -164,13 +184,13 @@ Rectangle {
                             height: 64
                             radius: 16
                             anchors.horizontalCenter: parent.horizontalCenter
-                            color: "#2B0f172a"
+                            color: "#2EFFFFFF"
                             visible: !modelData.iconUrl || modelData.iconUrl.length === 0
 
                             Text {
                                 anchors.centerIn: parent
                                 text: modelData.name ? modelData.name.charAt(0).toUpperCase() : "A"
-                                color: "#0f172a"
+                                color: "#f8fafc"
                                 font.pixelSize: 24
                                 font.weight: Font.DemiBold
                             }
@@ -192,7 +212,7 @@ Rectangle {
                             horizontalAlignment: Text.AlignHCenter
                             elide: Text.ElideRight
                             text: modelData.name ? modelData.name : ""
-                            color: "#0f172a"
+                            color: "#f8fafc"
                             font.pixelSize: 13
                             font.weight: Font.Medium
                         }
@@ -223,7 +243,7 @@ Rectangle {
         width: 4
         height: Math.max(28, (gridArea.height / Math.max(1, gridArea.contentHeight)) * gridArea.height)
         radius: 2
-        color: "#475569"
+        color: "#cbd5e1"
         opacity: 0.45
     }
 
@@ -246,19 +266,14 @@ Rectangle {
             height: 36
             radius: 18
 
-            gradient: Gradient {
-                orientation: Gradient.Horizontal
-                GradientStop { position: 0.0; color: menuRoot.userMenuOpen ? "#F5FFFFFF" : "#D9E8F6FF" }
-                GradientStop { position: 1.0; color: menuRoot.userMenuOpen ? "#EBF2F7FC" : "#BFE0EFFC" }
-            }
-
+            color: menuRoot.userMenuOpen ? "#4DFFFFFF" : "#29FFFFFF"
             border.width: 1
-            border.color: menuRoot.userMenuOpen ? "#FFFFFFFF" : "#99FFFFFF"
+            border.color: menuRoot.userMenuOpen ? "#99FFFFFF" : "#40FFFFFF"
 
             Rectangle {
                 anchors.fill: parent
                 radius: parent.radius
-                color: userBtnMouse.containsMouse ? "#180f172a" : "transparent"
+                color: userBtnMouse.containsMouse ? "#1FFFFFFF" : "transparent"
             }
 
             Canvas {
@@ -270,8 +285,8 @@ Rectangle {
                 onPaint: {
                     var ctx = getContext("2d")
                     ctx.reset()
-                    ctx.strokeStyle = "#0f172a"
-                    ctx.fillStyle = "#0f172a"
+                    ctx.strokeStyle = "#f8fafc"
+                    ctx.fillStyle = "#f8fafc"
                     ctx.lineWidth = 1.65
 
                     // Outer circle

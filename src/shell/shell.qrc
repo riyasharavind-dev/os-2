@@ -14,6 +14,7 @@
         <file alias="qml/desktop/NotificationCenter.qml">../../qml/desktop/NotificationCenter.qml</file>
         <file alias="qml/desktop/UserMenu.qml">../../qml/desktop/UserMenu.qml</file>
         <file alias="qml/components/Screen.qml">../../qml/components/Screen.qml</file>
+        <file alias="qml/components/SearchBar.qml">../../qml/components/SearchBar.qml</file>
         <file alias="qml/apps/FilesWindow.qml">../../qml/apps/FilesWindow.qml</file>
         <file alias="qml/apps/SettingsWindow.qml">../../qml/apps/SettingsWindow.qml</file>
         <file alias="assets/logo.png">../../assets/logo.png</file>

@@ -2,6 +2,7 @@
 #include "AuthIpc.hpp"
 #include "FilesController.hpp"
 #include "NotificationManager.hpp"
+#include "SearchService.hpp"
 #include "ShellController.hpp"
 #include "StorageMonitor.hpp"
 #include "UpdateChecker.hpp"
@@ -80,6 +81,7 @@ int runUiProcess(int argc,
 
     os::shell::ShellController controller(shellConfig, std::move(wallpaperManager));
     os::shell::AppRegistry appRegistry;
+    os::shell::SearchService searchService(&appRegistry);
     os::shell::StorageMonitor storageMonitor;
     os::shell::FilesController filesController(&storageMonitor);
     os::shell::NotificationManager notificationManager;
@@ -98,6 +100,7 @@ int runUiProcess(int argc,
     QQmlApplicationEngine engine;
     engine.rootContext()->setContextProperty("shellController", &controller);
     engine.rootContext()->setContextProperty("appRegistry", &appRegistry);
+    engine.rootContext()->setContextProperty("searchService", &searchService);
     engine.rootContext()->setContextProperty("storageMonitor", &storageMonitor);
     engine.rootContext()->setContextProperty("filesController", &filesController);
     engine.rootContext()->setContextProperty("notificationManager", &notificationManager);

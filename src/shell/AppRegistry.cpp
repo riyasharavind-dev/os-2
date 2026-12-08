@@ -143,6 +143,8 @@ public:
                 bool hidden = false;
                 bool terminalOnly = false;
                 QString name;
+                QString comment;
+                QString categories;
                 QString icon;
                 QString execLine;
                 QString tryExec;
@@ -181,6 +183,10 @@ public:
                         }
                     } else if (key == QStringLiteral("Name") && name.isEmpty()) {
                         name = val;
+                    } else if (key == QStringLiteral("Comment") && comment.isEmpty()) {
+                        comment = val;
+                    } else if (key == QStringLiteral("Categories") && categories.isEmpty()) {
+                        categories = val;
                     } else if (key == QStringLiteral("Icon") && icon.isEmpty()) {
                         icon = val;
                     } else if (key == QStringLiteral("Exec") && execLine.isEmpty()) {
@@ -234,6 +240,8 @@ public:
                 AppEntry entry;
                 entry.id = fileName;
                 entry.name = name;
+                entry.description = comment;
+                entry.categories = categories;
                 entry.iconUrl = resolveIconUrl(icon);
                 entry.execCommand = execLine;
                 entry.internalId = internalId;
@@ -318,6 +326,8 @@ void AppRegistry::refresh() {
         QVariantMap item;
         item.insert(QStringLiteral("id"), e.id);
         item.insert(QStringLiteral("name"), e.name);
+        item.insert(QStringLiteral("description"), e.description);
+        item.insert(QStringLiteral("categories"), e.categories);
         item.insert(QStringLiteral("iconUrl"), e.iconUrl);
         item.insert(QStringLiteral("exec"), e.execCommand);
         item.insert(QStringLiteral("internalId"), e.internalId);

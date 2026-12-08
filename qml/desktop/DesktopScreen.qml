@@ -109,6 +109,8 @@ Rectangle {
         } else if (appMenuOpen) {
             if (appMenu.userMenuOpen) {
                 appMenu.userMenuOpen = false
+            } else if (searchService.query.length > 0) {
+                appMenu.clearSearch()
             } else {
                 appMenuOpen = false
             }
@@ -309,7 +311,7 @@ Rectangle {
         id: appMenu
         z: 945
         open: desktopRoot.appMenuOpen
-        apps: appRegistry.apps
+        apps: searchService.appResults
         anchors.fill: parent
         onOpenPowerSettingsRequested: desktopRoot.openSettingsWindow("power")
         onCloseRequested: desktopRoot.appMenuOpen = false

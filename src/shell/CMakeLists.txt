@@ -6,6 +6,8 @@ add_executable(os-shell
     FilesController.hpp
     NotificationManager.cpp
     NotificationManager.hpp
+    SearchService.cpp
+    SearchService.hpp
     ShellController.cpp
     ShellController.hpp
     StorageMonitor.cpp
