@@ -5,6 +5,9 @@ All notable changes to **Project OS (`os-2`)** are documented in this file.
 ## [Unreleased]
 
 ### Fixed & Hardened
+- **Qt WebEngine Primary Rendering & Auto-Provisioning**:
+  - Updated `scripts/apply-update.sh` (`[STAGE:10]` & `[STAGE:45]`) to install `qt6-webengine-dev` and `qml6-module-qtwebengine-quick` when absent and clear stale `CMakeCache.txt` entries so `OS_HAS_WEBENGINE=1` is enabled instead of falling back to `Qt6::Network` (`Links on Page` + Google's JS redirect stub).
+  - Updated `WebEngineTabView.qml` to share `WebEngineProfile::defaultProfile()` across normal tabs (avoiding per-tab `storageName` profile lock conflicts), enable `settings.pluginsEnabled`, and log `LoadFailedStatus` errors; updated `BrowserWindow.qml` to gate the `Links on Page` fallback behind `!browserController.webEngineEnabled` and surface explicit QML `Loader.Error` diagnostics.
 - **Production Browser Fixes (Google Default Search, Per-Tab WebEngine, Download Guard & Settings)**:
   - Switched default Browser search engine to **Google** (`https://www.google.com/search?q=...`) with clean URL vs query separation, `Keys.onReturnPressed`/`onEnterPressed` event acceptance (`event.accepted = true`), and configurable Google/DuckDuckGo/Bing selection.
   - Upgraded `BrowserWindow.qml` and `WebEngineTabView.qml` to instantiate per-tab `WebEngineView` instances (`Repeater` over tabs), interactive site permission prompts, pause/resume/cancel download controls, Private Browsing (`offTheRecord` `WebEngineProfile`), and a **Browser Settings** panel (default search engine, Private Browsing toggle, Clear History, Clear Cookies & Cache, Downloads path).

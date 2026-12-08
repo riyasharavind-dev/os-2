@@ -19,33 +19,41 @@ Screen {
     property int pendingPermissionFeature: 0
     property int pendingPermissionTabIndex: -1
 
-    readonly property var currentWebItem: (browserController.webEngineEnabled &&
-                                           browserController.activeTabIndex >= 0 &&
-                                           browserController.activeTabIndex < webEngineRepeater.count &&
-                                           webEngineRepeater.itemAt(browserController.activeTabIndex) &&
-                                           webEngineRepeater.itemAt(browserController.activeTabIndex).status === Loader.Ready)
-                                          ? webEngineRepeater.itemAt(browserController.activeTabIndex).item
+    readonly property var currentWebLoader: (browserController.webEngineEnabled &&
+                                             browserController.activeTabIndex >= 0 &&
+                                             browserController.activeTabIndex < webEngineRepeater.count)
+                                            ? webEngineRepeater.itemAt(browserController.activeTabIndex)
+                                            : null
+    readonly property var currentWebItem: (currentWebLoader && currentWebLoader.status === Loader.Ready)
+                                          ? currentWebLoader.item
                                           : null
+    readonly property bool webEngineLoadError: browserController.webEngineEnabled && currentWebLoader && currentWebLoader.status === Loader.Error
     readonly property bool useWebEngine: currentWebItem !== null
-    readonly property string activeUrl: useWebEngine ? currentWebItem.currentUrl : browserController.currentUrl
+    readonly property string activeUrl: useWebEngine ? currentWebItem.currentUrl : (browserController.webEngineEnabled ? "" : browserController.currentUrl)
     readonly property string activeTitle: useWebEngine ? currentWebItem.currentTitle : browserController.currentTitle
-    readonly property bool activeLoading: useWebEngine ? currentWebItem.loading : browserController.currentLoading
+    readonly property bool activeLoading: useWebEngine ? currentWebItem.loading : (browserController.webEngineEnabled ? false : browserController.currentLoading)
     readonly property int activeLoadProgress: useWebEngine ? currentWebItem.loadProgress : 45
     readonly property bool activeCanGoBack: useWebEngine ? currentWebItem.canGoBack : browserController.canGoBack
     readonly property bool activeCanGoForward: useWebEngine ? currentWebItem.canGoForward : browserController.canGoForward
-    readonly property string activeError: useWebEngine ? currentWebItem.errorText : browserController.currentError
+    readonly property string activeError: webEngineLoadError
+                                          ? "Qt WebEngine QML module failed to load. Install qml6-module-qtwebengine-quick and restart os-shell."
+                                          : (useWebEngine ? currentWebItem.errorText : browserController.currentError)
 
     windowTitle: (browserController.privateMode ? "[Private] " : "") + (activeTitle.length > 0 ? (activeTitle + " — Browser") : "Browser")
 
     function navigateActive(input) {
         var target = browserController.resolveNavigationTarget(input)
-        if (target.length === 0) {
-            if (useWebEngine) currentWebItem.navigateTo("")
-            else browserController.goHome()
+        if (browserController.webEngineEnabled) {
+            if (!currentWebItem) return
+            if (target.length === 0) {
+                currentWebItem.navigateTo("")
+            } else {
+                currentWebItem.navigateTo(target)
+            }
             return
         }
-        if (useWebEngine) {
-            currentWebItem.navigateTo(target)
+        if (target.length === 0) {
+            browserController.goHome()
         } else {
             browserController.navigate(input)
         }
@@ -438,9 +446,9 @@ Screen {
                     Text { width: parent.width; wrapMode: Text.WordWrap; text: browserRoot.activeError; color: "#4b5563"; font.pixelSize: 13 }
                 }
 
-                // Loaded Page Content + Clickable Links (Fallback when WebEngine is unavailable)
+                // Loaded Page Content + Clickable Links (Fallback ONLY when WebEngine is not compiled in)
                 Flickable {
-                    visible: !browserRoot.useWebEngine && browserController.currentUrl.length > 0 && browserController.currentError.length === 0
+                    visible: !browserController.webEngineEnabled && browserController.currentUrl.length > 0 && browserController.currentError.length === 0
                     anchors.fill: parent
                     anchors.margins: 18
                     contentWidth: width

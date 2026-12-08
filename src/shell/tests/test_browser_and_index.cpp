@@ -130,7 +130,13 @@ int main(int argc, char** argv) {
     CHECK(browser.resolveNavigationTarget(QStringLiteral("youtube")) == QStringLiteral("https://www.google.com/search?q=youtube"));
     CHECK(browser.resolveNavigationTarget(QStringLiteral("best laptops")) == QStringLiteral("https://www.google.com/search?q=best%20laptops"));
     CHECK(browser.resolveNavigationTarget(QStringLiteral("https://youtube.com")) == QStringLiteral("https://youtube.com"));
+    CHECK(browser.resolveNavigationTarget(QStringLiteral("https://www.youtube.com")) == QStringLiteral("https://www.youtube.com"));
     CHECK(browser.resolveNavigationTarget(QStringLiteral("example.com")) == QStringLiteral("https://example.com"));
+#if defined(OS_HAS_WEBENGINE) && OS_HAS_WEBENGINE
+    CHECK(BrowserController::webEngineEnabled());
+#else
+    CHECK(!BrowserController::webEngineEnabled());
+#endif
 
     const QString ddgUrl = BrowserController::buildSearchUrl(QStringLiteral("c++ qt6 & cmake"), QStringLiteral("duckduckgo"));
     CHECK(ddgUrl.startsWith(QStringLiteral("https://duckduckgo.com/?q=")));

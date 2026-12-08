@@ -104,6 +104,20 @@ for tool in cmake git c++ ctest; do
         exit 1
     fi
 done
+if command -v dpkg >/dev/null 2>&1 && command -v apt-get >/dev/null 2>&1; then
+    MISSING_PKGS=()
+    for pkg in qt6-webengine-dev qml6-module-qtwebengine-quick; do
+        if ! dpkg -s "${pkg}" >/dev/null 2>&1; then
+            MISSING_PKGS+=("${pkg}")
+        fi
+    done
+    if [[ "${#MISSING_PKGS[@]}" -gt 0 ]]; then
+        echo "[OS-UPDATE] Installing Qt6 WebEngine packages: ${MISSING_PKGS[*]}..."
+        DEBIAN_FRONTEND=noninteractive apt-get update -qq
+        DEBIAN_FRONTEND=noninteractive apt-get install -y -qq "${MISSING_PKGS[@]}"
+        rm -f "${SRC_DIR}/build/CMakeCache.txt"
+    fi
+fi
 check_free_space "${CACHE_DIR}"
 check_free_space "${INSTALL_PREFIX}"
 
@@ -154,6 +168,10 @@ if command -v ninja >/dev/null 2>&1; then
 fi
 
 echo "[STAGE:45] Configuring and building OS components..."
+if [[ -f "${SRC_DIR}/build/CMakeCache.txt" ]] && grep -qE 'Qt6WebEngineQuick_FOUND:BOOL=FALSE|Qt6WebEngineQuick_DIR:PATH=.*NOTFOUND' "${SRC_DIR}/build/CMakeCache.txt"; then
+    echo "[OS-UPDATE] Clearing stale CMakeCache.txt to re-detect Qt6::WebEngineQuick..."
+    rm -f "${SRC_DIR}/build/CMakeCache.txt"
+fi
 touch "${SRC_DIR}/src/shell/shell.qrc" "${SRC_DIR}/src/probe/probe.qrc"
 if ! cmake -S "${SRC_DIR}" -B "${SRC_DIR}/build" "${GENERATOR_ARG[@]}" -DCMAKE_BUILD_TYPE=Release; then
     echo "[OS-UPDATE] Retrying CMake configure with a clean build directory..."

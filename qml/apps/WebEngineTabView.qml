@@ -15,6 +15,7 @@ Item {
     property string errorText: ""
     property bool privateMode: false
     property var activeDownloads: ({})
+    property var defaultProfileRef: null
     readonly property bool canGoBack: webView.canGoBack
     readonly property bool canGoForward: webView.canGoForward
 
@@ -46,8 +47,11 @@ Item {
     }
 
     function clearBrowserData() {
-        standardProfile.clearHttpCache()
-        standardProfile.cookieStore().deleteAllCookies()
+        var prof = defaultProfileRef ? defaultProfileRef : webView.profile
+        if (prof) {
+            prof.clearHttpCache()
+            prof.cookieStore().deleteAllCookies()
+        }
     }
 
     function grantFeaturePermission(originUrl, feature, grant) {
@@ -110,13 +114,10 @@ Item {
         download.accept()
     }
 
-    WebEngineProfile {
-        id: standardProfile
-        storageName: "os-browser-standard"
-        offTheRecord: false
-        httpUserAgent: "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0.0.0 Safari/537.36"
-        persistentCookiesPolicy: WebEngineProfile.AllowPersistentCookies
-        onDownloadRequested: function(download) { weRoot.handleDownloadRequested(download) }
+    onPrivateModeChanged: {
+        if (defaultProfileRef) {
+            webView.profile = privateMode ? privateProfile : defaultProfileRef
+        }
     }
 
     WebEngineProfile {
@@ -130,12 +131,25 @@ Item {
     WebEngineView {
         id: webView
         anchors.fill: parent
-        profile: weRoot.privateMode ? privateProfile : standardProfile
         settings.javascriptEnabled: true
         settings.localStorageEnabled: true
         settings.dnsPrefetchEnabled: true
         settings.playbackRequiresUserGesture: false
+        settings.pluginsEnabled: true
         settings.fullScreenSupportEnabled: false
+
+        Component.onCompleted: {
+            defaultProfileRef = webView.profile
+            defaultProfileRef.httpUserAgent = "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0.0.0 Safari/537.36"
+            defaultProfileRef.persistentCookiesPolicy = WebEngineProfile.AllowPersistentCookies
+            if (!defaultProfileRef._osDownloadHooked) {
+                defaultProfileRef._osDownloadHooked = true
+                defaultProfileRef.downloadRequested.connect(weRoot.handleDownloadRequested)
+            }
+            if (weRoot.privateMode) {
+                webView.profile = privateProfile
+            }
+        }
 
         onUrlChanged: weRoot.currentUrl = url.toString()
         onTitleChanged: weRoot.currentTitle = title.length > 0 ? title : url.toString()
@@ -158,6 +172,7 @@ Item {
                 weRoot.errorText = loadRequest.errorString.length > 0
                                    ? loadRequest.errorString
                                    : ("Failed to load " + loadRequest.url.toString())
+                browserController.logWebEngineError("LoadFailed", weRoot.errorText + " (" + loadRequest.url.toString() + ")")
             } else if (loadRequest.status === WebEngineView.LoadSucceededStatus) {
                 weRoot.errorText = ""
             }
