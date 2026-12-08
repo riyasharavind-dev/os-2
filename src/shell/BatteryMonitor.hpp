@@ -46,6 +46,8 @@ public:
 
 signals:
     void batteryChanged();
+    void chargingStarted();
+    void chargingStopped();
 
 private:
     QString sysfsRoot_;

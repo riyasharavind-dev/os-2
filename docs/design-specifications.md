@@ -34,7 +34,10 @@ This document captures the UI and interaction design of Project OS components al
   - Modular `ISearchProvider` architecture for future Files and Settings search providers (`Planned`).
 
 ## 6. Dynamic Island & Notification Center (`Implemented`)
-- **Dynamic Island (`qml/desktop/Island.qml`)**: Pure `#000000` rounded rectangle (`radius: active ? 18 : 11`, zero idle text) mounted at `z: 995` in `DesktopScreen.qml` so it persists continuously across Desktop and Lock Screen. Supports `lockedMode`, `hideSensitive`, and `showPreviews` privacy masking. During Lock Screen Face Unlock, smoothly morphs into a `#000000` rounded square (`radius: 26`) displaying scanning, liveness, success, failure, and camera-unavailable states plus a green camera-active indicator.
+- **Dynamic Island (`qml/desktop/Island.qml`)**: Pure `#000000` rounded rectangle (`width: 136`, `height: 30`, `radius: 11` idle) mounted at `z: 995` in `DesktopScreen.qml` and `LoginScreen.qml` so it persists across Boot Login, Desktop, and Lock Screen.
+  - **Charging Animation**: Triggered once per `BatteryMonitor::chargingStarted()` transition (`false -> true`), displaying `"Charging"` + `<percentage>%` + pulsing green lightning bolt inside the exact `136x30` Island boundaries without resizing or expanding, and stopping immediately on `chargingStopped()`.
+  - **Notifications & Privacy**: Supports `lockedMode`, `hideSensitive`, and `showPreviews` privacy masking.
+  - **Face Unlock**: During Lock Screen Face Unlock, smoothly morphs into a `#000000` rounded square (`radius: 26`) displaying scanning, liveness, success, failure, and camera-unavailable states plus a green camera-active indicator.
 - **Notification Center (`qml/desktop/NotificationCenter.qml`, `NotificationManager`)**: Persistent notification history, unread count, mark-read, clear all, and action navigation (`settings`, `files`, `lockscreen`).
 
 ## 7. Window Management & Built-In Apps (`Implemented`)

@@ -11,6 +11,7 @@ Rectangle {
     property bool lockedMode: false
     property bool hideSensitive: false
     property bool showPreviews: true
+    property bool chargingAnimActive: false
 
     readonly property string bioState: typeof biometricAuth !== "undefined" ? biometricAuth.state : "idle"
     readonly property bool bioActive: lockedMode &&
@@ -37,6 +38,27 @@ Rectangle {
     color: "#000000"
     border.width: 0
 
+    Timer {
+        id: chargingDisplayTimer
+        interval: 3500
+        repeat: false
+        onTriggered: islandRoot.chargingAnimActive = false
+    }
+
+    Connections {
+        target: typeof batteryMonitor !== "undefined" ? batteryMonitor : null
+        function onChargingStarted() {
+            if (!islandRoot.chargingAnimActive) {
+                islandRoot.chargingAnimActive = true
+                chargingDisplayTimer.restart()
+            }
+        }
+        function onChargingStopped() {
+            chargingDisplayTimer.stop()
+            islandRoot.chargingAnimActive = false
+        }
+    }
+
     Behavior on width {
         NumberAnimation { duration: 220; easing.type: Easing.OutCubic }
     }
@@ -45,6 +67,77 @@ Rectangle {
     }
     Behavior on radius {
         NumberAnimation { duration: 220; easing.type: Easing.OutCubic }
+    }
+
+    // Charging Animation inside existing 136x30 Island boundaries (no resize)
+    Item {
+        id: chargingOverlay
+        anchors.fill: parent
+        visible: islandRoot.chargingAnimActive && !islandRoot.bioActive && !islandRoot.active
+        opacity: visible ? 1.0 : 0.0
+
+        Behavior on opacity {
+            NumberAnimation { duration: 220; easing.type: Easing.OutCubic }
+        }
+
+        Text {
+            anchors.left: parent.left
+            anchors.leftMargin: 11
+            anchors.verticalCenter: parent.verticalCenter
+            text: "Charging"
+            color: "#f8fafc"
+            font.pixelSize: 11
+            font.weight: Font.Medium
+        }
+
+        Row {
+            anchors.right: parent.right
+            anchors.rightMargin: 10
+            anchors.verticalCenter: parent.verticalCenter
+            spacing: 4
+
+            Text {
+                anchors.verticalCenter: parent.verticalCenter
+                text: (typeof batteryMonitor !== "undefined" && batteryMonitor.available)
+                      ? (batteryMonitor.percentage + "%")
+                      : ""
+                color: "#f8fafc"
+                font.pixelSize: 11
+                font.weight: Font.DemiBold
+            }
+
+            Canvas {
+                id: boltCanvas
+                width: 10
+                height: 14
+                anchors.verticalCenter: parent.verticalCenter
+                antialiasing: true
+
+                property real pulseScale: 1.0
+                SequentialAnimation on pulseScale {
+                    running: chargingOverlay.visible
+                    loops: Animation.Infinite
+                    NumberAnimation { to: 1.18; duration: 550; easing.type: Easing.InOutSine }
+                    NumberAnimation { to: 1.0; duration: 550; easing.type: Easing.InOutSine }
+                }
+                scale: pulseScale
+
+                onPaint: {
+                    var ctx = getContext("2d")
+                    ctx.reset()
+                    ctx.fillStyle = "#10b981"
+                    ctx.beginPath()
+                    ctx.moveTo(6.2, 0.5)
+                    ctx.lineTo(1.2, 7.8)
+                    ctx.lineTo(4.8, 7.8)
+                    ctx.lineTo(3.6, 13.5)
+                    ctx.lineTo(8.8, 6.0)
+                    ctx.lineTo(5.2, 6.0)
+                    ctx.closePath()
+                    ctx.fill()
+                }
+            }
+        }
     }
 
     // Face Unlock Scanning / Result State (pure black rounded square)

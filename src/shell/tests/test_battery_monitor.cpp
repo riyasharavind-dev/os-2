@@ -30,9 +30,16 @@ int main(int argc, char** argv) {
 
     // 1. Unavailable battery
     BatteryMonitor bat;
+    int startedCount = 0;
+    int stoppedCount = 0;
+    QObject::connect(&bat, &BatteryMonitor::chargingStarted, [&startedCount]() { ++startedCount; });
+    QObject::connect(&bat, &BatteryMonitor::chargingStopped, [&stoppedCount]() { ++stoppedCount; });
+
     bat.setSysfsRootForTesting(tempDir.path());
     assert(!bat.available());
     assert(bat.status() == QStringLiteral("Unavailable"));
+    assert(startedCount == 0);
+    assert(stoppedCount == 0);
 
     // 2. Charging battery at 57%
     const QString bat0 = QDir(tempDir.path()).filePath(QStringLiteral("BAT0"));
@@ -54,6 +61,11 @@ int main(int argc, char** argv) {
     assert(bat.percentage() == 57);
     assert(bat.charging());
     assert(!bat.full());
+    assert(startedCount == 1);
+
+    // Re-polling while still charging must NOT emit duplicate chargingStarted
+    bat.refresh();
+    assert(startedCount == 1);
     assert(bat.manufacturer() == QStringLiteral("TestCorp"));
     assert(bat.cycleCount() == 42);
     assert(bat.powerDrawText() == QStringLiteral("15.0 W"));
@@ -65,6 +77,7 @@ int main(int argc, char** argv) {
     assert(bat.percentage() == 12);
     assert(!bat.charging());
     assert(!bat.full());
+    assert(stoppedCount == 1);
 
     // 4. Full battery
     writeSysfsFile(bat0, QStringLiteral("capacity"), QStringLiteral("100\n"));

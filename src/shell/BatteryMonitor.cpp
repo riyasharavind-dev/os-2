@@ -137,6 +137,9 @@ void BatteryMonitor::refresh() {
                          (healthSummary_ != nextHealth) || (powerDrawText_ != nextPower) ||
                          (cycleCount_ != nextCycles);
 
+    const bool prevCharging = charging_;
+    const bool prevAvailable = available_;
+
     available_ = nextAvailable;
     percentage_ = nextPct;
     status_ = nextStatus;
@@ -151,6 +154,11 @@ void BatteryMonitor::refresh() {
 
     if (changed) {
         emit batteryChanged();
+    }
+    if (nextAvailable && nextCharging && (!prevAvailable || !prevCharging)) {
+        emit chargingStarted();
+    } else if (prevCharging && (!nextAvailable || !nextCharging)) {
+        emit chargingStopped();
     }
 }
 

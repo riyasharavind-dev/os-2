@@ -5,6 +5,9 @@ All notable changes to **Project OS (`os-2`)** are documented in this file.
 ## [Unreleased]
 
 ### Added
+- **Island Charging Animation**:
+  - Added `chargingStarted()` and `chargingStopped()` edge-triggered signals to `BatteryMonitor` (`src/shell/BatteryMonitor.{hpp,cpp}`).
+  - Added charging animation inside `Island.qml` (`"Charging"`, percentage, pulsing green lightning bolt) strictly within the existing `136x30` Island dimensions across both Desktop and Lock/Login Screen, stopping cleanly on charger disconnect.
 - **Unified Bottom Control Panel & Battery Integration**:
   - Merged Top and Bottom Control Bars into a single edge-aligned bottom taskbar (`ControlBar.qml`, `DesktopScreen.qml`) with Launcher + running apps on the left and Control Center on the right (Search removed from Control Center).
   - Added `BatteryMonitor` (`src/shell/BatteryMonitor.{hpp,cpp}`) reading `/sys/class/power_supply`, circular battery ring + external percentage in the bottom panel, **Settings → Battery** (`SettingsWindow.qml`), and `battery_monitor_test` (`CTest`).
