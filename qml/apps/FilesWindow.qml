@@ -330,7 +330,7 @@ Screen {
         Rectangle {
             id: navBar
             width: parent.width
-            height: 42
+            height: 48
             color: "#ffffff"
             z: 20
 
@@ -431,11 +431,11 @@ Screen {
                     }
                 }
 
-                // Reused SearchBar component from App Menu (adapted with lightStyle for File Manager)
+                // Reused SearchBar component from App Menu (same visual style, File Manager search rules)
                 SearchBar {
                     id: fileSearchBar
                     width: 210
-                    lightStyle: true
+                    anchors.verticalCenter: parent.verticalCenter
                     placeholderText: "Search " + (filesController.activeSection === "storage" ? "This PC" : filesController.sectionTitle)
                     onTextChanged: filesController.setSearchQuery(text)
                     onEscapePressed: {
