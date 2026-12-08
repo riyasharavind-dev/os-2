@@ -5,6 +5,8 @@
 #include <QDir>
 #include <QFile>
 #include <QFileInfo>
+#include <QJsonArray>
+#include <QJsonDocument>
 #include <QNetworkReply>
 #include <QNetworkRequest>
 #include <QRegularExpression>
@@ -166,7 +168,8 @@ QString BrowserController::normalizeInputToUrl(const QString& input) {
         return scheme + trimmed;
     }
     const QByteArray q = QUrl::toPercentEncoding(trimmed);
-    return QStringLiteral("https://html.duckduckgo.com/html/?q=") + QString::fromUtf8(q);
+    return QStringLiteral("https://en.wikipedia.org/w/api.php?action=opensearch&search=") +
+           QString::fromUtf8(q) + QStringLiteral("&limit=12&format=json");
 }
 
 int BrowserController::newTab(const QString& url) {
@@ -369,7 +372,51 @@ void BrowserController::loadUrlInTab(int tabIndex, const QString& url, bool push
         } else {
             const QByteArray data = reply->readAll();
             t.url = reply->url().toString();
-            parseHtmlIntoTab(t, reply->url(), data);
+            const QString ct = reply->header(QNetworkRequest::ContentTypeHeader).toString().toLower();
+            if (ct.contains(QStringLiteral("application/json")) || data.trimmed().startsWith('[')) {
+                const QJsonDocument doc = QJsonDocument::fromJson(data);
+                if (doc.isArray()) {
+                    const QJsonArray arr = doc.array();
+                    const QString queryStr = arr.size() > 0 ? arr[0].toString() : t.url;
+                    t.title = QStringLiteral("Search: ") + queryStr;
+                    t.links.clear();
+                    QStringList lines;
+                    lines << QStringLiteral("Search results for \"%1\":\n").arg(queryStr);
+                    if (arr.size() >= 4) {
+                        const QJsonArray titles = arr[1].toArray();
+                        const QJsonArray descs = arr[2].toArray();
+                        const QJsonArray urls = arr[3].toArray();
+                        const int n = std::min({titles.size(), urls.size()});
+                        for (int i = 0; i < n; ++i) {
+                            const QString itemTitle = titles[i].toString();
+                            const QString itemUrl = urls[i].toString();
+                            const QString itemDesc = (i < descs.size()) ? descs[i].toString() : QString();
+                            lines << QStringLiteral("• %1%2")
+                                         .arg(itemTitle, itemDesc.isEmpty() ? QString() : (QStringLiteral(" — ") + itemDesc));
+                            QVariantMap linkMap;
+                            linkMap.insert(QStringLiteral("label"), itemTitle);
+                            linkMap.insert(QStringLiteral("url"), itemUrl);
+                            t.links.append(linkMap);
+                        }
+                    }
+                    if (t.links.isEmpty()) {
+                        lines << QStringLiteral("No direct encyclopedia results found.");
+                    }
+                    // Also offer direct website shortcut when searching a single keyword (e.g. "youtube")
+                    const QString cleanWord = queryStr.trimmed().toLower();
+                    if (!cleanWord.isEmpty() && !cleanWord.contains(' ')) {
+                        QVariantMap direct;
+                        direct.insert(QStringLiteral("label"), QStringLiteral("Open https://www.%1.com").arg(cleanWord));
+                        direct.insert(QStringLiteral("url"), QStringLiteral("https://www.%1.com").arg(cleanWord));
+                        t.links.prepend(direct);
+                    }
+                    t.textContent = lines.join('\n');
+                } else {
+                    parseHtmlIntoTab(t, reply->url(), data);
+                }
+            } else {
+                parseHtmlIntoTab(t, reply->url(), data);
+            }
         }
         emit tabsChanged();
         emit activeTabChanged();

@@ -110,7 +110,7 @@ int main(int argc, char** argv) {
     browser.closeTab(1);
     CHECK(browser.tabs().size() == 1);
     CHECK(BrowserController::normalizeInputToUrl(QStringLiteral("example.com")) == QStringLiteral("https://example.com"));
-    CHECK(BrowserController::normalizeInputToUrl(QStringLiteral("hello world")).startsWith(QStringLiteral("https://html.duckduckgo.com/html/?q=")));
+    CHECK(BrowserController::normalizeInputToUrl(QStringLiteral("hello world")).startsWith(QStringLiteral("https://en.wikipedia.org/w/api.php?action=opensearch&search=")));
 
     std::cout << "test_browser_and_index: all assertions passed\n";
     return 0;
