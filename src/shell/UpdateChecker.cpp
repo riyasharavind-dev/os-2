@@ -218,6 +218,7 @@ void UpdateChecker::installUpdate() {
     }
 
     errorMessage_.clear();
+    lastInstallErrorLine_.clear();
     updating_ = true;
     updateProgress_ = 0.05;
     updateStageText_ = QStringLiteral("Preparing update...");
@@ -259,6 +260,8 @@ void UpdateChecker::handleInstallOutput() {
                 updateStageText_ = line.mid(endBracket + 1).trimmed();
                 emit stateChanged();
             }
+        } else if (!line.isEmpty()) {
+            lastInstallErrorLine_ = line;
         }
     }
 }
@@ -266,8 +269,12 @@ void UpdateChecker::handleInstallOutput() {
 void UpdateChecker::handleInstallFinished(int exitCode, QProcess::ExitStatus exitStatus) {
     updating_ = false;
     if (exitStatus != QProcess::NormalExit || exitCode != 0) {
-        errorMessage_ = QStringLiteral("Update failed (exit %1). Previous OS version preserved.")
-                            .arg(exitCode);
+        errorMessage_ = lastInstallErrorLine_.isEmpty()
+                            ? QStringLiteral("Update failed (exit %1). Previous OS version preserved.")
+                                  .arg(exitCode)
+                            : QStringLiteral("Update failed (exit %1): %2")
+                                  .arg(exitCode)
+                                  .arg(lastInstallErrorLine_);
         updateStageText_.clear();
         common::Logger::error("UpdateChecker", errorMessage_.toStdString());
         emit stateChanged();

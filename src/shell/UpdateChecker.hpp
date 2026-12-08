@@ -75,6 +75,7 @@ private:
     QString lastNotifiedCommit_;
     QString lastEtag_;
     QString updateStageText_;
+    QString lastInstallErrorLine_;
 
     bool checking_ = false;
     bool updateAvailable_ = false;

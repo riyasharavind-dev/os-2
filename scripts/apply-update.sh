@@ -13,12 +13,14 @@ SRC_DIR="${CACHE_DIR}/os-2"
 echo "[STAGE:15] Downloading latest OS source from GitHub..."
 mkdir -p "${CACHE_DIR}"
 if [[ ! -d "${SRC_DIR}/.git" ]]; then
+    rm -rf "${SRC_DIR}"
     git clone --branch main --single-branch "${REPO_URL}" "${SRC_DIR}"
 else
     git -C "${SRC_DIR}" checkout -- scripts/*.sh 2>/dev/null || true
     git -C "${SRC_DIR}" fetch origin main
     git -C "${SRC_DIR}" reset --hard origin/main
 fi
+chmod +x "${SRC_DIR}/scripts/"*.sh 2>/dev/null || true
 
 echo "[STAGE:40] Building OS components..."
 touch "${SRC_DIR}/src/shell/shell.qrc" "${SRC_DIR}/src/probe/probe.qrc"
