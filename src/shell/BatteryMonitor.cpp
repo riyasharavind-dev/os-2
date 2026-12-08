@@ -46,6 +46,9 @@ BatteryMonitor::BatteryMonitor(QObject* parent)
 }
 
 void BatteryMonitor::setSysfsRootForTesting(const QString& rootDir) {
+    pollTimer_.stop();
+    available_ = false;
+    charging_ = false;
     sysfsRoot_ = rootDir;
     refresh();
 }
