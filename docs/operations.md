@@ -28,7 +28,7 @@ flowchart LR
 ## 3. System Updates, CI Gate & Transactional Rollback (`os-apply-update`)
 
 1. **Authoritative Build & CI Release Gate (`.github/workflows/ci.yml`, `scripts/verify-release.sh`)**:
-   - Every push/PR to `main` runs `./scripts/verify-release.sh --clean` on Ubuntu 24.04 with Qt6 + `qt6-webengine-dev` + `qml6-module-qtwebengine-quick`, verifying:
+   - Every push/PR to `main` runs `./scripts/verify-release.sh --clean` on Ubuntu 24.04 with Qt6 + `qt6-webengine-dev` + `qml6-module-qtwebengine`, verifying:
      - Required source, service (`os-session.service.in`), PAM (`os-login`), `.desktop`, Plymouth, and asset files.
      - Clean CMake `Release` configure & full compilation.
      - Complete `ctest --output-on-failure` execution (`QT_QPA_PLATFORM=offscreen`).
