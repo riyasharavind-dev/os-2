@@ -125,8 +125,11 @@ int main(int argc, char** argv) {
 
     browser.setSearchEngine(QStringLiteral("google"));
     CHECK(browser.searchEngine() == QStringLiteral("google"));
+    CHECK(browser.resolveNavigationTarget(QStringLiteral("linux kernel")) == QStringLiteral("https://www.google.com/search?q=linux%20kernel"));
     browser.setSearchEngine(QStringLiteral("duckduckgo"));
     CHECK(browser.searchEngine() == QStringLiteral("duckduckgo"));
+    CHECK(browser.resolveNavigationTarget(QStringLiteral("linux kernel")) == QStringLiteral("https://duckduckgo.com/?q=linux%20kernel"));
+    CHECK(!browser.resolveNavigationTarget(QStringLiteral("linux kernel")).contains(QStringLiteral("wikipedia.org/w/api.php")));
 
     const QVariantMap dlTarget = browser.prepareDownloadTarget(QStringLiteral("report.pdf"));
     CHECK(dlTarget.value(QStringLiteral("fileName")).toString() == QStringLiteral("report.pdf"));

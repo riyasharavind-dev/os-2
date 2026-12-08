@@ -11,6 +11,7 @@
 #include <QNetworkRequest>
 #include <QRegularExpression>
 #include <QUrl>
+#include <QUrlQuery>
 #include <QVariantMap>
 
 #include <algorithm>
@@ -218,12 +219,7 @@ QString BrowserController::resolveNavigationTarget(const QString& input) const {
                                    : QStringLiteral("https://");
         return scheme + trimmed;
     }
-    if (webEngineEnabled()) {
-        return buildSearchUrl(trimmed, searchEngine_);
-    }
-    const QByteArray q = QUrl::toPercentEncoding(trimmed);
-    return QStringLiteral("https://en.wikipedia.org/w/api.php?action=opensearch&search=") +
-           QString::fromUtf8(q) + QStringLiteral("&limit=12&format=json");
+    return buildSearchUrl(trimmed, searchEngine_);
 }
 
 QString BrowserController::normalizeInputToUrl(const QString& input) {
@@ -392,8 +388,17 @@ void BrowserController::loadUrlInTab(int tabIndex, const QString& url, bool push
     emit tabsChanged();
     emit activeTabChanged();
 
-    QNetworkRequest req{QUrl{url}};
-    req.setRawHeader("User-Agent", "ProjectOS-Browser/1.0");
+    QString fetchUrl = url;
+    if (url.startsWith(QStringLiteral("https://duckduckgo.com/?q="), Qt::CaseInsensitive)) {
+        fetchUrl = QStringLiteral("https://html.duckduckgo.com/html/?q=") + url.mid(26);
+    }
+
+    QNetworkRequest req{QUrl{fetchUrl}};
+    req.setRawHeader("User-Agent",
+                     "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 "
+                     "(KHTML, like Gecko) Chrome/124.0.0.0 Safari/537.36");
+    req.setRawHeader("Accept", "text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8");
+    req.setRawHeader("Accept-Language", "en-US,en;q=0.9");
     req.setAttribute(QNetworkRequest::RedirectPolicyAttribute, QNetworkRequest::NoLessSafeRedirectPolicy);
     req.setTransferTimeout(20000);
 
@@ -444,52 +449,10 @@ void BrowserController::loadUrlInTab(int tabIndex, const QString& url, bool push
             t.links.clear();
         } else {
             const QByteArray data = reply->readAll();
-            t.url = reply->url().toString();
-            const QString ct = reply->header(QNetworkRequest::ContentTypeHeader).toString().toLower();
-            if (ct.contains(QStringLiteral("application/json")) || data.trimmed().startsWith('[')) {
-                const QJsonDocument doc = QJsonDocument::fromJson(data);
-                if (doc.isArray()) {
-                    const QJsonArray arr = doc.array();
-                    const QString queryStr = arr.size() > 0 ? arr[0].toString() : t.url;
-                    t.title = QStringLiteral("Search: ") + queryStr;
-                    t.links.clear();
-                    QStringList lines;
-                    lines << QStringLiteral("Search results for \"%1\":\n").arg(queryStr);
-                    if (arr.size() >= 4) {
-                        const QJsonArray titles = arr[1].toArray();
-                        const QJsonArray descs = arr[2].toArray();
-                        const QJsonArray urls = arr[3].toArray();
-                        const int n = std::min({titles.size(), urls.size()});
-                        for (int i = 0; i < n; ++i) {
-                            const QString itemTitle = titles[i].toString();
-                            const QString itemUrl = urls[i].toString();
-                            const QString itemDesc = (i < descs.size()) ? descs[i].toString() : QString();
-                            lines << QStringLiteral("• %1%2")
-                                         .arg(itemTitle, itemDesc.isEmpty() ? QString() : (QStringLiteral(" — ") + itemDesc));
-                            QVariantMap linkMap;
-                            linkMap.insert(QStringLiteral("label"), itemTitle);
-                            linkMap.insert(QStringLiteral("url"), itemUrl);
-                            t.links.append(linkMap);
-                        }
-                    }
-                    if (t.links.isEmpty()) {
-                        lines << QStringLiteral("No direct encyclopedia results found.");
-                    }
-                    // Also offer direct website shortcut when searching a single keyword (e.g. "youtube")
-                    const QString cleanWord = queryStr.trimmed().toLower();
-                    if (!cleanWord.isEmpty() && !cleanWord.contains(' ')) {
-                        QVariantMap direct;
-                        direct.insert(QStringLiteral("label"), QStringLiteral("Open https://www.%1.com").arg(cleanWord));
-                        direct.insert(QStringLiteral("url"), QStringLiteral("https://www.%1.com").arg(cleanWord));
-                        t.links.prepend(direct);
-                    }
-                    t.textContent = lines.join('\n');
-                } else {
-                    parseHtmlIntoTab(t, reply->url(), data);
-                }
-            } else {
-                parseHtmlIntoTab(t, reply->url(), data);
+            if (!t.url.startsWith(QStringLiteral("https://duckduckgo.com/?q="), Qt::CaseInsensitive)) {
+                t.url = reply->url().toString();
             }
+            parseHtmlIntoTab(t, reply->url(), data);
         }
         emit tabsChanged();
         emit activeTabChanged();
@@ -509,30 +472,55 @@ void BrowserController::parseHtmlIntoTab(TabState& tab, const QUrl& baseUrl, con
         }
     }
 
-    // Extract clickable links
+    // Extract clickable links (with DuckDuckGo uddg unwrap & snippet extraction)
     tab.links.clear();
-    QRegularExpression linkRe(QStringLiteral("<a\\s+[^>]*href=[\"']([^\"']+)[\"'][^>]*>(.*?)</a>"),
+    QRegularExpression ddgSnippetRe(
+        QStringLiteral("class=[\"'][^\"']*result__snippet[^\"']*[\"'][^>]*>(.*?)</(?:a|div|span)>"),
+        QRegularExpression::CaseInsensitiveOption | QRegularExpression::DotMatchesEverythingOption);
+    QStringList snippets;
+    auto sit = ddgSnippetRe.globalMatch(html);
+    while (sit.hasNext()) {
+        QString s = sit.next().captured(1);
+        s.remove(QRegularExpression(QStringLiteral("<[^>]+>")));
+        snippets.append(decodeHtmlEntities(s.simplified()));
+    }
+
+    QRegularExpression linkRe(QStringLiteral("<a\\s+([^>]*)href=[\"']([^\"']+)[\"']([^>]*)>(.*?)</a>"),
                               QRegularExpression::CaseInsensitiveOption | QRegularExpression::DotMatchesEverythingOption);
     auto it = linkRe.globalMatch(html);
+    int ddgIdx = 0;
     while (it.hasNext() && tab.links.size() < 60) {
         const auto m = it.next();
-        const QString rawHref = m.captured(1).trimmed();
+        const QString attrs = m.captured(1) + QStringLiteral(" ") + m.captured(3);
+        const QString rawHref = decodeHtmlEntities(m.captured(2).trimmed());
         if (rawHref.isEmpty() || rawHref.startsWith('#') || rawHref.startsWith(QStringLiteral("javascript:"))) {
             continue;
         }
-        const QUrl resolved = baseUrl.resolved(QUrl(rawHref));
+        QUrl resolved = baseUrl.resolved(QUrl(rawHref));
         if (!resolved.isValid() || (resolved.scheme() != QStringLiteral("http") && resolved.scheme() != QStringLiteral("https"))) {
             continue;
         }
-        QString label = m.captured(2);
+        const QUrlQuery query(resolved);
+        if (query.hasQueryItem(QStringLiteral("uddg"))) {
+            const QUrl unwrapped(QUrl::fromPercentEncoding(query.queryItemValue(QStringLiteral("uddg")).toUtf8()));
+            if (unwrapped.isValid() && (unwrapped.scheme() == QStringLiteral("http") || unwrapped.scheme() == QStringLiteral("https"))) {
+                resolved = unwrapped;
+            }
+        }
+        QString label = m.captured(4);
         label.remove(QRegularExpression(QStringLiteral("<[^>]+>")));
         label = decodeHtmlEntities(label.simplified());
         if (label.isEmpty()) {
             label = resolved.toString();
         }
+        QString desc;
+        if (attrs.contains(QStringLiteral("result__a"), Qt::CaseInsensitive) && ddgIdx < snippets.size()) {
+            desc = snippets[ddgIdx++];
+        }
         QVariantMap linkMap;
         linkMap.insert(QStringLiteral("label"), label);
         linkMap.insert(QStringLiteral("url"), resolved.toString());
+        linkMap.insert(QStringLiteral("description"), desc);
         tab.links.append(linkMap);
     }
 

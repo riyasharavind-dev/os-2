@@ -385,33 +385,66 @@ Screen {
                         Repeater {
                             model: browserController.currentLinks
 
-                            Row {
+                            Rectangle {
                                 width: parent.width
-                                spacing: 8
+                                height: resCol.implicitHeight + 14
+                                radius: 6
+                                color: "#f9fafb"
+                                border.width: 1
+                                border.color: "#e5e7eb"
 
-                                Text {
-                                    width: Math.max(120, parent.width - 78)
-                                    text: modelData.label
-                                    color: "#0078d4"
-                                    font.pixelSize: 12
-                                    elide: Text.ElideRight
-                                    MouseArea {
-                                        anchors.fill: parent
-                                        cursorShape: Qt.PointingHandCursor
-                                        onClicked: browserController.navigate(modelData.url)
-                                    }
-                                }
+                                Column {
+                                    id: resCol
+                                    anchors.left: parent.left; anchors.right: parent.right; anchors.top: parent.top; anchors.margins: 8
+                                    spacing: 3
 
-                                Rectangle {
-                                    width: 68; height: 22; radius: 4
-                                    color: "#f3f4f6"; border.width: 1; border.color: "#d1d5db"
-                                    Text { anchors.centerIn: parent; text: "Save"; color: "#374151"; font.pixelSize: 10 }
-                                    MouseArea {
-                                        anchors.fill: parent; cursorShape: Qt.PointingHandCursor
-                                        onClicked: {
-                                            browserController.downloadUrl(modelData.url)
-                                            browserRoot.downloadsOpen = true
+                                    Row {
+                                        width: parent.width
+                                        spacing: 8
+
+                                        Text {
+                                            width: Math.max(120, parent.width - 78)
+                                            text: modelData.label
+                                            color: "#0078d4"
+                                            font.pixelSize: 13
+                                            font.weight: Font.Medium
+                                            elide: Text.ElideRight
+                                            MouseArea {
+                                                anchors.fill: parent
+                                                cursorShape: Qt.PointingHandCursor
+                                                onClicked: browserRoot.navigateActive(modelData.url)
+                                            }
                                         }
+
+                                        Rectangle {
+                                            width: 68; height: 22; radius: 4
+                                            color: "#ffffff"; border.width: 1; border.color: "#d1d5db"
+                                            Text { anchors.centerIn: parent; text: "Save"; color: "#374151"; font.pixelSize: 10 }
+                                            MouseArea {
+                                                anchors.fill: parent; cursorShape: Qt.PointingHandCursor
+                                                onClicked: {
+                                                    browserController.downloadUrl(modelData.url)
+                                                    browserRoot.downloadsOpen = true
+                                                }
+                                            }
+                                        }
+                                    }
+
+                                    Text {
+                                        width: parent.width
+                                        text: modelData.url
+                                        color: "#15803d"
+                                        font.pixelSize: 11
+                                        elide: Text.ElideRight
+                                    }
+
+                                    Text {
+                                        visible: modelData.description && modelData.description.length > 0
+                                        width: parent.width
+                                        text: modelData.description ? modelData.description : ""
+                                        color: "#4b5563"
+                                        font.pixelSize: 12
+                                        wrapMode: Text.WordWrap
                                     }
                                 }
                             }
