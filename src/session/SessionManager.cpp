@@ -147,6 +147,10 @@ bool SessionManager::applyChildProcessCredentials(const UserSessionInfo& info,
     setenv("LOGNAME", info.username.c_str(), 1);
     setenv("SHELL", info.shell.c_str(), 1);
     setenv("XDG_RUNTIME_DIR", info.runtimeDir.c_str(), 1);
+    const std::string dbusAddr = "unix:path=" + info.runtimeDir + "/bus";
+    setenv("DBUS_SESSION_BUS_ADDRESS", dbusAddr.c_str(), 0);
+    const std::string pulseDir = info.runtimeDir + "/pulse";
+    setenv("PULSE_RUNTIME_PATH", pulseDir.c_str(), 0);
 
     if (chdir(info.homeDir.c_str()) != 0) {
         chdir("/");

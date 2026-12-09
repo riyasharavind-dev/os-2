@@ -33,6 +33,7 @@ add_executable(os-shell
 
 target_link_libraries(os-shell
     PRIVATE
+        os_audio
         os_common
         os_display
         os_photos

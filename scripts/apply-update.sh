@@ -111,7 +111,7 @@ for tool in cmake git c++ ctest; do
 done
 if [[ "${EUID}" -eq 0 ]] && command -v dpkg >/dev/null 2>&1 && command -v apt-get >/dev/null 2>&1; then
     MISSING_PKGS=()
-    for pkg in qt6-webengine-dev qml6-module-qtwebengine qt6-image-formats-plugins qt6-svg-dev; do
+    for pkg in qt6-webengine-dev qml6-module-qtwebengine qt6-image-formats-plugins qt6-svg-dev pipewire pipewire-pulse wireplumber pipewire-alsa libspa-0.2-modules pulseaudio-utils alsa-utils; do
         if ! dpkg -s "${pkg}" >/dev/null 2>&1; then
             MISSING_PKGS+=("${pkg}")
         fi

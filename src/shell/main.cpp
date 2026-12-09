@@ -1,4 +1,5 @@
 #include "AppRegistry.hpp"
+#include "AudioManager.hpp"
 #include "AuthIpc.hpp"
 #include "BatteryMonitor.hpp"
 #include "BiometricAuthManager.hpp"
@@ -123,6 +124,10 @@ int runUiProcess(int argc,
     });
     os::shell::UpdateChecker updateChecker(initialStage == QStringLiteral("desktop"));
     updateChecker.setShellController(&controller);
+    os::audio::AudioManager audioManager;
+    if (initialStage == QStringLiteral("desktop")) {
+        audioManager.initializeAsync();
+    }
     os::shell::ControlCenterController controlCenter(
         &controller, &batteryMonitor, &notificationManager, &fileIndexService);
     if (initialStage == QStringLiteral("desktop")) {
@@ -179,6 +184,7 @@ int runUiProcess(int argc,
     engine.rootContext()->setContextProperty("lockScreenSettings", &lockScreenSettings);
     engine.rootContext()->setContextProperty("biometricAuth", &biometricAuth);
     engine.rootContext()->setContextProperty("updateChecker", &updateChecker);
+    engine.rootContext()->setContextProperty("audioManager", &audioManager);
     engine.rootContext()->setContextProperty("controlCenter", &controlCenter);
     engine.rootContext()->setContextProperty("photoIndexService", &photoIndex);
     engine.rootContext()->setContextProperty("photosController", &photosController);

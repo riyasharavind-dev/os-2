@@ -540,22 +540,28 @@ Rectangle {
                         Column {
                             width: parent.width
                             spacing: 4
+                            readonly property bool audioReady: (typeof audioManager !== "undefined") ? audioManager.serverAvailable : controlCenter.audioAvailable
+                            readonly property bool isMuted: (typeof audioManager !== "undefined") ? audioManager.muted : controlCenter.muted
+                            readonly property int curVol: (typeof audioManager !== "undefined") ? audioManager.volume : controlCenter.volume
                             Row {
                                 width: parent.width
                                 Text {
-                                    text: (controlCenter.muted ? "🔇" : "🔊") + "  Sound Volume"
+                                    text: (parent.parent.isMuted ? "🔇" : "🔊") + "  Sound Volume"
                                     color: "#0f172a"; font.pixelSize: 12; font.weight: Font.DemiBold
                                     width: parent.width - 70
                                     MouseArea {
                                         anchors.fill: parent; cursorShape: Qt.PointingHandCursor
-                                        onClicked: controlCenter.setMuted(!controlCenter.muted)
+                                        onClicked: {
+                                            if (typeof audioManager !== "undefined") audioManager.toggleMute()
+                                            else controlCenter.setMuted(!controlCenter.muted)
+                                        }
                                     }
                                 }
                                 Text {
-                                    text: controlCenter.audioAvailable
-                                          ? (controlCenter.muted ? "Muted" : (controlCenter.volume + "%"))
+                                    text: parent.parent.audioReady
+                                          ? (parent.parent.isMuted ? "Muted" : (parent.parent.curVol + "%"))
                                           : "Unavailable"
-                                    color: controlCenter.audioAvailable ? "#334155" : "#94a3b8"
+                                    color: parent.parent.audioReady ? "#334155" : "#94a3b8"
                                     font.pixelSize: 11
                                     horizontalAlignment: Text.AlignRight
                                     width: 70
@@ -565,9 +571,12 @@ Rectangle {
                                 width: parent.width
                                 height: 22
                                 from: 0; to: 100; stepSize: 1
-                                value: controlCenter.volume
-                                enabled: controlCenter.audioAvailable
-                                onMoved: controlCenter.setVolume(Math.round(value))
+                                value: parent.curVol
+                                enabled: parent.audioReady
+                                onMoved: {
+                                    if (typeof audioManager !== "undefined") audioManager.setVolume(Math.round(value))
+                                    else controlCenter.setVolume(Math.round(value))
+                                }
                             }
                         }
                     }
@@ -818,35 +827,107 @@ Rectangle {
                 }
             }
 
-            // ==================== AUDIO DEVICES SUB-VIEW ====================
+            // ==================== AUDIO DEVICES & STREAMS SUB-VIEW ====================
             Column {
                 visible: panelRoot.activeSubView === "audio"
                 width: parent.width
                 spacing: 8
 
-                Text { text: "Audio Outputs"; color: "#0f172a"; font.pixelSize: 12; font.weight: Font.DemiBold }
-                Text { visible: controlCenter.audioOutputs.length === 0; text: "No audio output devices found."; color: "#475569"; font.pixelSize: 11 }
-                Repeater {
-                    model: controlCenter.audioOutputs
-                    Rectangle {
-                        width: parent.width; height: 36; radius: 10
-                        color: "#D4EDF5FE"; border.width: 1; border.color: modelData.active ? "#007aff" : "#A6FFFFFF"
+                Rectangle {
+                    width: parent.width; height: audioStatusCol.implicitHeight + 16; radius: 12
+                    color: "#D4EDF5FE"; border.width: 1; border.color: "#A6FFFFFF"
+                    Column {
+                        id: audioStatusCol
+                        anchors.fill: parent; anchors.margins: 8; spacing: 6
                         Text {
-                            anchors.verticalCenter: parent.verticalCenter; anchors.left: parent.left; anchors.right: parent.right; anchors.margins: 10
-                            text: (modelData.active ? "✓  " : "") + modelData.name
-                            color: "#0f172a"; font.pixelSize: 11; elide: Text.ElideRight
+                            width: parent.width; wrapMode: Text.WordWrap
+                            text: (typeof audioManager !== "undefined") ? audioManager.statusText : "Audio status unavailable"
+                            color: "#0f172a"; font.pixelSize: 11; font.weight: Font.DemiBold
                         }
-                        MouseArea {
-                            anchors.fill: parent; cursorShape: Qt.PointingHandCursor
-                            onClicked: controlCenter.selectAudioOutput(modelData.name)
+                        Text {
+                            visible: typeof audioManager !== "undefined" && audioManager.errorMessage.length > 0
+                            width: parent.width; wrapMode: Text.WordWrap
+                            text: (typeof audioManager !== "undefined") ? audioManager.errorMessage : ""
+                            color: "#991b1b"; font.pixelSize: 11
+                        }
+                        Row {
+                            spacing: 6
+                            Rectangle {
+                                width: 92; height: 24; radius: 12; color: "#007aff"
+                                Text { anchors.centerIn: parent; text: "Test Sound"; color: "#ffffff"; font.pixelSize: 11 }
+                                MouseArea { anchors.fill: parent; cursorShape: Qt.PointingHandCursor; onClicked: if (typeof audioManager !== "undefined") audioManager.playTestSound() }
+                            }
+                            Rectangle {
+                                width: 100; height: 24; radius: 12; color: "#1C0f172a"
+                                Text { anchors.centerIn: parent; text: "Restart Audio"; color: "#0f172a"; font.pixelSize: 11 }
+                                MouseArea { anchors.fill: parent; cursorShape: Qt.PointingHandCursor; onClicked: if (typeof audioManager !== "undefined") audioManager.restartAudioServices() }
+                            }
                         }
                     }
                 }
 
-                Text { text: "Audio Inputs"; color: "#0f172a"; font.pixelSize: 12; font.weight: Font.DemiBold; topPadding: 6 }
-                Text { visible: controlCenter.audioInputs.length === 0; text: "No audio input devices found."; color: "#475569"; font.pixelSize: 11 }
+                Text { text: "Audio Outputs"; color: "#0f172a"; font.pixelSize: 12; font.weight: Font.DemiBold }
+                Text { visible: (typeof audioManager !== "undefined" ? audioManager.outputs : controlCenter.audioOutputs).length === 0; text: "No audio output devices found."; color: "#475569"; font.pixelSize: 11 }
                 Repeater {
-                    model: controlCenter.audioInputs
+                    model: (typeof audioManager !== "undefined") ? audioManager.outputs : controlCenter.audioOutputs
+                    Rectangle {
+                        width: parent.width; height: 36; radius: 10
+                        color: "#D4EDF5FE"; border.width: 1; border.color: modelData.active ? "#007aff" : "#A6FFFFFF"
+                        Text {
+                            anchors.verticalCenter: parent.verticalCenter; anchors.left: parent.left; anchors.right: parent.right; anchors.margins: 10
+                            text: (modelData.active ? "✓  " : "") + (modelData.description ? modelData.description : modelData.name)
+                            color: "#0f172a"; font.pixelSize: 11; elide: Text.ElideRight
+                        }
+                        MouseArea {
+                            anchors.fill: parent; cursorShape: Qt.PointingHandCursor
+                            onClicked: {
+                                if (typeof audioManager !== "undefined") audioManager.selectOutput(modelData.name)
+                                else controlCenter.selectAudioOutput(modelData.name)
+                            }
+                        }
+                    }
+                }
+
+                Text { text: "Application Volume"; color: "#0f172a"; font.pixelSize: 12; font.weight: Font.DemiBold; topPadding: 4 }
+                Text { visible: (typeof audioManager === "undefined") || audioManager.streams.length === 0; text: "No active application audio streams."; color: "#475569"; font.pixelSize: 11 }
+                Repeater {
+                    model: (typeof audioManager !== "undefined") ? audioManager.streams : []
+                    Rectangle {
+                        width: parent.width; height: 56; radius: 10
+                        color: "#D4EDF5FE"; border.width: 1; border.color: "#A6FFFFFF"
+                        Column {
+                            anchors.fill: parent; anchors.margins: 8; spacing: 2
+                            Row {
+                                width: parent.width
+                                Text {
+                                    width: parent.width - 52; elide: Text.ElideRight
+                                    text: modelData.appName + (modelData.muted ? " (Muted)" : " • " + modelData.volume + "%")
+                                    color: "#0f172a"; font.pixelSize: 11; font.weight: Font.Medium
+                                }
+                                Text {
+                                    width: 52; horizontalAlignment: Text.AlignRight
+                                    text: modelData.muted ? "Unmute" : "Mute"
+                                    color: "#007aff"; font.pixelSize: 11
+                                    MouseArea {
+                                        anchors.fill: parent; cursorShape: Qt.PointingHandCursor
+                                        onClicked: audioManager.setStreamMuted(modelData.id, !modelData.muted)
+                                    }
+                                }
+                            }
+                            Slider {
+                                width: parent.width; height: 20
+                                from: 0; to: 100; stepSize: 1
+                                value: modelData.volume
+                                onMoved: audioManager.setStreamVolume(modelData.id, Math.round(value))
+                            }
+                        }
+                    }
+                }
+
+                Text { text: "Audio Inputs"; color: "#0f172a"; font.pixelSize: 12; font.weight: Font.DemiBold; topPadding: 4 }
+                Text { visible: (typeof audioManager !== "undefined" ? audioManager.inputs : controlCenter.audioInputs).length === 0; text: "No audio input devices found."; color: "#475569"; font.pixelSize: 11 }
+                Repeater {
+                    model: (typeof audioManager !== "undefined") ? audioManager.inputs : controlCenter.audioInputs
                     Rectangle {
                         width: parent.width; height: 36; radius: 10
                         color: "#D4EDF5FE"; border.width: 1; border.color: modelData.active ? "#007aff" : "#A6FFFFFF"
@@ -857,7 +938,10 @@ Rectangle {
                         }
                         MouseArea {
                             anchors.fill: parent; cursorShape: Qt.PointingHandCursor
-                            onClicked: controlCenter.selectAudioInput(modelData.name)
+                            onClicked: {
+                                if (typeof audioManager !== "undefined") audioManager.selectInput(modelData.name)
+                                else controlCenter.selectAudioInput(modelData.name)
+                            }
                         }
                     }
                 }

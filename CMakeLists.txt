@@ -59,6 +59,7 @@ enable_testing()
 add_subdirectory(src/bootgfx)
 
 # Executables
+add_subdirectory(src/audio)
 add_subdirectory(src/probe)
 add_subdirectory(src/photos)
 add_subdirectory(src/shell)

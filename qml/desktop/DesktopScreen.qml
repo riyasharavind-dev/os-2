@@ -228,6 +228,12 @@ Rectangle {
         wallpaperImage.source = shellController.wallpaperUrl
     }
 
+    Keys.onPressed: function(event) {
+        if (event.key === Qt.Key_VolumeUp) { audioManager.adjustVolume(5); event.accepted = true }
+        else if (event.key === Qt.Key_VolumeDown) { audioManager.adjustVolume(-5); event.accepted = true }
+        else if (event.key === Qt.Key_VolumeMute) { audioManager.toggleMute(); event.accepted = true }
+    }
+
     Keys.onEscapePressed: {
         if (contextMenuOpen) {
             contextMenuOpen = false
