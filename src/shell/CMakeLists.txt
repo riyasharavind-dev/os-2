@@ -1,5 +1,7 @@
 add_executable(os-shell
     main.cpp
+    AddressResolver.cpp
+    AddressResolver.hpp
     AppRegistry.cpp
     AppRegistry.hpp
     BatteryMonitor.cpp
@@ -156,6 +158,8 @@ add_test(NAME battery_monitor_test COMMAND os-battery-monitor-test)
 
 add_executable(os-browser-and-index-test
     tests/test_browser_and_index.cpp
+    AddressResolver.cpp
+    AddressResolver.hpp
     BrowserController.cpp
     BrowserController.hpp
     FileIndexService.cpp

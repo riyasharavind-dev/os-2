@@ -1,4 +1,5 @@
 #include "BrowserController.hpp"
+#include "AddressResolver.hpp"
 #include "FileIndexService.hpp"
 #include "FilesController.hpp"
 #include "os/common/Logger.hpp"
@@ -192,70 +193,19 @@ void BrowserController::clearHistory() {
 }
 
 bool BrowserController::isDirectUrl(const QString& input) {
-    const QString trimmed = input.trimmed();
-    if (trimmed.isEmpty() || trimmed.contains(' ')) {
-        return false;
-    }
-    if (trimmed.startsWith(QStringLiteral("http://"), Qt::CaseInsensitive) ||
-        trimmed.startsWith(QStringLiteral("https://"), Qt::CaseInsensitive) ||
-        trimmed.startsWith(QStringLiteral("file://"), Qt::CaseInsensitive)) {
-        return true;
-    }
-    if (trimmed.startsWith(QStringLiteral("localhost"), Qt::CaseInsensitive)) {
-        return true;
-    }
-    static const QRegularExpression domainRe(
-        QStringLiteral("^[a-zA-Z0-9-]+(\\.[a-zA-Z0-9-]+)+(:\\d+)?(/.*)?$"));
-    return domainRe.match(trimmed).hasMatch();
+    return AddressResolver::looksLikeUrl(input);
 }
 
 QString BrowserController::buildSearchUrl(const QString& query, const QString& engine) {
-    const QByteArray q = QUrl::toPercentEncoding(query.trimmed());
-    if (engine == QStringLiteral("google")) {
-        return QStringLiteral("https://www.google.com/search?q=") + QString::fromUtf8(q);
-    }
-    if (engine == QStringLiteral("bing")) {
-        return QStringLiteral("https://www.bing.com/search?q=") + QString::fromUtf8(q);
-    }
-    return QStringLiteral("https://duckduckgo.com/?q=") + QString::fromUtf8(q);
+    return AddressResolver::buildSearchUrl(query, engine);
 }
 
 QString BrowserController::resolveNavigationTarget(const QString& input) const {
-    const QString trimmed = input.trimmed();
-    if (trimmed.isEmpty()) {
-        return QString();
-    }
-    if (isDirectUrl(trimmed)) {
-        if (trimmed.startsWith(QStringLiteral("http://"), Qt::CaseInsensitive) ||
-            trimmed.startsWith(QStringLiteral("https://"), Qt::CaseInsensitive) ||
-            trimmed.startsWith(QStringLiteral("file://"), Qt::CaseInsensitive)) {
-            return trimmed;
-        }
-        const QString scheme = trimmed.startsWith(QStringLiteral("localhost"), Qt::CaseInsensitive)
-                                   ? QStringLiteral("http://")
-                                   : QStringLiteral("https://");
-        return scheme + trimmed;
-    }
-    return buildSearchUrl(trimmed, searchEngine_);
+    return AddressResolver::resolve(input, searchEngine_);
 }
 
 QString BrowserController::normalizeInputToUrl(const QString& input) {
-    const QString trimmed = input.trimmed();
-    if (trimmed.isEmpty()) {
-        return QString();
-    }
-    if (isDirectUrl(trimmed)) {
-        if (trimmed.startsWith(QStringLiteral("http://"), Qt::CaseInsensitive) ||
-            trimmed.startsWith(QStringLiteral("https://"), Qt::CaseInsensitive) ||
-            trimmed.startsWith(QStringLiteral("file://"), Qt::CaseInsensitive)) {
-            return trimmed;
-        }
-        const QString scheme = trimmed.startsWith(QStringLiteral("localhost"), Qt::CaseInsensitive)
-                                   ? QStringLiteral("http://")
-                                   : QStringLiteral("https://");
-        return scheme + trimmed;
-    }
-    return buildSearchUrl(trimmed, QStringLiteral("google"));
+    return AddressResolver::resolve(input, QStringLiteral("google"));
 }
 
 int BrowserController::newTab(const QString& url) {

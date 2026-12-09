@@ -23,6 +23,9 @@ All notable changes to **Project OS (`os-2`)** are documented in this file.
   - Fixed synthetic face contrast in `biometric_auth_test` (`src/shell/tests/test_biometric_auth.cpp`) so `detectFaceRegion` passes deterministically (`meanEdge >= 3.2`), resolving `Update failed (exit 8): Errors while running CTest`.
   - Hardened `scripts/apply-update.sh` with pre-flight disk space (`>= 256 MB`) and toolchain checks, explicit `Building` (`[STAGE:45]`) and `Testing` (`[STAGE:60]`) phases, `Verifying` (`[STAGE:90]`), and CTest failure surfacing in `UpdateChecker.cpp`.
 ### Added
+- **Standalone Browser `AddressResolver` & Start Page Integration**:
+  - Ported `AddressResolver` (`src/shell/AddressResolver.{hpp,cpp}`) from `D:\browser` to Qt6 (`QRegularExpression`, `Qt::SkipEmptyParts`) with IPv4, `localhost`, domain+path, and URL-encoded search resolution, wired into `BrowserController` and `test_browser_and_index.cpp`.
+  - Integrated `D:\browser`'s interactive Start Page search card into `BrowserWindow.qml` while preserving `Qt6::WebEngineQuick` (`WebEngineTabView.qml`), `Screen.qml` window management, and centralized `FileIndexService` `Downloads` for EGLFS/KMS compatibility.
 - **System-Wide OS Audio Infrastructure (`src/audio/`, PipeWire + WirePlumber + ALSA)**:
   - Added `os_audio` library (`AudioManager.{hpp,cpp}`) and `audio_test` (`src/audio/tests/test_audio.cpp`) for ALSA hardware detection (`/proc/asound/cards`), PipeWire/WirePlumber/`pipewire-pulse` user-session monitoring & recovery, master volume/mute, output/input device switching, per-application audio streams (`sink-inputs` volume & mute), and test playback.
   - Enabled `-session optional pam_systemd.so` in `config/pam/os-login` and `DBUS_SESSION_BUS_ADDRESS` + `PULSE_RUNTIME_PATH` in `SessionManager::applyChildProcessCredentials()` so PipeWire/WirePlumber start in the non-root user session for Chromium/WebEngine and all OS apps.

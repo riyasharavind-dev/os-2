@@ -398,20 +398,79 @@ Screen {
                     z: 10
                 }
 
-                // Start / Home Page when no URL is loaded
+                // Start / Home Page when no URL is loaded (integrated from D:\browser StartPage)
                 Column {
                     visible: (browserRoot.activeUrl.length === 0 || browserRoot.activeUrl === "about:blank") && !browserRoot.activeLoading
                     anchors.centerIn: parent
-                    width: Math.min(480, parent.width - 48)
-                    spacing: 14
+                    width: Math.min(520, parent.width - 48)
+                    spacing: 16
                     z: 5
 
                     Text {
                         anchors.horizontalCenter: parent.horizontalCenter
-                        text: browserController.privateMode ? "Project OS Browser (Private)" : "Project OS Browser"
+                        text: browserController.privateMode ? "Browser (Private)" : "Browser"
                         color: "#0f172a"
-                        font.pixelSize: 22
-                        font.weight: Font.DemiBold
+                        font.pixelSize: 26
+                        font.weight: Font.Bold
+                    }
+
+                    Rectangle {
+                        width: parent.width
+                        height: 46
+                        radius: 23
+                        color: "#f8fafc"
+                        border.width: 1
+                        border.color: startSearchField.activeFocus ? "#0078d4" : "#cbd5e1"
+
+                        Row {
+                            anchors.fill: parent
+                            anchors.leftMargin: 16
+                            anchors.rightMargin: 8
+                            spacing: 8
+
+                            TextField {
+                                id: startSearchField
+                                width: parent.width - 54
+                                height: parent.height
+                                verticalAlignment: TextInput.AlignVCenter
+                                placeholderText: "Enter address or search..."
+                                placeholderTextColor: "#94a3b8"
+                                color: "#0f172a"
+                                font.pixelSize: 14
+                                background: Item {}
+                                Keys.onReturnPressed: function(event) {
+                                    event.accepted = true
+                                    if (text.trim().length > 0) {
+                                        browserRoot.navigateActive(text)
+                                        text = ""
+                                    }
+                                }
+                                Keys.onEnterPressed: function(event) {
+                                    event.accepted = true
+                                    if (text.trim().length > 0) {
+                                        browserRoot.navigateActive(text)
+                                        text = ""
+                                    }
+                                }
+                            }
+
+                            Rectangle {
+                                width: 38; height: 32; radius: 16
+                                anchors.verticalCenter: parent.verticalCenter
+                                color: startGoMouse.containsMouse ? "#0066b8" : "#0078d4"
+                                Text { anchors.centerIn: parent; text: "Go"; color: "#ffffff"; font.pixelSize: 12; font.weight: Font.Medium }
+                                MouseArea {
+                                    id: startGoMouse
+                                    anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor
+                                    onClicked: {
+                                        if (startSearchField.text.trim().length > 0) {
+                                            browserRoot.navigateActive(startSearchField.text)
+                                            startSearchField.text = ""
+                                        }
+                                    }
+                                }
+                            }
+                        }
                     }
 
                     Text {
@@ -419,8 +478,8 @@ Screen {
                         horizontalAlignment: Text.AlignHCenter
                         wrapMode: Text.WordWrap
                         text: browserRoot.useWebEngine
-                              ? "Qt WebEngine active (HTML5 / JavaScript / HTTPS). Search with Google or enter any website URL above."
-                              : "Running in lightweight HTTP/Search fallback mode. Install qt6-webengine-dev and qml6-module-qtwebengine-quick and rebuild for full HTML5/JS rendering."
+                              ? "Browse the web and download files • Qt WebEngine (Chromium) active"
+                              : "Running in lightweight HTTP fallback mode. Install qt6-webengine-dev and qml6-module-qtwebengine for full HTML5/JS rendering."
                         color: browserRoot.useWebEngine ? "#15803d" : "#b45309"
                         font.pixelSize: 12
                         lineHeight: 1.4

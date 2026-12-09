@@ -120,12 +120,17 @@ int main(int argc, char** argv) {
     CHECK(BrowserController::isDirectUrl(QStringLiteral("example.com")));
     CHECK(BrowserController::isDirectUrl(QStringLiteral("https://youtube.com")));
     CHECK(BrowserController::isDirectUrl(QStringLiteral("https://example.com/path")));
+    CHECK(BrowserController::isDirectUrl(QStringLiteral("example.com/docs/guide")));
     CHECK(BrowserController::isDirectUrl(QStringLiteral("localhost:8080")));
+    CHECK(BrowserController::isDirectUrl(QStringLiteral("192.168.1.1")));
+    CHECK(BrowserController::isDirectUrl(QStringLiteral("127.0.0.1:8080")));
+    CHECK(!BrowserController::isDirectUrl(QStringLiteral("999.999.999.999")));
     CHECK(!BrowserController::isDirectUrl(QStringLiteral("youtube")));
     CHECK(!BrowserController::isDirectUrl(QStringLiteral("best laptops")));
     CHECK(!BrowserController::isDirectUrl(QStringLiteral("c++ qt6 & cmake")));
 
     CHECK(BrowserController::normalizeInputToUrl(QStringLiteral("example.com")) == QStringLiteral("https://example.com"));
+    CHECK(BrowserController::normalizeInputToUrl(QStringLiteral("192.168.1.1")) == QStringLiteral("http://192.168.1.1"));
     CHECK(BrowserController::normalizeInputToUrl(QStringLiteral("youtube")) == QStringLiteral("https://www.google.com/search?q=youtube"));
     CHECK(browser.resolveNavigationTarget(QStringLiteral("youtube")) == QStringLiteral("https://www.google.com/search?q=youtube"));
     CHECK(browser.resolveNavigationTarget(QStringLiteral("best laptops")) == QStringLiteral("https://www.google.com/search?q=best%20laptops"));
