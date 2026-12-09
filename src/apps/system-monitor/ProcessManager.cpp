@@ -306,19 +306,35 @@ QVariantList ProcessManager::collectProcesses(const QString& filterMode,
     std::sort(result.begin(), result.end(), [&](const QVariant& va, const QVariant& vb) {
         const QVariantMap a = va.toMap();
         const QVariantMap b = vb.toMap();
-        bool less = false;
-        if (sortBy == QStringLiteral("memory")) {
-            less = a.value(QStringLiteral("memoryBytes")).toULongLong() < b.value(QStringLiteral("memoryBytes")).toULongLong();
-        } else if (sortBy == QStringLiteral("pid")) {
-            less = a.value(QStringLiteral("pid")).toLongLong() < b.value(QStringLiteral("pid")).toLongLong();
-        } else if (sortBy == QStringLiteral("name")) {
-            less = a.value(QStringLiteral("name")).toString().toLower() < b.value(QStringLiteral("name")).toString().toLower();
-        } else if (sortBy == QStringLiteral("user")) {
-            less = a.value(QStringLiteral("user")).toString().toLower() < b.value(QStringLiteral("user")).toString().toLower();
-        } else {
-            less = a.value(QStringLiteral("cpuPercent")).toDouble() < b.value(QStringLiteral("cpuPercent")).toDouble();
-        }
-        return sortDescending ? !less : less;
+        auto cmp = [&](const QVariantMap& lhs, const QVariantMap& rhs) -> int {
+            if (sortBy == QStringLiteral("memory")) {
+                const auto la = lhs.value(QStringLiteral("memoryBytes")).toULongLong();
+                const auto rb = rhs.value(QStringLiteral("memoryBytes")).toULongLong();
+                if (la != rb) return (la < rb) ? -1 : 1;
+            } else if (sortBy == QStringLiteral("pid")) {
+                const auto la = lhs.value(QStringLiteral("pid")).toLongLong();
+                const auto rb = rhs.value(QStringLiteral("pid")).toLongLong();
+                if (la != rb) return (la < rb) ? -1 : 1;
+            } else if (sortBy == QStringLiteral("name")) {
+                const QString la = lhs.value(QStringLiteral("name")).toString().toLower();
+                const QString rb = rhs.value(QStringLiteral("name")).toString().toLower();
+                if (la != rb) return (la < rb) ? -1 : 1;
+            } else if (sortBy == QStringLiteral("user")) {
+                const QString la = lhs.value(QStringLiteral("user")).toString().toLower();
+                const QString rb = rhs.value(QStringLiteral("user")).toString().toLower();
+                if (la != rb) return (la < rb) ? -1 : 1;
+            } else {
+                const double la = lhs.value(QStringLiteral("cpuPercent")).toDouble();
+                const double rb = rhs.value(QStringLiteral("cpuPercent")).toDouble();
+                if (la != rb) return (la < rb) ? -1 : 1;
+            }
+            const auto pa = lhs.value(QStringLiteral("pid")).toLongLong();
+            const auto pb = rhs.value(QStringLiteral("pid")).toLongLong();
+            if (pa != pb) return (pa < pb) ? -1 : 1;
+            return 0;
+        };
+        const int c = cmp(a, b);
+        return sortDescending ? (c > 0) : (c < 0);
     });
 
     return result;
