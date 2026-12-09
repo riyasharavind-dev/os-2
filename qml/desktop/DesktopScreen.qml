@@ -10,6 +10,7 @@ Rectangle {
     property bool appMenuOpen: false
     property bool contextMenuOpen: false
     property bool notificationCenterOpen: false
+    property bool controlCenterOpen: false
     property bool filesIconSelected: false
     property bool settingsIconSelected: false
     property bool systemInfoVisible: false
@@ -193,6 +194,7 @@ Rectangle {
         appMenuOpen = false
         contextMenuOpen = false
         notificationCenterOpen = false
+        controlCenterOpen = false
         wallpaperImage.source = ""
         wallpaperImage.source = shellController.wallpaperUrl
     }
@@ -200,6 +202,8 @@ Rectangle {
     Keys.onEscapePressed: {
         if (contextMenuOpen) {
             contextMenuOpen = false
+        } else if (controlCenterOpen) {
+            controlCenterOpen = false
         } else if (notificationCenterOpen) {
             notificationCenterOpen = false
         } else if (appMenuOpen) {
@@ -234,6 +238,7 @@ Rectangle {
             desktopRoot.settingsIconSelected = false
             desktopRoot.appMenuOpen = false
             desktopRoot.notificationCenterOpen = false
+            desktopRoot.controlCenterOpen = false
             if (mouse.button === Qt.RightButton) {
                 var clampedX = Math.max(8, Math.min(mouse.x, desktopRoot.width - contextMenu.width - 8))
                 var clampedY = Math.max(8, Math.min(mouse.y, desktopRoot.height - contextMenu.height - 8))
@@ -448,6 +453,7 @@ Rectangle {
         onLauncherClicked: {
             desktopRoot.contextMenuOpen = false
             desktopRoot.notificationCenterOpen = false
+            desktopRoot.controlCenterOpen = false
             if (!desktopRoot.appMenuOpen) {
                 appRegistry.refresh()
             }
@@ -456,12 +462,57 @@ Rectangle {
         onWindowClicked: function(windowId) {
             desktopRoot.toggleOrFocusWindow(windowId)
         }
-        onControlsClicked: desktopRoot.openSettingsWindow("update")
+        onWifiClicked: {
+            desktopRoot.contextMenuOpen = false
+            desktopRoot.appMenuOpen = false
+            desktopRoot.notificationCenterOpen = false
+            controlCenterPanel.openSubView("wifi")
+            desktopRoot.controlCenterOpen = true
+        }
+        onControlsClicked: {
+            desktopRoot.contextMenuOpen = false
+            desktopRoot.appMenuOpen = false
+            desktopRoot.notificationCenterOpen = false
+            desktopRoot.controlCenterOpen = !desktopRoot.controlCenterOpen
+        }
         onBatteryClicked: desktopRoot.openSettingsWindow("battery")
         onBellClicked: {
             desktopRoot.contextMenuOpen = false
             desktopRoot.appMenuOpen = false
+            desktopRoot.controlCenterOpen = false
             desktopRoot.notificationCenterOpen = !desktopRoot.notificationCenterOpen
+        }
+    }
+
+    // Outside-click dismiss overlay for right-edge panels (above app windows, below panels)
+    MouseArea {
+        z: 954
+        anchors.fill: parent
+        anchors.bottomMargin: controlBar.height
+        visible: desktopRoot.controlCenterOpen || desktopRoot.notificationCenterOpen
+        onPressed: {
+            desktopRoot.controlCenterOpen = false
+            desktopRoot.notificationCenterOpen = false
+        }
+    }
+
+    // Right-edge Control Center (exact visual match to Notification Center)
+    ControlCenter {
+        id: controlCenterPanel
+        z: 955
+        open: desktopRoot.controlCenterOpen
+        onCloseRequested: desktopRoot.controlCenterOpen = false
+    }
+
+    Connections {
+        target: controlCenter
+        function onOpenSettingsRequested(section) {
+            desktopRoot.controlCenterOpen = false
+            desktopRoot.openSettingsWindow(section)
+        }
+        function onOpenNotificationsRequested() {
+            desktopRoot.controlCenterOpen = false
+            desktopRoot.notificationCenterOpen = true
         }
     }
 
@@ -506,6 +557,7 @@ Rectangle {
                 desktopRoot.contextMenuOpen = false
                 desktopRoot.appMenuOpen = false
                 desktopRoot.notificationCenterOpen = false
+                desktopRoot.controlCenterOpen = false
             } else {
                 desktopRoot.forceActiveFocus()
             }

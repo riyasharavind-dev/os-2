@@ -8,6 +8,8 @@ add_executable(os-shell
     BiometricAuthManager.hpp
     BrowserController.cpp
     BrowserController.hpp
+    ControlCenterController.cpp
+    ControlCenterController.hpp
     FileIndexService.cpp
     FileIndexService.hpp
     FilesController.cpp
@@ -153,6 +155,8 @@ add_executable(os-browser-and-index-test
     tests/test_browser_and_index.cpp
     BrowserController.cpp
     BrowserController.hpp
+    ControlCenterController.cpp
+    ControlCenterController.hpp
     FileIndexService.cpp
     FileIndexService.hpp
     FilesController.cpp
@@ -176,3 +180,30 @@ target_link_libraries(os-browser-and-index-test
 )
 
 add_test(NAME browser_and_index_test COMMAND os-browser-and-index-test)
+
+add_executable(os-control-center-test
+    tests/test_control_center.cpp
+    ControlCenterController.cpp
+    ControlCenterController.hpp
+    BatteryMonitor.cpp
+    BatteryMonitor.hpp
+    FileIndexService.cpp
+    FileIndexService.hpp
+    NotificationManager.cpp
+    NotificationManager.hpp
+)
+
+target_include_directories(os-control-center-test
+    PRIVATE
+        ${CMAKE_CURRENT_SOURCE_DIR}
+        ${CMAKE_SOURCE_DIR}/include
+)
+
+target_link_libraries(os-control-center-test
+    PRIVATE
+        os_common
+        Qt6::Core
+        Qt6::Gui
+)
+
+add_test(NAME control_center_test COMMAND os-control-center-test)

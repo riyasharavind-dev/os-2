@@ -18,6 +18,7 @@ Project OS combines automated C++ unit tests (`CTest`) with structured manual ve
 | `files_controller_test` | `src/shell/tests/test_files_controller.cpp` | Navigation (Back/Forward/Up), Search/Sort, New Folder, Rename, Copy/Paste, Move, Trash/Restore, Properties | `Needs Verification` (run `ctest` on VM) |
 | `battery_monitor_test` | `src/shell/tests/test_battery_monitor.cpp` | Charging/discharging/full/unavailable sysfs states and `chargingStarted`/`chargingStopped` edge triggers | `Needs Verification` (run `ctest` on VM) |
 | `browser_and_index_test` | `src/shell/tests/test_browser_and_index.cpp` | Single-physical-file categorization, `.part`/`.crdownload` exclusion, File Manager sync, URL/Google/DuckDuckGo/Bing search, `download.bin` search-URL guard, privacy/pause/history controls | `Needs Verification` (run `ctest` on VM) |
+| `control_center_test` | `src/shell/tests/test_control_center.cpp` | Sysfs backlight/ethernet/sensor probing, unsupported hardware feedback, DND/NotificationManager integration, Dark Mode & Quick Actions layout persistence | `Needs Verification` (run `ctest` on CI / VM) |
 
 Run command on Ubuntu VM:
 ```bash

@@ -3,6 +3,7 @@
 #include "BatteryMonitor.hpp"
 #include "BiometricAuthManager.hpp"
 #include "BrowserController.hpp"
+#include "ControlCenterController.hpp"
 #include "FileIndexService.hpp"
 #include "FilesController.hpp"
 #include "LockScreenSettings.hpp"
@@ -119,6 +120,11 @@ int runUiProcess(int argc,
     });
     os::shell::UpdateChecker updateChecker(initialStage == QStringLiteral("desktop"));
     updateChecker.setShellController(&controller);
+    os::shell::ControlCenterController controlCenter(
+        &controller, &batteryMonitor, &notificationManager, &fileIndexService);
+    if (initialStage == QStringLiteral("desktop")) {
+        controlCenter.refresh();
+    }
 
     QObject::connect(&updateChecker, &os::shell::UpdateChecker::newUpdateDetected,
                      &notificationManager, [&notificationManager]() {
@@ -155,6 +161,7 @@ int runUiProcess(int argc,
     engine.rootContext()->setContextProperty("lockScreenSettings", &lockScreenSettings);
     engine.rootContext()->setContextProperty("biometricAuth", &biometricAuth);
     engine.rootContext()->setContextProperty("updateChecker", &updateChecker);
+    engine.rootContext()->setContextProperty("controlCenter", &controlCenter);
 
     const QUrl url(QStringLiteral("qrc:/qml/Main.qml"));
     QObject::connect(

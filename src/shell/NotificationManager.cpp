@@ -56,6 +56,10 @@ void NotificationManager::notifyWithAction(const QString& title,
     }
     rebuildHistoryVariant();
 
+    if (doNotDisturb_) {
+        return;
+    }
+
     // Queue for Island if not identical to currently visible or last queued item
     const bool dupActive = hasActiveIsland_ &&
                            activeIsland_.source == item.source &&
@@ -71,6 +75,23 @@ void NotificationManager::notifyWithAction(const QString& title,
             advanceIslandQueue();
         }
     }
+}
+
+void NotificationManager::setDoNotDisturb(bool enabled) {
+    if (doNotDisturb_ == enabled) {
+        return;
+    }
+    doNotDisturb_ = enabled;
+    if (doNotDisturb_) {
+        islandQueue_.clear();
+        if (hasActiveIsland_) {
+            hasActiveIsland_ = false;
+            activeIsland_ = NotificationItem{};
+            hideTimer_.stop();
+            emit islandChanged();
+        }
+    }
+    emit doNotDisturbChanged();
 }
 
 void NotificationManager::advanceIslandQueue() {

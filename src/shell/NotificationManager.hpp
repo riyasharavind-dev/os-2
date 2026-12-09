@@ -35,6 +35,7 @@ class NotificationManager : public QObject {
     // Persistent Notification Center history state
     Q_PROPERTY(QVariantList notifications READ notifications NOTIFY historyChanged)
     Q_PROPERTY(int unreadCount READ unreadCount NOTIFY historyChanged)
+    Q_PROPERTY(bool doNotDisturb READ doNotDisturb WRITE setDoNotDisturb NOTIFY doNotDisturbChanged)
 
 public:
     explicit NotificationManager(QObject* parent = nullptr);
@@ -47,6 +48,8 @@ public:
 
     QVariantList notifications() const { return historyVariant_; }
     int unreadCount() const { return unreadCount_; }
+    bool doNotDisturb() const { return doNotDisturb_; }
+    Q_INVOKABLE void setDoNotDisturb(bool enabled);
 
     /**
      * @brief Enqueues a notification to both Notification Center history and Island.
@@ -73,6 +76,7 @@ public:
 signals:
     void islandChanged();
     void historyChanged();
+    void doNotDisturbChanged();
     void navigateRequested(const QString& actionType, const QString& actionTarget);
 
 private:
@@ -88,6 +92,7 @@ private:
 
     QVariantList historyVariant_;
     int unreadCount_ = 0;
+    bool doNotDisturb_ = false;
 
     QTimer hideTimer_;
     QTimer relativeTimeTimer_;

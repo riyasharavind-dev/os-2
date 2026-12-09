@@ -5,6 +5,7 @@
         <file alias="qml/login/LoginScreen.qml">../../qml/login/LoginScreen.qml</file>
         <file alias="qml/desktop/DesktopScreen.qml">../../qml/desktop/DesktopScreen.qml</file>
         <file alias="qml/desktop/ControlBar.qml">../../qml/desktop/ControlBar.qml</file>
+        <file alias="qml/desktop/ControlCenter.qml">../../qml/desktop/ControlCenter.qml</file>
         <file alias="qml/desktop/BottomControlBar.qml">../../qml/desktop/BottomControlBar.qml</file>
         <file alias="qml/desktop/ControlBarIcon.qml">../../qml/desktop/ControlBarIcon.qml</file>
         <file alias="qml/desktop/LauncherButton.qml">../../qml/desktop/LauncherButton.qml</file>
