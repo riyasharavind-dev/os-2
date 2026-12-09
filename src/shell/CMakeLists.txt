@@ -40,6 +40,7 @@ target_link_libraries(os-shell
         os_display
         os_photos
         os_session
+        os_system_monitor
         os_wallpaper
         Qt6::Core
         Qt6::Gui

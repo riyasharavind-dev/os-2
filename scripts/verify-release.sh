@@ -49,6 +49,7 @@ REQUIRED_FILES=(
     "${ROOT_DIR}/config/applications/os-files.desktop"
     "${ROOT_DIR}/config/applications/os-browser.desktop"
     "${ROOT_DIR}/config/applications/os-photos.desktop"
+    "${ROOT_DIR}/config/applications/os-system-monitor.desktop"
     "${ROOT_DIR}/assets/logo.png"
     "${ROOT_DIR}/assets/wallpaper.png"
     "${ROOT_DIR}/assets/settings.png"

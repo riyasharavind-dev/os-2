@@ -15,6 +15,7 @@
 #include "SearchService.hpp"
 #include "ShellController.hpp"
 #include "StorageMonitor.hpp"
+#include "SystemMonitorController.hpp"
 #include "UpdateChecker.hpp"
 #include "UserAccounts.hpp"
 #include "os/common/Config.hpp"
@@ -136,6 +137,8 @@ int runUiProcess(int argc,
     os::photos::PhotoIndexService photoIndex;
     auto* photoThumbProvider = new os::photos::PhotoThumbnailProvider();
     os::photos::PhotosController photosController(&photoIndex, photoThumbProvider);
+    os::sysmon::SystemMonitorController systemMonitorController;
+    systemMonitorController.setAudioManager(&audioManager);
     QObject::connect(&photosController, &os::photos::PhotosController::wallpaperRequested,
                      &controller, [&controller](const QString& path) {
         controller.setDesktopWallpaper(path);
@@ -188,6 +191,7 @@ int runUiProcess(int argc,
     engine.rootContext()->setContextProperty("controlCenter", &controlCenter);
     engine.rootContext()->setContextProperty("photoIndexService", &photoIndex);
     engine.rootContext()->setContextProperty("photosController", &photosController);
+    engine.rootContext()->setContextProperty("systemMonitorController", &systemMonitorController);
 
     const QUrl url(QStringLiteral("qrc:/qml/Main.qml"));
     QObject::connect(

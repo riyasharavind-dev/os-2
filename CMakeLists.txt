@@ -62,6 +62,7 @@ add_subdirectory(src/bootgfx)
 add_subdirectory(src/audio)
 add_subdirectory(src/probe)
 add_subdirectory(src/photos)
+add_subdirectory(src/apps/system-monitor)
 add_subdirectory(src/shell)
 
 # Install configuration, assets, and systemd unit
@@ -89,6 +90,7 @@ install(FILES
     config/applications/os-files.desktop
     config/applications/os-browser.desktop
     config/applications/os-photos.desktop
+    config/applications/os-system-monitor.desktop
     DESTINATION /usr/share/applications
 )
 

@@ -20,6 +20,7 @@ Rectangle {
     property var settingsWindowInstance: null
     property var browserWindowInstance: null
     property var photosWindowInstance: null
+    property var systemMonitorWindowInstance: null
     property var runningWindows: []
     property int nextWindowId: 1
     property int topZ: 10
@@ -119,6 +120,13 @@ Rectangle {
             if (browserWindowInstance === win) {
                 browserWindowInstance = null
             }
+            if (photosWindowInstance === win) {
+                photosWindowInstance = null
+            }
+            if (systemMonitorWindowInstance === win) {
+                systemMonitorWindowInstance = null
+                systemMonitorController.active = false
+            }
             win.destroy()
         })
     }
@@ -214,6 +222,32 @@ Rectangle {
         } else {
             console.error("Failed to load PhotosWindow.qml:", comp.errorString())
             notificationManager.notify("Photos Launch Failed", comp.errorString(), "SYSTEM")
+        }
+    }
+
+    function openSystemMonitorWindow(sectionId) {
+        if (sectionId && sectionId.length > 0) {
+            systemMonitorController.activeSection = sectionId
+        }
+        if (systemMonitorWindowInstance) {
+            activateWindow(systemMonitorWindowInstance)
+            return
+        }
+        var comp = Qt.createComponent("qrc:/qml/apps/SystemMonitorWindow.qml")
+        if (comp.status === Component.Ready) {
+            var win = comp.createObject(windowLayer, {
+                x: Math.max(24, Math.round((windowLayer.width - 980) / 2)),
+                y: Math.max(16, Math.round((windowLayer.height - 640) / 2)),
+                z: ++topZ,
+                active: true
+            })
+            if (win) {
+                systemMonitorWindowInstance = win
+                registerWindow(win, "system-monitor")
+            }
+        } else {
+            console.error("Failed to load SystemMonitorWindow.qml:", comp.errorString())
+            notificationManager.notify("System Monitor Launch Failed", comp.errorString(), "SYSTEM")
         }
     }
 
@@ -469,6 +503,8 @@ Rectangle {
                 desktopRoot.openBrowserWindow()
             } else if (internalId === "photos") {
                 desktopRoot.openPhotosWindow("")
+            } else if (internalId === "system-monitor") {
+                desktopRoot.openSystemMonitorWindow("")
             }
         }
         function onAppsChanged() {

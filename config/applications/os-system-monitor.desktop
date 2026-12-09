@@ -1,0 +1,9 @@
+[Desktop Entry]
+Type=Application
+Name=System Monitor
+Comment=Monitor CPU, memory, graphics, processes, services, and system diagnostics
+Icon=/usr/share/os/assets/logo.png
+Exec=os-system-monitor
+X-OS-Internal=system-monitor
+Categories=System;Monitor;
+StartupNotify=false

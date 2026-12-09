@@ -1,0 +1,8 @@
+<RCC>
+    <qresource prefix="/">
+        <file alias="qml/components/Screen.qml">../../../qml/components/Screen.qml</file>
+        <file alias="qml/apps/SystemMonitorWindow.qml">../../../qml/apps/SystemMonitorWindow.qml</file>
+        <file alias="qml/apps/SystemMonitorStandalone.qml">../../../qml/apps/SystemMonitorStandalone.qml</file>
+        <file alias="assets/logo.png">../../../assets/logo.png</file>
+    </qresource>
+</RCC>
