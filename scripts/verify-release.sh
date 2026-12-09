@@ -48,6 +48,7 @@ REQUIRED_FILES=(
     "${ROOT_DIR}/config/applications/os-settings.desktop"
     "${ROOT_DIR}/config/applications/os-files.desktop"
     "${ROOT_DIR}/config/applications/os-browser.desktop"
+    "${ROOT_DIR}/config/applications/os-photos.desktop"
     "${ROOT_DIR}/assets/logo.png"
     "${ROOT_DIR}/assets/wallpaper.png"
     "${ROOT_DIR}/assets/settings.png"
@@ -115,6 +116,7 @@ if [[ ${SKIP_INSTALL_CHECK} -eq 0 ]]; then
 
     STAGED_FILES=(
         "${STAGING_DIR}/usr/local/bin/os-shell"
+        "${STAGING_DIR}/usr/local/bin/os-photos"
         "${STAGING_DIR}/usr/local/bin/os-boot-renderer"
         "${STAGING_DIR}/usr/local/bin/os-display-probe"
         "${STAGING_DIR}/usr/local/bin/os-apply-update"
@@ -125,6 +127,7 @@ if [[ ${SKIP_INSTALL_CHECK} -eq 0 ]]; then
         "${STAGING_DIR}/usr/share/applications/os-settings.desktop"
         "${STAGING_DIR}/usr/share/applications/os-files.desktop"
         "${STAGING_DIR}/usr/share/applications/os-browser.desktop"
+        "${STAGING_DIR}/usr/share/applications/os-photos.desktop"
         "${STAGING_DIR}/usr/share/os/assets/logo.png"
         "${STAGING_DIR}/usr/share/plymouth/themes/os-minimal/os-minimal.plymouth"
     )

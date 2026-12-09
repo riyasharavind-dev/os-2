@@ -1,5 +1,6 @@
 #include "FilesController.hpp"
 #include "FileIndexService.hpp"
+#include "PhotoDecoder.hpp"
 #include "StorageMonitor.hpp"
 
 #include <QDateTime>
@@ -695,6 +696,10 @@ bool FilesController::openFile(const QString& path) {
     }
     if (fi.isDir()) {
         openPath(fi.absoluteFilePath());
+        return true;
+    }
+    if (os::photos::PhotoDecoder::isKnownImageFile(fi.absoluteFilePath())) {
+        emit openImageRequested(fi.absoluteFilePath());
         return true;
     }
     if (QDesktopServices::openUrl(QUrl::fromLocalFile(fi.absoluteFilePath()))) {

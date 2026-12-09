@@ -4,8 +4,11 @@
 
 #include <QCoreApplication>
 #include <QDateTime>
+#include <QDir>
+#include <QFileInfo>
 #include <QLocale>
 #include <QProcess>
+#include <QSettings>
 #include <QStandardPaths>
 #include <QSysInfo>
 #include <ctime>
@@ -25,6 +28,17 @@ ShellController::ShellController(ShellConfig shellConfig,
     if (shellConfig_.authFd < 0 && stage_ != "desktop") {
         sessionManager_ = std::make_unique<os::session::SessionManager>(
             shellConfig_.pamService.toStdString());
+    }
+
+    if (stage_ == QStringLiteral("desktop")) {
+        const QString cfgPath =
+            QStandardPaths::writableLocation(QStandardPaths::ConfigLocation) +
+            QStringLiteral("/os/desktop-wallpaper.conf");
+        QSettings settings(cfgPath, QSettings::IniFormat);
+        const QString saved = settings.value(QStringLiteral("wallpaper/path")).toString();
+        if (!saved.isEmpty()) {
+            wallpaperManager_.setWallpaperPath(saved.toStdString());
+        }
     }
 
     updateSystemClock();
@@ -49,6 +63,22 @@ QString ShellController::wallpaperUrl() const {
 
 QString ShellController::wallpaperBackgroundColor() const {
     return QString::fromStdString(wallpaperManager_.settings().backgroundColor);
+}
+
+bool ShellController::setDesktopWallpaper(const QString& filePath) {
+    const QString clean = filePath.trimmed();
+    if (!wallpaperManager_.setWallpaperPath(clean.toStdString())) {
+        return false;
+    }
+    const QString cfgPath =
+        QStandardPaths::writableLocation(QStandardPaths::ConfigLocation) +
+        QStringLiteral("/os/desktop-wallpaper.conf");
+    QDir().mkpath(QFileInfo(cfgPath).absolutePath());
+    QSettings settings(cfgPath, QSettings::IniFormat);
+    settings.setValue(QStringLiteral("wallpaper/path"), clean);
+    settings.sync();
+    emit wallpaperUrlChanged();
+    return true;
 }
 
 void ShellController::finishBoot() {

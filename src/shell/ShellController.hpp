@@ -30,7 +30,7 @@ class ShellController : public QObject {
     Q_PROPERTY(QString osName READ osName CONSTANT)
     Q_PROPERTY(QString logoUrl READ logoUrl CONSTANT)
     Q_PROPERTY(int bootMinDurationMs READ bootMinDurationMs CONSTANT)
-    Q_PROPERTY(QString wallpaperUrl READ wallpaperUrl CONSTANT)
+    Q_PROPERTY(QString wallpaperUrl READ wallpaperUrl NOTIFY wallpaperUrlChanged)
     Q_PROPERTY(QString wallpaperBackgroundColor READ wallpaperBackgroundColor CONSTANT)
     Q_PROPERTY(QString activeUsername READ activeUsername NOTIFY activeUsernameChanged)
     Q_PROPERTY(QString authError READ authError NOTIFY authErrorChanged)
@@ -71,6 +71,7 @@ public:
     Q_INVOKABLE bool completeBiometricUnlock();
     Q_INVOKABLE void clearAuthError();
     Q_INVOKABLE void logout();
+    Q_INVOKABLE bool setDesktopWallpaper(const QString& filePath);
     Q_INVOKABLE bool launchTerminal() const;
     Q_INVOKABLE QString systemInfoSummary() const;
     Q_INVOKABLE QString userAccountDetails() const;
@@ -84,6 +85,7 @@ signals:
     void authenticatingChanged();
     void lockedChanged();
     void dateTimeTextChanged();
+    void wallpaperUrlChanged();
 
 private:
     void setStage(const QString& nextStage);

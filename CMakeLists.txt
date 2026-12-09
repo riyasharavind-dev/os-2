@@ -9,7 +9,8 @@ set(CMAKE_CXX_EXTENSIONS OFF)
 set(CMAKE_AUTOMOC ON)
 set(CMAKE_AUTORCC ON)
 
-find_package(Qt6 REQUIRED COMPONENTS Core Gui Qml Quick Network)
+find_package(Qt6 REQUIRED COMPONENTS Core Gui Qml Quick Network Concurrent)
+find_package(Qt6 QUIET COMPONENTS Svg)
 find_package(Qt6 QUIET COMPONENTS WebEngineQuick)
 if(Qt6WebEngineQuick_FOUND)
     message(STATUS "Qt6::WebEngineQuick found - full Browser rendering enabled")
@@ -59,6 +60,7 @@ add_subdirectory(src/bootgfx)
 
 # Executables
 add_subdirectory(src/probe)
+add_subdirectory(src/photos)
 add_subdirectory(src/shell)
 
 # Install configuration, assets, and systemd unit
@@ -85,6 +87,7 @@ install(FILES
     config/applications/os-settings.desktop
     config/applications/os-files.desktop
     config/applications/os-browser.desktop
+    config/applications/os-photos.desktop
     DESTINATION /usr/share/applications
 )
 

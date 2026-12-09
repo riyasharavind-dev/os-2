@@ -8,6 +8,9 @@
 #include "FilesController.hpp"
 #include "LockScreenSettings.hpp"
 #include "NotificationManager.hpp"
+#include "PhotoDecoder.hpp"
+#include "PhotoIndexService.hpp"
+#include "PhotosController.hpp"
 #include "SearchService.hpp"
 #include "ShellController.hpp"
 #include "StorageMonitor.hpp"
@@ -125,6 +128,20 @@ int runUiProcess(int argc,
     if (initialStage == QStringLiteral("desktop")) {
         QTimer::singleShot(100, &controlCenter, &os::shell::ControlCenterController::refresh);
     }
+    os::photos::PhotoIndexService photoIndex;
+    auto* photoThumbProvider = new os::photos::PhotoThumbnailProvider();
+    os::photos::PhotosController photosController(&photoIndex, photoThumbProvider);
+    QObject::connect(&photosController, &os::photos::PhotosController::wallpaperRequested,
+                     &controller, [&controller](const QString& path) {
+        controller.setDesktopWallpaper(path);
+    });
+    QObject::connect(&photosController, &os::photos::PhotosController::openFolderRequested,
+                     &filesController, [&filesController](const QString& folder) {
+        filesController.openPath(folder);
+    });
+    if (initialStage == QStringLiteral("desktop")) {
+        QTimer::singleShot(250, &photoIndex, &os::photos::PhotoIndexService::scanAsync);
+    }
 
     QObject::connect(&updateChecker, &os::shell::UpdateChecker::newUpdateDetected,
                      &notificationManager, [&notificationManager]() {
@@ -148,6 +165,7 @@ int runUiProcess(int argc,
     });
 
     QQmlApplicationEngine engine;
+    engine.addImageProvider(QStringLiteral("photothumb"), photoThumbProvider);
     engine.rootContext()->setContextProperty("shellController", &controller);
     engine.rootContext()->setContextProperty("appRegistry", &appRegistry);
     engine.rootContext()->setContextProperty("searchService", &searchService);
@@ -162,6 +180,8 @@ int runUiProcess(int argc,
     engine.rootContext()->setContextProperty("biometricAuth", &biometricAuth);
     engine.rootContext()->setContextProperty("updateChecker", &updateChecker);
     engine.rootContext()->setContextProperty("controlCenter", &controlCenter);
+    engine.rootContext()->setContextProperty("photoIndexService", &photoIndex);
+    engine.rootContext()->setContextProperty("photosController", &photosController);
 
     const QUrl url(QStringLiteral("qrc:/qml/Main.qml"));
     QObject::connect(

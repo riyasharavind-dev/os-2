@@ -25,6 +25,14 @@ bool WallpaperManager::loadFromConfigFile(const std::string& configPath) {
     return true;
 }
 
+bool WallpaperManager::setWallpaperPath(const std::string& filePath) {
+    if (filePath.empty() || access(filePath.c_str(), R_OK) != 0) {
+        return false;
+    }
+    settings_.filePath = filePath;
+    return true;
+}
+
 bool WallpaperManager::hasValidWallpaper() const {
     return !settings_.filePath.empty() && access(settings_.filePath.c_str(), R_OK) == 0;
 }

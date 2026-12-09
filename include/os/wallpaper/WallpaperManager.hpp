@@ -18,6 +18,7 @@ public:
     explicit WallpaperManager(WallpaperSettings settings = {});
 
     bool loadFromConfigFile(const std::string& configPath);
+    bool setWallpaperPath(const std::string& filePath);
 
     /**
      * @brief Returns a file:// URL for QML Image if the wallpaper exists on disk.

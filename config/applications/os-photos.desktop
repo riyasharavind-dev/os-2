@@ -1,0 +1,9 @@
+[Desktop Entry]
+Type=Application
+Name=Photos
+Comment=Browse photo library, albums, favourites, and view images
+Icon=/usr/share/os/assets/logo.png
+Exec=os-photos %F
+X-OS-Internal=photos
+MimeType=image/jpeg;image/png;image/webp;image/avif;image/heic;image/heif;image/bmp;image/gif;image/tiff;image/svg+xml;image/jxl;image/x-icon;image/x-icns;image/vnd.adobe.photoshop;
+Categories=Graphics;Photography;Viewer;

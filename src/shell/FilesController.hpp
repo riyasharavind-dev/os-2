@@ -104,6 +104,7 @@ signals:
     void selectionChanged();
     void clipboardChanged();
     void feedbackChanged();
+    void openImageRequested(const QString& filePath);
 
 private:
     struct NavState {

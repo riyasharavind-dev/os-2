@@ -35,6 +35,7 @@ target_link_libraries(os-shell
     PRIVATE
         os_common
         os_display
+        os_photos
         os_session
         os_wallpaper
         Qt6::Core
@@ -126,6 +127,7 @@ target_include_directories(os-files-controller-test
 
 target_link_libraries(os-files-controller-test
     PRIVATE
+        os_photos
         Qt6::Core
         Qt6::Gui
 )
@@ -172,6 +174,7 @@ target_include_directories(os-browser-and-index-test
 target_link_libraries(os-browser-and-index-test
     PRIVATE
         os_common
+        os_photos
         Qt6::Core
         Qt6::Gui
         Qt6::Network

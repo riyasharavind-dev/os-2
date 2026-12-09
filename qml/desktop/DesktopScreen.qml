@@ -19,6 +19,7 @@ Rectangle {
     property var filesWindowInstance: null
     property var settingsWindowInstance: null
     property var browserWindowInstance: null
+    property var photosWindowInstance: null
     property var runningWindows: []
     property int nextWindowId: 1
     property int topZ: 10
@@ -184,6 +185,31 @@ Rectangle {
             if (win) {
                 settingsWindowInstance = win
                 registerWindow(win, "settings")
+            }
+        }
+    }
+
+    function openPhotosWindow(imagePath) {
+        if (imagePath && imagePath.length > 0) {
+            photosController.openFile(imagePath)
+        } else {
+            photosController.openGalleryHome()
+        }
+        if (photosWindowInstance) {
+            activateWindow(photosWindowInstance)
+            return
+        }
+        var comp = Qt.createComponent("qrc:/qml/apps/PhotosWindow.qml")
+        if (comp.status === Component.Ready) {
+            var win = comp.createObject(windowLayer, {
+                x: Math.max(24, Math.round((windowLayer.width - 960) / 2)),
+                y: Math.max(16, Math.round((windowLayer.height - 620) / 2)),
+                z: ++topZ,
+                active: true
+            })
+            if (win) {
+                photosWindowInstance = win
+                registerWindow(win, "photos")
             }
         }
     }
@@ -432,6 +458,8 @@ Rectangle {
                 desktopRoot.openFilesWindow("")
             } else if (internalId === "browser") {
                 desktopRoot.openBrowserWindow()
+            } else if (internalId === "photos") {
+                desktopRoot.openPhotosWindow("")
             }
         }
         function onAppsChanged() {
@@ -502,6 +530,20 @@ Rectangle {
         z: 955
         open: desktopRoot.controlCenterOpen
         onCloseRequested: desktopRoot.controlCenterOpen = false
+    }
+
+    Connections {
+        target: filesController
+        function onOpenImageRequested(filePath) {
+            desktopRoot.openPhotosWindow(filePath)
+        }
+    }
+
+    Connections {
+        target: photosController
+        function onOpenFolderRequested(folderPath) {
+            desktopRoot.openFilesWindow("")
+        }
     }
 
     Connections {
