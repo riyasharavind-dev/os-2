@@ -2,8 +2,9 @@ import QtQuick
 import QtQuick.Controls
 
 /**
- * @brief Right-edge Control Center panel matching NotificationCenter's exact
- *        dimensions, glass gradient, corner radius, borders, and animations.
+ * @brief Redesigned translucent dark-glass Control Center (Reference Image 1)
+ *        with an integrated Expanded Wi-Fi Panel (Reference Image 2) backed by
+ *        the shared asynchronous WifiService.
  */
 Rectangle {
     id: panelRoot
@@ -11,19 +12,36 @@ Rectangle {
     property bool open: false
     property string activeSubView: ""
     property bool editMode: false
+    property string pendingSsid: ""
+    property bool pendingSecured: false
+    property string pendingPassword: ""
+    property bool confirmOpenNetwork: false
 
     signal closeRequested()
 
-    width: 340
-    radius: 18
+    function openSubView(name) {
+        activeSubView = name || ""
+        editMode = false
+        pendingSsid = ""
+        pendingPassword = ""
+        confirmOpenNetwork = false
+        if (activeSubView === "wifi") {
+            wifiService.refresh()
+        } else if (activeSubView === "bluetooth") {
+            controlCenter.refreshBluetoothDevices()
+        }
+    }
+
+    width: 368
+    radius: 24
     visible: opacity > 0.01
     opacity: open ? 1.0 : 0.0
 
     anchors.top: parent ? parent.top : undefined
     anchors.bottom: parent ? parent.bottom : undefined
     anchors.right: parent ? parent.right : undefined
-    anchors.topMargin: 58
-    anchors.bottomMargin: 62
+    anchors.topMargin: 54
+    anchors.bottomMargin: 58
     anchors.rightMargin: open ? 16 : -(width + 24)
 
     Behavior on anchors.rightMargin {
@@ -36,1074 +54,1278 @@ Rectangle {
     onOpenChanged: {
         if (open) {
             controlCenter.refresh()
+            wifiService.refresh()
         } else {
             activeSubView = ""
             editMode = false
+            pendingSsid = ""
+            pendingPassword = ""
+            confirmOpenNetwork = false
         }
     }
 
     gradient: Gradient {
         orientation: Gradient.Vertical
-        GradientStop { position: 0.0; color: "#99E4EFFB" }
-        GradientStop { position: 1.0; color: "#80D2E3F7" }
+        GradientStop { position: 0.0; color: "#E623232A" }
+        GradientStop { position: 1.0; color: "#D917171C" }
     }
 
     border.width: 1
-    border.color: "#8CFFFFFF"
+    border.color: "#33FFFFFF"
 
-    // Subtle outer border matching NotificationCenter
-    Rectangle {
-        anchors.fill: parent
-        anchors.margins: -1
-        radius: parent.radius + 1
-        color: "transparent"
-        border.width: 1
-        border.color: "#220f172a"
-        z: -1
-    }
-
-    // Consume clicks inside panel
+    // Absorb background clicks inside panel
     MouseArea {
         anchors.fill: parent
+        onPressed: function(mouse) { mouse.accepted = true }
     }
 
-    function isActionActive(actionId) {
-        if (actionId === "wifi") return controlCenter.wifiEnabled
-        if (actionId === "bluetooth") return controlCenter.bluetoothEnabled
-        if (actionId === "airplane") return controlCenter.airplaneMode
-        if (actionId === "hotspot") return controlCenter.hotspotActive
-        if (actionId === "vpn") return controlCenter.vpnActive
-        if (actionId === "ethernet") return controlCenter.ethernetConnected
-        if (actionId === "darkmode") return controlCenter.darkMode
-        if (actionId === "nightlight") return controlCenter.nightLight
-        if (actionId === "autorotate") return controlCenter.autoRotate
-        if (actionId === "audio") return controlCenter.audioAvailable && !controlCenter.muted
-        if (actionId === "micmute") return controlCenter.micMuted
-        if (actionId === "batterysaver") return controlCenter.batterySaver
-        if (actionId === "powermode") return controlCenter.powerMode === "performance"
-        if (actionId === "cameraprivacy") return controlCenter.cameraPrivacy
-        if (actionId === "dnd") return controlCenter.doNotDisturb
-        if (actionId === "focus") return controlCenter.focusMode
-        if (actionId === "recording") return controlCenter.recording
-        return false
-    }
-
-    function isActionAvailable(actionId) {
-        if (actionId === "wifi") return controlCenter.wifiAvailable
-        if (actionId === "bluetooth") return controlCenter.bluetoothAvailable
-        if (actionId === "airplane") return controlCenter.wifiAvailable || controlCenter.bluetoothAvailable
-        if (actionId === "hotspot") return controlCenter.hotspotAvailable
-        if (actionId === "vpn") return controlCenter.vpnAvailable
-        if (actionId === "ethernet") return controlCenter.ethernetConnected
-        if (actionId === "cast") return controlCenter.castAvailable
-        if (actionId === "nearby") return controlCenter.nearbySharingAvailable
-        if (actionId === "nightlight") return controlCenter.nightLightAvailable
-        if (actionId === "autorotate") return controlCenter.autoRotateAvailable
-        if (actionId === "audio") return controlCenter.audioAvailable
-        if (actionId === "micmute") return controlCenter.micAvailable
-        if (actionId === "batterysaver" || actionId === "powermode") return controlCenter.powerModeAvailable
-        if (actionId === "cameraprivacy") return controlCenter.cameraAvailable
-        if (actionId === "location") return controlCenter.locationAvailable
-        if (actionId === "recording") return controlCenter.recordingAvailable
-        return true
-    }
-
-    function actionSubtitle(actionId) {
-        if (actionId === "wifi") {
-            if (!controlCenter.wifiAvailable) return "Unavailable"
-            if (!controlCenter.wifiEnabled) return "Off"
-            return controlCenter.wifiConnected ? controlCenter.wifiSsid : "On"
-        }
-        if (actionId === "bluetooth") {
-            if (!controlCenter.bluetoothAvailable) return "Unavailable"
-            return controlCenter.bluetoothEnabled ? "On" : "Off"
-        }
-        if (actionId === "airplane") return controlCenter.airplaneMode ? "On" : "Off"
-        if (actionId === "hotspot") return controlCenter.hotspotAvailable ? (controlCenter.hotspotActive ? "Active" : "Off") : "Unavailable"
-        if (actionId === "vpn") return controlCenter.vpnAvailable ? (controlCenter.vpnActive ? controlCenter.vpnName : "Off") : "No VPN"
-        if (actionId === "ethernet") return controlCenter.ethernetConnected ? controlCenter.ethernetInterface : "Disconnected"
-        if (actionId === "cast") return controlCenter.castAvailable ? "Ready" : "Unavailable"
-        if (actionId === "nearby") return controlCenter.nearbySharingAvailable ? "Ready" : "Unavailable"
-        if (actionId === "darkmode") return controlCenter.darkMode ? "Dark" : "Light"
-        if (actionId === "nightlight") return controlCenter.nightLightAvailable ? (controlCenter.nightLight ? "On" : "Off") : "Unavailable"
-        if (actionId === "autorotate") return controlCenter.autoRotateAvailable ? (controlCenter.autoRotate ? "On" : "Off") : "No Sensor"
-        if (actionId === "audio") return controlCenter.audioAvailable ? (controlCenter.muted ? "Muted" : controlCenter.volume + "%") : "Unavailable"
-        if (actionId === "micmute") return controlCenter.micAvailable ? (controlCenter.micMuted ? "Muted" : "Active") : "Unavailable"
-        if (actionId === "batterysaver") return controlCenter.powerModeAvailable ? (controlCenter.batterySaver ? "On" : "Off") : "Unavailable"
-        if (actionId === "powermode") return controlCenter.powerModeAvailable ? controlCenter.powerMode : "Unavailable"
-        if (actionId === "cameraprivacy") return controlCenter.cameraAvailable ? (controlCenter.cameraPrivacy ? "Blocked" : "Allowed") : "No Camera"
-        if (actionId === "location") return controlCenter.locationAvailable ? "Available" : "Unavailable"
-        if (actionId === "dnd") return controlCenter.doNotDisturb ? "On" : "Off"
-        if (actionId === "focus") return controlCenter.focusMode ? "On" : "Off"
-        if (actionId === "lock") return "Session"
-        if (actionId === "screenshot") return "Capture"
-        if (actionId === "recording") return controlCenter.recordingAvailable ? (controlCenter.recording ? "Recording" : "Ready") : "Unavailable"
-        return "Open"
-    }
-
-    function triggerAction(actionId) {
-        if (actionId === "wifi") { controlCenter.setWifiEnabled(!controlCenter.wifiEnabled); return }
-        if (actionId === "bluetooth") { controlCenter.setBluetoothEnabled(!controlCenter.bluetoothEnabled); return }
-        if (actionId === "airplane") { controlCenter.setAirplaneMode(!controlCenter.airplaneMode); return }
-        if (actionId === "hotspot") { controlCenter.setHotspotActive(!controlCenter.hotspotActive); return }
-        if (actionId === "vpn") { controlCenter.toggleVpn(); return }
-        if (actionId === "ethernet") {
-            controlCenter.triggerUnsupportedAction("Ethernet", controlCenter.ethernetConnected ? ("Connected on " + controlCenter.ethernetInterface) : "No active wired link")
-            return
-        }
-        if (actionId === "cast") { controlCenter.triggerUnsupportedAction("Wireless Display", "No Miracast/Cast daemon installed"); return }
-        if (actionId === "nearby") { controlCenter.triggerUnsupportedAction("Nearby Sharing", "No Nearby Sharing service installed"); return }
-        if (actionId === "darkmode") { controlCenter.setDarkMode(!controlCenter.darkMode); return }
-        if (actionId === "nightlight") { controlCenter.setNightLight(!controlCenter.nightLight); return }
-        if (actionId === "autorotate") { controlCenter.setAutoRotate(!controlCenter.autoRotate); return }
-        if (actionId === "audio") { openSubView("audio"); return }
-        if (actionId === "micmute") { controlCenter.setMicMuted(!controlCenter.micMuted); return }
-        if (actionId === "batterysaver") { controlCenter.setBatterySaver(!controlCenter.batterySaver); return }
-        if (actionId === "powermode") { openSubView("battery"); return }
-        if (actionId === "cameraprivacy") { controlCenter.setCameraPrivacy(!controlCenter.cameraPrivacy); return }
-        if (actionId === "location") { controlCenter.triggerUnsupportedAction("Location Access", "geoclue service not installed"); return }
-        if (actionId === "dnd") { controlCenter.setDoNotDisturb(!controlCenter.doNotDisturb); return }
-        if (actionId === "focus") { controlCenter.setFocusMode(!controlCenter.focusMode); return }
-        if (actionId === "lock") { panelRoot.closeRequested(); controlCenter.lockScreen(); return }
-        if (actionId === "screenshot") { panelRoot.closeRequested(); controlCenter.captureScreenshot(); return }
-        if (actionId === "recording") { controlCenter.toggleScreenRecording(); return }
-        if (actionId === "displaysettings") { panelRoot.closeRequested(); controlCenter.requestOpenSettings("display"); return }
-        if (actionId === "keyboard") { panelRoot.closeRequested(); controlCenter.requestOpenSettings("system"); return }
-        if (actionId === "accessibility") { panelRoot.closeRequested(); controlCenter.requestOpenSettings("appearance"); return }
-        if (actionId === "notifications") { panelRoot.closeRequested(); controlCenter.requestOpenNotifications(); return }
-    }
-
-    function openSubView(viewName) {
-        if (viewName === "wifi") controlCenter.refreshWifiNetworks()
-        else if (viewName === "bluetooth") controlCenter.refreshBluetoothDevices()
-        activeSubView = viewName
-    }
-
-    function iconGlyph(iconName) {
-        if (iconName === "wifi") return "📶"
-        if (iconName === "bluetooth") return "ᛒ"
-        if (iconName === "airplane") return "✈"
-        if (iconName === "hotspot") return "📡"
-        if (iconName === "vpn") return "🛡"
-        if (iconName === "ethernet") return "🔌"
-        if (iconName === "cast") return "📺"
-        if (iconName === "share") return "⇄"
-        if (iconName === "moon") return "🌙"
-        if (iconName === "sun") return "☀"
-        if (iconName === "rotate") return "↻"
-        if (iconName === "speaker") return "🔊"
-        if (iconName === "mic") return "🎙"
-        if (iconName === "battery") return "🔋"
-        if (iconName === "bolt") return "⚡"
-        if (iconName === "camera") return "📷"
-        if (iconName === "pin") return "📍"
-        if (iconName === "bell") return "🔕"
-        if (iconName === "focus") return "◎"
-        if (iconName === "lock") return "🔒"
-        if (iconName === "screenshot") return "✂"
-        if (iconName === "record") return "⏺"
-        if (iconName === "display") return "🖥"
-        if (iconName === "keyboard") return "⌨"
-        if (iconName === "accessibility") return "♿"
-        if (iconName === "notifications") return "🔔"
-        return "•"
-    }
-
-    // Header
-    Item {
-        id: headerBar
-        anchors.top: parent.top
-        anchors.left: parent.left
-        anchors.right: parent.right
-        anchors.topMargin: 14
-        anchors.leftMargin: 16
-        anchors.rightMargin: 16
-        height: 28
-
-        Row {
-            anchors.verticalCenter: parent.verticalCenter
-            anchors.left: parent.left
-            spacing: 8
-
-            Rectangle {
-                visible: panelRoot.activeSubView.length > 0 || panelRoot.editMode
-                width: 24; height: 24; radius: 12
-                anchors.verticalCenter: parent.verticalCenter
-                color: backMouse.containsMouse ? "#330f172a" : "#1C0f172a"
-                Text { anchors.centerIn: parent; text: "←"; color: "#0f172a"; font.pixelSize: 12; font.weight: Font.Bold }
-                MouseArea {
-                    id: backMouse; anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor
-                    onClicked: {
-                        panelRoot.activeSubView = ""
-                        panelRoot.editMode = false
-                    }
-                }
-            }
-
-            Text {
-                anchors.verticalCenter: parent.verticalCenter
-                text: panelRoot.editMode
-                      ? "Edit Quick Actions"
-                      : (panelRoot.activeSubView === "wifi" ? "Wi-Fi Networks"
-                         : (panelRoot.activeSubView === "bluetooth" ? "Bluetooth"
-                            : (panelRoot.activeSubView === "audio" ? "Sound & Devices"
-                               : (panelRoot.activeSubView === "battery" ? "Battery & Power" : "Control Center"))))
-                color: "#0f172a"
-                font.pixelSize: 14
-                font.weight: Font.DemiBold
+    // Helper for tile metadata & availability
+    function tileInfo(id) {
+        if (id === "bluetooth") {
+            return {
+                title: "Bluetooth",
+                icon: "ᛒ",
+                active: controlCenter.bluetoothEnabled,
+                available: controlCenter.bluetoothAvailable,
+                expandable: true
             }
         }
-
-        Row {
-            anchors.verticalCenter: parent.verticalCenter
-            anchors.right: parent.right
-            spacing: 6
-
-            Rectangle {
-                visible: panelRoot.activeSubView.length === 0 && !panelRoot.editMode
-                width: batPillText.implicitWidth + 14
-                height: 22
-                radius: 11
-                color: batPillMouse.containsMouse ? "#330f172a" : "#1C0f172a"
-                Text {
-                    id: batPillText
-                    anchors.centerIn: parent
-                    text: batteryMonitor.available ? (batteryMonitor.percentage + "%" + (batteryMonitor.charging ? " ⚡" : "")) : "AC"
-                    color: "#1e293b"
-                    font.pixelSize: 11
-                    font.weight: Font.Medium
-                }
-                MouseArea {
-                    id: batPillMouse; anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor
-                    onClicked: panelRoot.openSubView("battery")
-                }
+        if (id === "darkmode") {
+            return {
+                title: "Dark mode",
+                icon: "◐",
+                active: controlCenter.darkMode,
+                available: true,
+                expandable: false
             }
-
-            Rectangle {
-                width: editLabel.implicitWidth + 16
-                height: 22
-                radius: 11
-                color: editMouse.containsMouse ? "#330f172a" : "#1C0f172a"
-                Text {
-                    id: editLabel
-                    anchors.centerIn: parent
-                    text: panelRoot.editMode ? "Done" : "Edit"
-                    color: "#1e293b"
-                    font.pixelSize: 11
-                    font.weight: Font.Medium
-                }
-                MouseArea {
-                    id: editMouse; anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor
-                    onClicked: {
-                        panelRoot.activeSubView = ""
-                        panelRoot.editMode = !panelRoot.editMode
-                    }
-                }
+        }
+        if (id === "nightlight") {
+            return {
+                title: "Night Light",
+                icon: "👁",
+                active: controlCenter.nightLight,
+                available: controlCenter.nightLightAvailable,
+                expandable: false
             }
+        }
+        if (id === "batterysaver") {
+            return {
+                title: "Battery Saver",
+                icon: "🔋",
+                active: controlCenter.batterySaver,
+                available: true,
+                expandable: true
+            }
+        }
+        if (id === "powermode") {
+            return {
+                title: "Power Mode",
+                icon: "⚡",
+                active: controlCenter.powerMode === "performance",
+                available: controlCenter.powerModeAvailable,
+                expandable: true
+            }
+        }
+        if (id === "autorotate") {
+            return {
+                title: "Auto-rotate",
+                icon: "↻",
+                active: controlCenter.autoRotate,
+                available: controlCenter.autoRotateAvailable,
+                expandable: false
+            }
+        }
+        if (id === "location") {
+            return {
+                title: "Location",
+                icon: "📍",
+                active: false,
+                available: controlCenter.locationAvailable,
+                expandable: false
+            }
+        }
+        if (id === "hotspot") {
+            return {
+                title: "Hotspot",
+                icon: "📡",
+                active: controlCenter.hotspotActive,
+                available: controlCenter.hotspotAvailable,
+                expandable: false
+            }
+        }
+        if (id === "screenshot") {
+            return {
+                title: "Screenshot",
+                icon: "📷",
+                active: false,
+                available: true,
+                expandable: false
+            }
+        }
+        if (id === "recording") {
+            return {
+                title: "Record",
+                icon: "⏺",
+                active: controlCenter.recording,
+                available: controlCenter.recordingAvailable,
+                expandable: false
+            }
+        }
+        if (id === "lock") {
+            return {
+                title: "Lock",
+                icon: "🔒",
+                active: false,
+                available: true,
+                expandable: false
+            }
+        }
+        return {
+            title: "Settings",
+            icon: "⚙",
+            active: false,
+            available: true,
+            expandable: false
         }
     }
 
-    // Honest Hardware / Error Feedback Banner
-    Rectangle {
-        id: feedbackBanner
-        visible: controlCenter.lastFeedback.length > 0
-        anchors.top: headerBar.bottom
-        anchors.left: parent.left
-        anchors.right: parent.right
-        anchors.topMargin: 8
-        anchors.leftMargin: 12
-        anchors.rightMargin: 12
-        height: visible ? (fbText.implicitHeight + 14) : 0
-        radius: 10
-        color: "#D9FEF2F2"
-        border.width: 1
-        border.color: "#FCA5A5"
-
-        Text {
-            id: fbText
-            anchors.left: parent.left
-            anchors.right: fbClose.left
-            anchors.verticalCenter: parent.verticalCenter
-            anchors.leftMargin: 10
-            anchors.rightMargin: 6
-            text: controlCenter.lastFeedback
-            color: "#991B1B"
-            font.pixelSize: 11
-            wrapMode: Text.WordWrap
-        }
-
-        Text {
-            id: fbClose
-            anchors.right: parent.right
-            anchors.verticalCenter: parent.verticalCenter
-            anchors.rightMargin: 10
-            text: "✕"
-            color: "#991B1B"
-            font.pixelSize: 11
-            MouseArea {
-                anchors.fill: parent; cursorShape: Qt.PointingHandCursor
-                onClicked: controlCenter.clearFeedback()
-            }
+    function triggerTile(id) {
+        if (id === "bluetooth") {
+            openSubView("bluetooth")
+        } else if (id === "darkmode") {
+            controlCenter.setDarkMode(!controlCenter.darkMode)
+        } else if (id === "nightlight") {
+            controlCenter.setNightLight(!controlCenter.nightLight)
+        } else if (id === "batterysaver") {
+            controlCenter.setBatterySaver(!controlCenter.batterySaver)
+        } else if (id === "powermode") {
+            openSubView("battery")
+        } else if (id === "autorotate") {
+            controlCenter.setAutoRotate(!controlCenter.autoRotate)
+        } else if (id === "hotspot") {
+            controlCenter.toggleHotspot()
+        } else if (id === "screenshot") {
+            panelRoot.closeRequested()
+            controlCenter.captureScreenshot()
+        } else if (id === "recording") {
+            controlCenter.toggleScreenRecording()
+        } else if (id === "lock") {
+            panelRoot.closeRequested()
+            controlCenter.lockScreen()
+        } else if (id === "settings") {
+            panelRoot.closeRequested()
+            controlCenter.openSettingsSection("system")
         }
     }
 
-    // Main Scrollable Area
+    readonly property var gridTileIds: [
+        "bluetooth", "darkmode", "nightlight", "batterysaver",
+        "powermode", "autorotate", "location", "hotspot",
+        "screenshot", "recording", "lock", "settings"
+    ]
+
+    // =========================================================================
+    // MAIN CONTROL CENTER VIEW (Reference Image 1)
+    // =========================================================================
     Flickable {
-        id: bodyFlick
-        anchors.top: feedbackBanner.visible ? feedbackBanner.bottom : headerBar.bottom
-        anchors.left: parent.left
-        anchors.right: parent.right
-        anchors.bottom: parent.bottom
-        anchors.topMargin: 10
-        anchors.leftMargin: 12
-        anchors.rightMargin: 12
-        anchors.bottomMargin: 12
+        id: mainFlick
+        visible: panelRoot.activeSubView.length === 0
+        anchors.fill: parent
+        anchors.margins: 16
+        contentHeight: mainCol.implicitHeight
         clip: true
-        contentWidth: width
-        contentHeight: mainContentCol.implicitHeight + 12
+        boundsBehavior: Flickable.StopAtBounds
 
         Column {
-            id: mainContentCol
-            width: parent.width
-            spacing: 10
+            id: mainCol
+            width: mainFlick.width
+            spacing: 12
 
-            // ==================== MAIN CONTROL CENTER VIEW ====================
-            Column {
-                visible: panelRoot.activeSubView === "" && !panelRoot.editMode
+            // Top Action & Status Bar
+            Row {
                 width: parent.width
-                spacing: 10
+                height: 34
 
-                // Quick Actions 2-Column Grid
-                Grid {
-                    width: parent.width
-                    columns: 2
-                    columnSpacing: 8
-                    rowSpacing: 8
+                Rectangle {
+                    height: 28
+                    width: statusBadgeRow.implicitWidth + 18
+                    radius: 14
+                    anchors.verticalCenter: parent.verticalCenter
+                    color: wifiService.connected ? "#22C55E" : "#38FFFFFF"
 
-                    Repeater {
-                        model: controlCenter.activeActions
+                    Row {
+                        id: statusBadgeRow
+                        anchors.centerIn: parent
+                        spacing: 6
+                        Text {
+                            anchors.verticalCenter: parent.verticalCenter
+                            text: wifiService.connected ? "●" : "○"
+                            color: "#FFFFFF"
+                            font.pixelSize: 10
+                        }
+                        Text {
+                            anchors.verticalCenter: parent.verticalCenter
+                            text: wifiService.connected
+                                  ? wifiService.connectedSsid
+                                  : (controlCenter.ethernetConnected ? "Ethernet" : "Controls")
+                            color: "#FFFFFF"
+                            font.pixelSize: 12
+                            font.bold: true
+                        }
+                    }
+                }
 
-                        Rectangle {
-                            id: tile
-                            width: (parent.width - 8) / 2
-                            height: 58
-                            radius: 15
+                Item {
+                    width: Math.max(8, parent.width - 118 - statusBadgeRow.implicitWidth - 18)
+                    height: 1
+                }
 
-                            readonly property string aid: modelData.id
-                            readonly property bool active: panelRoot.isActionActive(aid)
-                            readonly property bool avail: panelRoot.isActionAvailable(aid)
-                            readonly property bool hasSub: Boolean(modelData.expandable)
+                Row {
+                    spacing: 8
+                    anchors.verticalCenter: parent.verticalCenter
 
-                            gradient: Gradient {
-                                orientation: Gradient.Vertical
-                                GradientStop {
-                                    position: 0.0
-                                    color: tile.active
-                                           ? (tileMouse.containsMouse ? "#E61E88FF" : "#D9007AFF")
-                                           : (tileMouse.containsMouse ? "#EBF6FAFF" : "#D4EDF5FE")
-                                }
-                                GradientStop {
-                                    position: 1.0
-                                    color: tile.active
-                                           ? (tileMouse.containsMouse ? "#E6006BE6" : "#CC0062CC")
-                                           : (tileMouse.containsMouse ? "#E0E6F1FC" : "#BFE0EEFC")
-                                }
+                    // Settings gear button
+                    Rectangle {
+                        width: 34; height: 34; radius: 17
+                        color: gearArea.containsMouse ? "#3DFFFFFF" : "#24FFFFFF"
+                        Text { anchors.centerIn: parent; text: "⚙"; color: "#FFFFFF"; font.pixelSize: 15 }
+                        MouseArea {
+                            id: gearArea
+                            anchors.fill: parent
+                            hoverEnabled: true
+                            cursorShape: Qt.PointingHandCursor
+                            onClicked: {
+                                panelRoot.closeRequested()
+                                controlCenter.openSettingsSection("wifi")
                             }
-                            border.width: 1
-                            border.color: tile.active ? "#80FFFFFF" : "#A6FFFFFF"
-                            opacity: tile.avail ? 1.0 : 0.65
+                        }
+                    }
 
-                            Row {
-                                anchors.fill: parent
-                                anchors.leftMargin: 10
-                                anchors.rightMargin: 8
-                                spacing: 8
+                    // Edit Quick Actions button
+                    Rectangle {
+                        width: 34; height: 34; radius: 17
+                        color: panelRoot.editMode ? "#0078D4" : (editArea.containsMouse ? "#3DFFFFFF" : "#24FFFFFF")
+                        Text { anchors.centerIn: parent; text: "✎"; color: "#FFFFFF"; font.pixelSize: 14 }
+                        MouseArea {
+                            id: editArea
+                            anchors.fill: parent
+                            hoverEnabled: true
+                            cursorShape: Qt.PointingHandCursor
+                            onClicked: panelRoot.editMode = !panelRoot.editMode
+                        }
+                    }
 
-                                Rectangle {
-                                    width: 28; height: 28; radius: 14
-                                    anchors.verticalCenter: parent.verticalCenter
-                                    color: tile.active ? "#33FFFFFF" : "#1A0f172a"
-                                    Text {
-                                        anchors.centerIn: parent
-                                        text: panelRoot.iconGlyph(modelData.icon)
-                                        color: tile.active ? "#ffffff" : "#0f172a"
-                                        font.pixelSize: 13
-                                    }
+                    // Refresh button
+                    Rectangle {
+                        width: 34; height: 34; radius: 17
+                        color: moreArea.containsMouse ? "#3DFFFFFF" : "#24FFFFFF"
+                        Text { anchors.centerIn: parent; text: "⋮"; color: "#FFFFFF"; font.pixelSize: 16; font.bold: true }
+                        MouseArea {
+                            id: moreArea
+                            anchors.fill: parent
+                            hoverEnabled: true
+                            cursorShape: Qt.PointingHandCursor
+                            onClicked: {
+                                controlCenter.refresh()
+                                wifiService.refresh()
+                            }
+                        }
+                    }
+                }
+            }
+
+            // Feedback Banner (errors / unavailable notices)
+            Rectangle {
+                visible: controlCenter.lastFeedback.length > 0 || wifiService.errorMessage.length > 0
+                width: parent.width
+                height: feedbackText.implicitHeight + 14
+                radius: 12
+                color: "#33EF4444"
+                border.width: 1
+                border.color: "#66F87171"
+
+                Text {
+                    id: feedbackText
+                    anchors.fill: parent
+                    anchors.margins: 7
+                    wrapMode: Text.WordWrap
+                    text: wifiService.errorMessage.length > 0 ? wifiService.errorMessage : controlCenter.lastFeedback
+                    color: "#FECACA"
+                    font.pixelSize: 11
+                }
+            }
+
+            // BENTO ROW 1: Connectivity Card (left) + Media Card (right)
+            Row {
+                width: parent.width
+                spacing: 12
+
+                // Left Connectivity Card
+                Rectangle {
+                    width: (parent.width - 12) / 2
+                    height: 132
+                    radius: 20
+                    color: "#22FFFFFF"
+                    border.width: 1
+                    border.color: "#20FFFFFF"
+
+                    Column {
+                        anchors.fill: parent
+                        anchors.margins: 12
+                        spacing: 10
+
+                        // Top Wi-Fi Row (button + SSID/status + expand)
+                        Row {
+                            width: parent.width
+                            height: 46
+                            spacing: 10
+
+                            Rectangle {
+                                width: 42; height: 42; radius: 21
+                                anchors.verticalCenter: parent.verticalCenter
+                                color: wifiService.connected
+                                       ? "#2563EB"
+                                       : (wifiService.enabled ? "#3B82F6" : "#33FFFFFF")
+                                Text {
+                                    anchors.centerIn: parent
+                                    text: "🛜"
+                                    color: "#FFFFFF"
+                                    font.pixelSize: 16
                                 }
-
-                                Column {
-                                    anchors.verticalCenter: parent.verticalCenter
-                                    width: parent.width - 36 - (tile.hasSub ? 20 : 0)
-                                    spacing: 1
-                                    Text {
-                                        width: parent.width
-                                        text: modelData.label
-                                        color: tile.active ? "#ffffff" : "#0f172a"
-                                        font.pixelSize: 12
-                                        font.weight: Font.DemiBold
-                                        elide: Text.ElideRight
-                                    }
-                                    Text {
-                                        width: parent.width
-                                        text: panelRoot.actionSubtitle(tile.aid)
-                                        color: tile.active ? "#E6FFFFFF" : "#475569"
-                                        font.pixelSize: 10
-                                        elide: Text.ElideRight
-                                    }
-                                }
-
-                                Rectangle {
-                                    visible: tile.hasSub
-                                    width: 18; height: 28; radius: 6
-                                    anchors.verticalCenter: parent.verticalCenter
-                                    color: subMouse.containsMouse ? (tile.active ? "#33FFFFFF" : "#1A0f172a") : "transparent"
-                                    Text {
-                                        anchors.centerIn: parent
-                                        text: "›"
-                                        color: tile.active ? "#ffffff" : "#334155"
-                                        font.pixelSize: 14
-                                        font.weight: Font.Bold
-                                    }
-                                    MouseArea {
-                                        id: subMouse; anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor
-                                        onClicked: {
-                                            if (tile.aid === "wifi") panelRoot.openSubView("wifi")
-                                            else if (tile.aid === "bluetooth") panelRoot.openSubView("bluetooth")
-                                            else if (tile.aid === "audio") panelRoot.openSubView("audio")
-                                            else panelRoot.openSubView("battery")
+                                MouseArea {
+                                    anchors.fill: parent
+                                    cursorShape: Qt.PointingHandCursor
+                                    onClicked: {
+                                        if (wifiService.hardwareAvailable && wifiService.serviceAvailable) {
+                                            wifiService.setWifiEnabled(!wifiService.enabled)
+                                        } else {
+                                            panelRoot.openSubView("wifi")
                                         }
                                     }
                                 }
+                            }
+
+                            Column {
+                                width: parent.width - 52
+                                anchors.verticalCenter: parent.verticalCenter
+                                spacing: 2
+
+                                Text {
+                                    width: parent.width
+                                    elide: Text.ElideRight
+                                    text: wifiService.connected ? wifiService.connectedSsid : "Wi-Fi"
+                                    color: "#FFFFFF"
+                                    font.pixelSize: 13
+                                    font.bold: true
+                                }
+                                Text {
+                                    width: parent.width
+                                    elide: Text.ElideRight
+                                    text: !wifiService.serviceAvailable
+                                          ? "NM Offline"
+                                          : (!wifiService.hardwareAvailable
+                                             ? "Unavailable"
+                                             : (wifiService.connected ? "Connected" : (wifiService.enabled ? "On ›" : "Off ›")))
+                                    color: "#B8FFFFFF"
+                                    font.pixelSize: 11
+                                }
+
+                                MouseArea {
+                                    anchors.fill: parent
+                                    cursorShape: Qt.PointingHandCursor
+                                    onClicked: panelRoot.openSubView("wifi")
+                                }
+                            }
+                        }
+
+                        Rectangle {
+                            width: parent.width
+                            height: 1
+                            color: "#1FFFFFFF"
+                        }
+
+                        // Bottom Row: Ethernet + Airplane Mode
+                        Row {
+                            width: parent.width
+                            height: 42
+                            spacing: 12
+
+                            Rectangle {
+                                width: 42; height: 42; radius: 21
+                                color: controlCenter.ethernetConnected ? "#22C55E" : "#2EFFFFFF"
+                                Text {
+                                    anchors.centerIn: parent
+                                    text: "⇅"
+                                    color: "#FFFFFF"
+                                    font.pixelSize: 16
+                                    font.bold: true
+                                }
+                                MouseArea {
+                                    anchors.fill: parent
+                                    cursorShape: Qt.PointingHandCursor
+                                    onClicked: panelRoot.openSubView("wifi")
+                                }
+                            }
+
+                            Rectangle {
+                                width: 42; height: 42; radius: 21
+                                color: controlCenter.airplaneMode ? "#F59E0B" : "#2EFFFFFF"
+                                Text {
+                                    anchors.centerIn: parent
+                                    text: "✈"
+                                    color: "#FFFFFF"
+                                    font.pixelSize: 16
+                                }
+                                MouseArea {
+                                    anchors.fill: parent
+                                    cursorShape: Qt.PointingHandCursor
+                                    onClicked: controlCenter.setAirplaneMode(!controlCenter.airplaneMode)
+                                }
+                            }
+                        }
+                    }
+                }
+
+                // Right Media Card
+                Rectangle {
+                    width: (parent.width - 12) / 2
+                    height: 132
+                    radius: 20
+                    color: "#22FFFFFF"
+                    border.width: 1
+                    border.color: "#20FFFFFF"
+
+                    Column {
+                        anchors.fill: parent
+                        anchors.margins: 12
+                        spacing: 8
+
+                        Row {
+                            width: parent.width
+                            height: 40
+                            Rectangle {
+                                width: 38; height: 38; radius: 10
+                                color: "#D9FFFFFF"
+                                Text {
+                                    anchors.centerIn: parent
+                                    text: "♪"
+                                    color: "#475569"
+                                    font.pixelSize: 18
+                                    font.bold: true
+                                }
+                            }
+                            Item { width: parent.width - 66; height: 1 }
+                            Rectangle {
+                                width: 28; height: 28; radius: 14
+                                color: "#22FFFFFF"
+                                Text { anchors.centerIn: parent; text: "🔊"; color: "#FFFFFF"; font.pixelSize: 12 }
+                                MouseArea {
+                                    anchors.fill: parent
+                                    cursorShape: Qt.PointingHandCursor
+                                    onClicked: panelRoot.openSubView("audio")
+                                }
+                            }
+                        }
+
+                        Text {
+                            width: parent.width
+                            elide: Text.ElideRight
+                            text: controlCenter.mediaAvailable && controlCenter.mediaTitle.length > 0
+                                  ? controlCenter.mediaTitle
+                                  : "Not playing"
+                            color: "#FFFFFF"
+                            font.pixelSize: 13
+                            font.bold: true
+                        }
+
+                        Row {
+                            width: parent.width
+                            height: 30
+                            spacing: 14
+                            anchors.horizontalCenter: parent.horizontalCenter
+
+                            Rectangle {
+                                width: 32; height: 28; radius: 8
+                                color: "transparent"
+                                Text { anchors.centerIn: parent; text: "⏮"; color: controlCenter.mediaAvailable ? "#FFFFFF" : "#66FFFFFF"; font.pixelSize: 15 }
+                                MouseArea {
+                                    anchors.fill: parent
+                                    enabled: controlCenter.mediaAvailable
+                                    cursorShape: Qt.PointingHandCursor
+                                    onClicked: controlCenter.mediaPrevious()
+                                }
+                            }
+                            Rectangle {
+                                width: 36; height: 28; radius: 8
+                                color: "transparent"
+                                Text {
+                                    anchors.centerIn: parent
+                                    text: controlCenter.mediaPlaying ? "⏸" : "▶"
+                                    color: controlCenter.mediaAvailable ? "#FFFFFF" : "#88FFFFFF"
+                                    font.pixelSize: 16
+                                }
+                                MouseArea {
+                                    anchors.fill: parent
+                                    enabled: controlCenter.mediaAvailable
+                                    cursorShape: Qt.PointingHandCursor
+                                    onClicked: controlCenter.mediaPlayPause()
+                                }
+                            }
+                            Rectangle {
+                                width: 32; height: 28; radius: 8
+                                color: "transparent"
+                                Text { anchors.centerIn: parent; text: "⏭"; color: controlCenter.mediaAvailable ? "#FFFFFF" : "#66FFFFFF"; font.pixelSize: 15 }
+                                MouseArea {
+                                    anchors.fill: parent
+                                    enabled: controlCenter.mediaAvailable
+                                    cursorShape: Qt.PointingHandCursor
+                                    onClicked: controlCenter.mediaNext()
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+
+            // BENTO ROW 2: Stacked Audio/DND Pills (left) + Vertical Sliders (right)
+            Row {
+                width: parent.width
+                spacing: 12
+
+                // Left Stacked Pills
+                Column {
+                    width: (parent.width - 12) / 2
+                    spacing: 10
+
+                    // Audio / Mic Mute Split Pill
+                    Rectangle {
+                        width: parent.width
+                        height: 54
+                        radius: 18
+                        color: "#22FFFFFF"
+                        border.width: 1
+                        border.color: "#20FFFFFF"
+
+                        Row {
+                            anchors.fill: parent
+                            anchors.margins: 8
+                            spacing: 8
+
+                            Rectangle {
+                                width: (parent.width - 17) / 2
+                                height: parent.height
+                                radius: 14
+                                color: controlCenter.muted ? "#EF4444" : "#26FFFFFF"
+                                Text {
+                                    anchors.centerIn: parent
+                                    text: controlCenter.muted ? "🔇" : "🔊"
+                                    color: "#FFFFFF"
+                                    font.pixelSize: 16
+                                }
+                                MouseArea {
+                                    anchors.fill: parent
+                                    cursorShape: Qt.PointingHandCursor
+                                    onClicked: controlCenter.setMuted(!controlCenter.muted)
+                                }
+                            }
+
+                            Rectangle {
+                                width: 1
+                                height: 26
+                                anchors.verticalCenter: parent.verticalCenter
+                                color: "#26FFFFFF"
+                            }
+
+                            Rectangle {
+                                width: (parent.width - 17) / 2
+                                height: parent.height
+                                radius: 14
+                                color: controlCenter.micMuted ? "#F59E0B" : "#26FFFFFF"
+                                Text {
+                                    anchors.centerIn: parent
+                                    text: controlCenter.micMuted ? "🎙✕" : "🎙"
+                                    color: "#FFFFFF"
+                                    font.pixelSize: 14
+                                }
+                                MouseArea {
+                                    anchors.fill: parent
+                                    enabled: controlCenter.micAvailable
+                                    cursorShape: Qt.PointingHandCursor
+                                    onClicked: controlCenter.setMicMuted(!controlCenter.micMuted)
+                                }
+                            }
+                        }
+                    }
+
+                    // Do Not Disturb Pill
+                    Rectangle {
+                        width: parent.width
+                        height: 54
+                        radius: 18
+                        color: controlCenter.doNotDisturb ? "#4F46E5" : "#22FFFFFF"
+                        border.width: 1
+                        border.color: controlCenter.doNotDisturb ? "#818CF8" : "#20FFFFFF"
+
+                        Row {
+                            anchors.fill: parent
+                            anchors.margins: 8
+                            spacing: 10
+
+                            Rectangle {
+                                width: 38; height: 38; radius: 19
+                                anchors.verticalCenter: parent.verticalCenter
+                                color: controlCenter.doNotDisturb ? "#FFFFFF" : "#2EFFFFFF"
+                                Text {
+                                    anchors.centerIn: parent
+                                    text: "🌙"
+                                    color: controlCenter.doNotDisturb ? "#4F46E5" : "#FFFFFF"
+                                    font.pixelSize: 15
+                                }
+                            }
+
+                            Text {
+                                anchors.verticalCenter: parent.verticalCenter
+                                width: parent.width - 48
+                                wrapMode: Text.WordWrap
+                                text: "Do Not\nDisturb"
+                                color: "#FFFFFF"
+                                font.pixelSize: 12
+                                font.bold: true
+                            }
+                        }
+
+                        MouseArea {
+                            anchors.fill: parent
+                            cursorShape: Qt.PointingHandCursor
+                            onClicked: controlCenter.setDoNotDisturb(!controlCenter.doNotDisturb)
+                        }
+                    }
+                }
+
+                // Right Tall Vertical Pill Sliders (Volume + Brightness)
+                Row {
+                    width: (parent.width - 12) / 2
+                    spacing: 12
+
+                    // Vertical Volume Slider
+                    Rectangle {
+                        id: volTrack
+                        width: (parent.width - 12) / 2
+                        height: 118
+                        radius: 20
+                        color: "#22FFFFFF"
+                        border.width: 1
+                        border.color: "#26FFFFFF"
+                        clip: true
+
+                        readonly property real ratio: controlCenter.audioAvailable
+                                                      ? Math.max(0.0, Math.min(1.0, controlCenter.volume / 100.0))
+                                                      : 0.0
+
+                        Rectangle {
+                            anchors.left: parent.left
+                            anchors.right: parent.right
+                            anchors.bottom: parent.bottom
+                            height: Math.round(parent.height * parent.ratio)
+                            color: "#EBFFFFFF"
+                        }
+
+                        Text {
+                            anchors.horizontalCenter: parent.horizontalCenter
+                            anchors.bottom: parent.bottom
+                            anchors.bottomMargin: 12
+                            text: controlCenter.muted ? "🔇" : "🔊"
+                            color: volTrack.ratio > 0.25 ? "#2563EB" : "#FFFFFF"
+                            font.pixelSize: 18
+                        }
+
+                        MouseArea {
+                            anchors.fill: parent
+                            enabled: controlCenter.audioAvailable
+                            cursorShape: Qt.PointingHandCursor
+                            function applyY(yPos) {
+                                var pct = Math.round((1.0 - Math.max(0.0, Math.min(1.0, yPos / volTrack.height))) * 100)
+                                controlCenter.setVolume(pct)
+                            }
+                            onPressed: function(mouse) { applyY(mouse.y) }
+                            onPositionChanged: function(mouse) { if (pressed) applyY(mouse.y) }
+                            onWheel: function(wheel) {
+                                var delta = wheel.angleDelta.y > 0 ? 5 : -5
+                                controlCenter.setVolume(Math.max(0, Math.min(100, controlCenter.volume + delta)))
+                            }
+                        }
+                    }
+
+                    // Vertical Brightness Slider
+                    Rectangle {
+                        id: brightTrack
+                        width: (parent.width - 12) / 2
+                        height: 118
+                        radius: 20
+                        color: "#22FFFFFF"
+                        border.width: 1
+                        border.color: "#26FFFFFF"
+                        opacity: controlCenter.brightnessAvailable ? 1.0 : 0.45
+                        clip: true
+
+                        readonly property real ratio: controlCenter.brightnessAvailable
+                                                      ? Math.max(0.0, Math.min(1.0, controlCenter.brightness / 100.0))
+                                                      : 0.0
+
+                        Rectangle {
+                            anchors.left: parent.left
+                            anchors.right: parent.right
+                            anchors.bottom: parent.bottom
+                            height: Math.round(parent.height * parent.ratio)
+                            color: "#EBFFFFFF"
+                        }
+
+                        Text {
+                            anchors.horizontalCenter: parent.horizontalCenter
+                            anchors.bottom: parent.bottom
+                            anchors.bottomMargin: 12
+                            text: controlCenter.brightnessAvailable ? "☀" : "N/A"
+                            color: brightTrack.ratio > 0.25 ? "#0F172A" : "#FFFFFF"
+                            font.pixelSize: controlCenter.brightnessAvailable ? 18 : 11
+                            font.bold: !controlCenter.brightnessAvailable
+                        }
+
+                        MouseArea {
+                            anchors.fill: parent
+                            enabled: controlCenter.brightnessAvailable
+                            cursorShape: controlCenter.brightnessAvailable ? Qt.PointingHandCursor : Qt.ArrowCursor
+                            function applyY(yPos) {
+                                var pct = Math.round((1.0 - Math.max(0.0, Math.min(1.0, yPos / brightTrack.height))) * 100)
+                                controlCenter.setBrightness(pct)
+                            }
+                            onPressed: function(mouse) { applyY(mouse.y) }
+                            onPositionChanged: function(mouse) { if (pressed) applyY(mouse.y) }
+                        }
+                    }
+                }
+            }
+
+            // QUICK SETTINGS 4-COLUMN GRID (Reference Image 1)
+            Grid {
+                width: parent.width
+                columns: 4
+                columnSpacing: 10
+                rowSpacing: 12
+
+                Repeater {
+                    model: panelRoot.gridTileIds
+                    delegate: Column {
+                        width: (mainCol.width - 30) / 4
+                        spacing: 5
+                        readonly property var info: panelRoot.tileInfo(modelData)
+
+                        Rectangle {
+                            width: 56
+                            height: 56
+                            radius: 16
+                            anchors.horizontalCenter: parent.horizontalCenter
+                            opacity: info.available ? 1.0 : 0.42
+                            color: info.active ? "#F2FFFFFF" : (tileMouse.containsMouse ? "#36FFFFFF" : "#22FFFFFF")
+                            border.width: 1
+                            border.color: info.active ? "#FFFFFF" : "#24FFFFFF"
+
+                            Text {
+                                anchors.centerIn: parent
+                                text: info.icon
+                                color: info.active ? "#2563EB" : "#FFFFFF"
+                                font.pixelSize: 20
                             }
 
                             MouseArea {
                                 id: tileMouse
                                 anchors.fill: parent
-                                anchors.rightMargin: tile.hasSub ? 22 : 0
                                 hoverEnabled: true
-                                cursorShape: Qt.PointingHandCursor
-                                onClicked: panelRoot.triggerAction(tile.aid)
+                                enabled: info.available
+                                cursorShape: info.available ? Qt.PointingHandCursor : Qt.ArrowCursor
+                                onClicked: panelRoot.triggerTile(modelData)
                             }
                         }
-                    }
-                }
 
-                // Sliders Card (Brightness & Volume)
-                Rectangle {
-                    width: parent.width
-                    height: slidersCol.implicitHeight + 22
-                    radius: 15
-                    gradient: Gradient {
-                        orientation: Gradient.Vertical
-                        GradientStop { position: 0.0; color: "#D4EDF5FE" }
-                        GradientStop { position: 1.0; color: "#BFE0EEFC" }
-                    }
-                    border.width: 1
-                    border.color: "#A6FFFFFF"
-
-                    Column {
-                        id: slidersCol
-                        anchors.fill: parent
-                        anchors.margins: 11
-                        spacing: 10
-
-                        // Brightness
-                        Column {
+                        Text {
                             width: parent.width
-                            spacing: 4
-                            Row {
-                                width: parent.width
-                                Text {
-                                    text: "☀  Display Brightness"
-                                    color: "#0f172a"; font.pixelSize: 12; font.weight: Font.DemiBold
-                                    width: parent.width - 70
-                                }
-                                Text {
-                                    text: controlCenter.brightnessAvailable ? (controlCenter.brightness + "%") : "Unavailable"
-                                    color: controlCenter.brightnessAvailable ? "#334155" : "#94a3b8"
-                                    font.pixelSize: 11
-                                    horizontalAlignment: Text.AlignRight
-                                    width: 70
-                                }
-                            }
-                            Slider {
-                                width: parent.width
-                                height: 22
-                                from: 5; to: 100; stepSize: 1
-                                value: controlCenter.brightness
-                                enabled: controlCenter.brightnessAvailable
-                                onMoved: controlCenter.setBrightness(Math.round(value))
-                            }
-                        }
-
-                        // Volume
-                        Column {
-                            width: parent.width
-                            spacing: 4
-                            readonly property bool audioReady: (typeof audioManager !== "undefined") ? audioManager.serverAvailable : controlCenter.audioAvailable
-                            readonly property bool isMuted: (typeof audioManager !== "undefined") ? audioManager.muted : controlCenter.muted
-                            readonly property int curVol: (typeof audioManager !== "undefined") ? audioManager.volume : controlCenter.volume
-                            Row {
-                                width: parent.width
-                                Text {
-                                    text: (parent.parent.isMuted ? "🔇" : "🔊") + "  Sound Volume"
-                                    color: "#0f172a"; font.pixelSize: 12; font.weight: Font.DemiBold
-                                    width: parent.width - 70
-                                    MouseArea {
-                                        anchors.fill: parent; cursorShape: Qt.PointingHandCursor
-                                        onClicked: {
-                                            if (typeof audioManager !== "undefined") audioManager.toggleMute()
-                                            else controlCenter.setMuted(!controlCenter.muted)
-                                        }
-                                    }
-                                }
-                                Text {
-                                    text: parent.parent.audioReady
-                                          ? (parent.parent.isMuted ? "Muted" : (parent.parent.curVol + "%"))
-                                          : "Unavailable"
-                                    color: parent.parent.audioReady ? "#334155" : "#94a3b8"
-                                    font.pixelSize: 11
-                                    horizontalAlignment: Text.AlignRight
-                                    width: 70
-                                }
-                            }
-                            Slider {
-                                width: parent.width
-                                height: 22
-                                from: 0; to: 100; stepSize: 1
-                                value: parent.curVol
-                                enabled: parent.audioReady
-                                onMoved: {
-                                    if (typeof audioManager !== "undefined") audioManager.setVolume(Math.round(value))
-                                    else controlCenter.setVolume(Math.round(value))
-                                }
-                            }
-                        }
-                    }
-                }
-
-                // Media Playback Card
-                Rectangle {
-                    width: parent.width
-                    height: mediaCol.implicitHeight + 20
-                    radius: 15
-                    gradient: Gradient {
-                        orientation: Gradient.Vertical
-                        GradientStop { position: 0.0; color: "#D4EDF5FE" }
-                        GradientStop { position: 1.0; color: "#BFE0EEFC" }
-                    }
-                    border.width: 1
-                    border.color: "#A6FFFFFF"
-
-                    Row {
-                        id: mediaCol
-                        anchors.fill: parent
-                        anchors.margins: 10
-                        spacing: 8
-
-                        readonly property bool mAvail: (typeof audioManager !== "undefined") ? audioManager.mediaAvailable : controlCenter.mediaAvailable
-                        readonly property bool mPlaying: (typeof audioManager !== "undefined") ? audioManager.mediaPlaying : controlCenter.mediaPlaying
-                        readonly property string mTitle: (typeof audioManager !== "undefined") ? audioManager.mediaTitle : controlCenter.mediaTitle
-                        readonly property string mApp: (typeof audioManager !== "undefined") ? audioManager.mediaApp : controlCenter.mediaArtist
-                        readonly property bool mCanSkip: (typeof audioManager !== "undefined") ? audioManager.mediaCanSkip : true
-
-                        Column {
-                            width: parent.width - 94
-                            anchors.verticalCenter: parent.verticalCenter
-                            spacing: 2
-                            Text {
-                                width: parent.width
-                                text: mediaCol.mAvail
-                                      ? (mediaCol.mTitle.length > 0 ? mediaCol.mTitle : "Media Playing")
-                                      : "No Active Media"
-                                color: "#0f172a"; font.pixelSize: 12; font.weight: Font.DemiBold; elide: Text.ElideRight
-                            }
-                            Text {
-                                width: parent.width
-                                text: mediaCol.mAvail
-                                      ? (mediaCol.mApp.length > 0 ? mediaCol.mApp : "Active Media")
-                                      : "Start audio or video playback to control"
-                                color: "#475569"; font.pixelSize: 11; elide: Text.ElideRight
-                            }
-                        }
-
-                        Row {
-                            anchors.verticalCenter: parent.verticalCenter
-                            spacing: 4
-                            opacity: mediaCol.mAvail ? 1.0 : 0.4
-                            Repeater {
-                                model: [
-                                    { label: "⏮", act: "prev", show: mediaCol.mCanSkip },
-                                    { label: mediaCol.mPlaying ? "⏸" : "▶", act: "play", show: true },
-                                    { label: "⏭", act: "next", show: mediaCol.mCanSkip }
-                                ]
-                                Rectangle {
-                                    visible: modelData.show
-                                    width: 26; height: 26; radius: 13
-                                    color: mMouse.containsMouse ? "#330f172a" : "#1A0f172a"
-                                    Text { anchors.centerIn: parent; text: modelData.label; color: "#0f172a"; font.pixelSize: 11 }
-                                    MouseArea {
-                                        id: mMouse; anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor
-                                        onClicked: {
-                                            if (typeof audioManager !== "undefined") {
-                                                if (modelData.act === "prev") audioManager.mediaPrevious()
-                                                else if (modelData.act === "play") audioManager.mediaPlayPause()
-                                                else audioManager.mediaNext()
-                                            } else {
-                                                if (modelData.act === "prev") controlCenter.mediaPrevious()
-                                                else if (modelData.act === "play") controlCenter.mediaPlayPause()
-                                                else controlCenter.mediaNext()
-                                            }
-                                        }
-                                    }
-                                }
-                            }
-                        }
-                    }
-                }
-
-                // System & Display Shortcuts Card
-                Rectangle {
-                    width: parent.width
-                    height: sysCol.implicitHeight + 20
-                    radius: 15
-                    gradient: Gradient {
-                        orientation: Gradient.Vertical
-                        GradientStop { position: 0.0; color: "#D4EDF5FE" }
-                        GradientStop { position: 1.0; color: "#BFE0EEFC" }
-                    }
-                    border.width: 1
-                    border.color: "#A6FFFFFF"
-
-                    Column {
-                        id: sysCol
-                        anchors.fill: parent
-                        anchors.margins: 10
-                        spacing: 6
-
-                        Text { text: "System & Settings Shortcuts"; color: "#475569"; font.pixelSize: 11; font.weight: Font.DemiBold }
-
-                        Grid {
-                            width: parent.width
-                            columns: 2
-                            columnSpacing: 6
-                            rowSpacing: 6
-
-                            Repeater {
-                                model: [
-                                    { label: "Display & Monitors", target: "display" },
-                                    { label: "Battery & Power", target: "battery" },
-                                    { label: "Security & Privacy", target: "security" },
-                                    { label: "Lock Screen", target: "lock" },
-                                    { label: "Notifications", target: "notifications" },
-                                    { label: "System & Keyboard", target: "system" }
-                                ]
-                                Rectangle {
-                                    width: (parent.width - 6) / 2
-                                    height: 28
-                                    radius: 8
-                                    color: scMouse.containsMouse ? "#260f172a" : "#140f172a"
-                                    Text {
-                                        anchors.centerIn: parent
-                                        text: modelData.label
-                                        color: "#0f172a"; font.pixelSize: 11; font.weight: Font.Medium
-                                    }
-                                    MouseArea {
-                                        id: scMouse; anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor
-                                        onClicked: {
-                                            panelRoot.closeRequested()
-                                            if (modelData.target === "lock") controlCenter.lockScreen()
-                                            else if (modelData.target === "notifications") controlCenter.requestOpenNotifications()
-                                            else controlCenter.requestOpenSettings(modelData.target)
-                                        }
-                                    }
-                                }
-                            }
+                            horizontalAlignment: Text.AlignHCenter
+                            elide: Text.ElideRight
+                            text: info.available ? info.title : (info.title + " (N/A)")
+                            color: info.available ? "#E6FFFFFF" : "#88FFFFFF"
+                            font.pixelSize: 11
                         }
                     }
                 }
             }
+        }
+    }
 
-            // ==================== WI-FI SUB-VIEW ====================
-            Column {
-                visible: panelRoot.activeSubView === "wifi"
+    // =========================================================================
+    // EXPANDED WI-FI PANEL (Reference Image 2)
+    // =========================================================================
+    Item {
+        id: wifiPanel
+        visible: panelRoot.activeSubView === "wifi"
+        anchors.fill: parent
+
+        Column {
+            anchors.fill: parent
+
+            // Centered Header with Back & Toggle
+            Item {
                 width: parent.width
-                spacing: 8
+                height: 62
 
                 Rectangle {
-                    width: parent.width; height: 42; radius: 13
-                    color: "#D4EDF5FE"; border.width: 1; border.color: "#A6FFFFFF"
+                    anchors.left: parent.left
+                    anchors.leftMargin: 14
+                    anchors.verticalCenter: parent.verticalCenter
+                    width: 30; height: 30; radius: 15
+                    color: wifiBackArea.containsMouse ? "#33FFFFFF" : "#1FFFFFFF"
+                    Text { anchors.centerIn: parent; text: "‹"; color: "#FFFFFF"; font.pixelSize: 18; font.bold: true }
+                    MouseArea {
+                        id: wifiBackArea
+                        anchors.fill: parent
+                        hoverEnabled: true
+                        cursorShape: Qt.PointingHandCursor
+                        onClicked: panelRoot.openSubView("")
+                    }
+                }
+
+                Row {
+                    anchors.centerIn: parent
+                    spacing: 10
+                    Text {
+                        anchors.verticalCenter: parent.verticalCenter
+                        text: "🛜"
+                        color: "#FFFFFF"
+                        font.pixelSize: 20
+                    }
+                    Text {
+                        anchors.verticalCenter: parent.verticalCenter
+                        text: "Wi-Fi"
+                        color: "#FFFFFF"
+                        font.pixelSize: 16
+                        font.bold: true
+                    }
+                }
+
+                Rectangle {
+                    anchors.right: parent.right
+                    anchors.rightMargin: 14
+                    anchors.verticalCenter: parent.verticalCenter
+                    width: 52; height: 26; radius: 13
+                    color: wifiService.hardwareAvailable
+                           ? (wifiService.enabled ? "#2563EB" : "#33FFFFFF")
+                           : "#22FFFFFF"
+                    Text {
+                        anchors.centerIn: parent
+                        text: !wifiService.hardwareAvailable ? "N/A" : (wifiService.enabled ? "On" : "Off")
+                        color: "#FFFFFF"
+                        font.pixelSize: 11
+                        font.bold: true
+                    }
+                    MouseArea {
+                        anchors.fill: parent
+                        enabled: wifiService.hardwareAvailable && wifiService.serviceAvailable
+                        cursorShape: Qt.PointingHandCursor
+                        onClicked: wifiService.setWifiEnabled(!wifiService.enabled)
+                    }
+                }
+            }
+
+            Rectangle { width: parent.width; height: 1; color: "#1FFFFFFF" }
+
+            // Nearby Networks Section
+            Item {
+                width: parent.width
+                height: parent.height - 122
+
+                Column {
+                    anchors.fill: parent
+                    anchors.margins: 18
+                    spacing: 12
+
                     Row {
-                        anchors.fill: parent; anchors.margins: 10
+                        width: parent.width
+                        height: 24
                         Text {
-                            text: controlCenter.wifiAvailable ? ("Wi-Fi: " + (controlCenter.wifiEnabled ? "On" : "Off")) : "No Wi-Fi Adapter Detected"
-                            color: "#0f172a"; font.pixelSize: 12; font.weight: Font.DemiBold
+                            width: parent.width - 28
                             anchors.verticalCenter: parent.verticalCenter
-                            width: parent.width - 70
+                            text: "Nearby networks"
+                            color: "#B8FFFFFF"
+                            font.pixelSize: 13
                         }
                         Rectangle {
-                            visible: controlCenter.wifiAvailable
-                            width: 64; height: 24; radius: 12
+                            width: 24; height: 24; radius: 12
                             anchors.verticalCenter: parent.verticalCenter
-                            color: controlCenter.wifiEnabled ? "#007aff" : "#94a3b8"
-                            Text { anchors.centerIn: parent; text: controlCenter.wifiEnabled ? "Turn Off" : "Turn On"; color: "#ffffff"; font.pixelSize: 11 }
+                            color: "transparent"
+                            border.width: 2
+                            border.color: wifiService.scanning ? "#60A5FA" : "#66FFFFFF"
+                            Text {
+                                anchors.centerIn: parent
+                                text: "↻"
+                                color: "#FFFFFF"
+                                font.pixelSize: 12
+                            }
                             MouseArea {
-                                anchors.fill: parent; cursorShape: Qt.PointingHandCursor
-                                onClicked: controlCenter.setWifiEnabled(!controlCenter.wifiEnabled)
+                                anchors.fill: parent
+                                cursorShape: Qt.PointingHandCursor
+                                onClicked: wifiService.scanNetworks()
                             }
                         }
                     }
-                }
 
-                Repeater {
-                    model: controlCenter.wifiNetworks
+                    // Error banner inside Wi-Fi panel
                     Rectangle {
-                        width: parent.width; height: 42; radius: 12
-                        color: netMouse.containsMouse ? "#EBF6FAFF" : "#D4EDF5FE"
-                        border.width: 1; border.color: modelData.inUse ? "#007aff" : "#A6FFFFFF"
-                        Row {
-                            anchors.fill: parent; anchors.margins: 10
-                            Column {
-                                width: parent.width - 60; anchors.verticalCenter: parent.verticalCenter
-                                Text { text: modelData.ssid; color: "#0f172a"; font.pixelSize: 12; font.weight: Font.Medium; elide: Text.ElideRight; width: parent.width }
-                                Text { text: (modelData.inUse ? "Connected • " : "") + modelData.security + " • " + modelData.signal + "%"; color: "#475569"; font.pixelSize: 10 }
-                            }
+                        visible: wifiService.errorMessage.length > 0
+                        width: parent.width
+                        height: wifiErrLbl.implicitHeight + 14
+                        radius: 10
+                        color: "#33EF4444"
+                        border.width: 1
+                        border.color: "#66F87171"
+                        Text {
+                            id: wifiErrLbl
+                            anchors.fill: parent
+                            anchors.margins: 7
+                            wrapMode: Text.WordWrap
+                            text: wifiService.errorMessage
+                            color: "#FECACA"
+                            font.pixelSize: 11
+                        }
+                    }
+
+                    // Inline Password / Open-network Confirmation Box
+                    Rectangle {
+                        visible: panelRoot.pendingSsid.length > 0
+                        width: parent.width
+                        height: panelRoot.pendingSecured ? 114 : 78
+                        radius: 14
+                        color: "#28FFFFFF"
+                        border.width: 1
+                        border.color: "#44FFFFFF"
+
+                        Column {
+                            anchors.fill: parent
+                            anchors.margins: 10
+                            spacing: 8
+
                             Text {
-                                anchors.verticalCenter: parent.verticalCenter
-                                text: modelData.inUse ? "✓" : "Connect"
-                                color: "#007aff"; font.pixelSize: 11; font.weight: Font.DemiBold
+                                width: parent.width
+                                elide: Text.ElideRight
+                                text: panelRoot.pendingSecured
+                                      ? ("Enter password for " + panelRoot.pendingSsid)
+                                      : ("Connect to open network \"" + panelRoot.pendingSsid + "\"?")
+                                color: "#FFFFFF"
+                                font.pixelSize: 12
+                                font.bold: true
+                            }
+
+                            Rectangle {
+                                visible: panelRoot.pendingSecured
+                                width: parent.width
+                                height: 32
+                                radius: 8
+                                color: "#33000000"
+                                border.width: 1
+                                border.color: "#44FFFFFF"
+
+                                TextInput {
+                                    id: wifiPassInput
+                                    anchors.fill: parent
+                                    anchors.margins: 7
+                                    color: "#FFFFFF"
+                                    font.pixelSize: 12
+                                    echoMode: TextInput.Password
+                                    verticalAlignment: TextInput.AlignVCenter
+                                    text: panelRoot.pendingPassword
+                                    onTextChanged: panelRoot.pendingPassword = text
+                                    Keys.onReturnPressed: {
+                                        wifiService.connectToNetwork(panelRoot.pendingSsid, panelRoot.pendingPassword)
+                                        panelRoot.pendingSsid = ""
+                                        panelRoot.pendingPassword = ""
+                                    }
+                                }
+                            }
+
+                            Row {
+                                anchors.right: parent.right
+                                spacing: 8
+                                Rectangle {
+                                    width: 68; height: 26; radius: 8
+                                    color: "#22FFFFFF"
+                                    Text { anchors.centerIn: parent; text: "Cancel"; color: "#FFFFFF"; font.pixelSize: 11 }
+                                    MouseArea {
+                                        anchors.fill: parent
+                                        cursorShape: Qt.PointingHandCursor
+                                        onClicked: {
+                                            panelRoot.pendingSsid = ""
+                                            panelRoot.pendingPassword = ""
+                                        }
+                                    }
+                                }
+                                Rectangle {
+                                    width: 76; height: 26; radius: 8
+                                    color: "#2563EB"
+                                    Text { anchors.centerIn: parent; text: "Connect"; color: "#FFFFFF"; font.pixelSize: 11; font.bold: true }
+                                    MouseArea {
+                                        anchors.fill: parent
+                                        cursorShape: Qt.PointingHandCursor
+                                        onClicked: {
+                                            wifiService.connectToNetwork(panelRoot.pendingSsid, panelRoot.pendingPassword)
+                                            panelRoot.pendingSsid = ""
+                                            panelRoot.pendingPassword = ""
+                                        }
+                                    }
+                                }
                             }
                         }
-                        MouseArea {
-                            id: netMouse; anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor
-                            onClicked: if (!modelData.inUse) controlCenter.connectWifi(modelData.ssid, "")
+                    }
+
+                    // Unavailable / Empty States
+                    Text {
+                        visible: !wifiService.serviceAvailable || !wifiService.hardwareAvailable || !wifiService.enabled || (wifiService.networks.length === 0 && !wifiService.scanning)
+                        width: parent.width
+                        wrapMode: Text.WordWrap
+                        text: !wifiService.serviceAvailable
+                              ? "NetworkManager service is not running."
+                              : (!wifiService.hardwareAvailable
+                                 ? "No Wi-Fi hardware adapter detected on this machine."
+                                 : (!wifiService.enabled
+                                    ? "Wi-Fi is turned off. Turn it on above to scan nearby networks."
+                                    : "No nearby Wi-Fi networks found."))
+                        color: "#A6FFFFFF"
+                        font.pixelSize: 12
+                    }
+
+                    // Real Nearby Networks List
+                    ListView {
+                        width: parent.width
+                        height: Math.max(60, parent.height - 44)
+                        clip: true
+                        spacing: 6
+                        model: wifiService.networks
+                        delegate: Rectangle {
+                            width: ListView.view.width
+                            height: 44
+                            radius: 12
+                            color: modelData.inUse ? "#2E2563EB" : (netRowArea.containsMouse ? "#22FFFFFF" : "transparent")
+                            border.width: modelData.inUse ? 1 : 0
+                            border.color: "#60A5FA"
+
+                            Row {
+                                anchors.fill: parent
+                                anchors.leftMargin: 10
+                                anchors.rightMargin: 10
+                                spacing: 10
+
+                                Text {
+                                    anchors.verticalCenter: parent.verticalCenter
+                                    text: "🛜"
+                                    color: modelData.inUse ? "#60A5FA" : "#FFFFFF"
+                                    font.pixelSize: 16
+                                }
+
+                                Column {
+                                    width: parent.width - 110
+                                    anchors.verticalCenter: parent.verticalCenter
+                                    Text {
+                                        width: parent.width
+                                        elide: Text.ElideRight
+                                        text: modelData.ssid
+                                        color: "#FFFFFF"
+                                        font.pixelSize: 13
+                                        font.bold: modelData.inUse
+                                    }
+                                    Text {
+                                        text: (modelData.inUse ? "Connected" : modelData.security) + " · " + modelData.signal + "%"
+                                        color: modelData.inUse ? "#93C5FD" : "#99FFFFFF"
+                                        font.pixelSize: 10
+                                    }
+                                }
+
+                                Text {
+                                    visible: modelData.secured && !modelData.inUse
+                                    anchors.verticalCenter: parent.verticalCenter
+                                    text: "🔒"
+                                    color: "#B8FFFFFF"
+                                    font.pixelSize: 12
+                                }
+
+                                Rectangle {
+                                    visible: modelData.inUse
+                                    width: 68; height: 24; radius: 8
+                                    anchors.verticalCenter: parent.verticalCenter
+                                    color: "#33EF4444"
+                                    Text { anchors.centerIn: parent; text: "Disconnect"; color: "#FECACA"; font.pixelSize: 10 }
+                                    MouseArea {
+                                        anchors.fill: parent
+                                        cursorShape: Qt.PointingHandCursor
+                                        onClicked: wifiService.disconnectCurrent()
+                                    }
+                                }
+                            }
+
+                            MouseArea {
+                                id: netRowArea
+                                anchors.fill: parent
+                                hoverEnabled: true
+                                cursorShape: Qt.PointingHandCursor
+                                onClicked: {
+                                    if (modelData.inUse) {
+                                        return
+                                    }
+                                    if (modelData.saved) {
+                                        wifiService.connectToNetwork(modelData.ssid, "")
+                                    } else {
+                                        panelRoot.pendingSsid = modelData.ssid
+                                        panelRoot.pendingSecured = modelData.secured
+                                        panelRoot.pendingPassword = ""
+                                    }
+                                }
+                            }
                         }
                     }
                 }
             }
 
-            // ==================== BLUETOOTH SUB-VIEW ====================
+            Rectangle { width: parent.width; height: 1; color: "#1FFFFFFF" }
+
+            // Bottom "More Wi-Fi settings" button (Reference Image 2)
+            Item {
+                width: parent.width
+                height: 58
+
+                Rectangle {
+                    anchors.fill: parent
+                    color: moreWifiArea.containsMouse ? "#18FFFFFF" : "transparent"
+                    radius: 24
+                    Text {
+                        anchors.centerIn: parent
+                        text: "More Wi-Fi settings"
+                        color: "#FFFFFF"
+                        font.pixelSize: 14
+                        font.bold: true
+                    }
+                    MouseArea {
+                        id: moreWifiArea
+                        anchors.fill: parent
+                        hoverEnabled: true
+                        cursorShape: Qt.PointingHandCursor
+                        onClicked: {
+                            panelRoot.closeRequested()
+                            controlCenter.openSettingsSection("wifi")
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    // =========================================================================
+    // SUBVIEWS: BLUETOOTH / AUDIO / BATTERY
+    // =========================================================================
+    Item {
+        visible: panelRoot.activeSubView === "bluetooth" || panelRoot.activeSubView === "audio" || panelRoot.activeSubView === "battery"
+        anchors.fill: parent
+
+        Column {
+            anchors.fill: parent
+            anchors.margins: 16
+            spacing: 12
+
+            Row {
+                width: parent.width
+                height: 36
+                spacing: 10
+                Rectangle {
+                    width: 30; height: 30; radius: 15; anchors.verticalCenter: parent.verticalCenter
+                    color: "#22FFFFFF"
+                    Text { anchors.centerIn: parent; text: "‹"; color: "#FFFFFF"; font.pixelSize: 18; font.bold: true }
+                    MouseArea { anchors.fill: parent; cursorShape: Qt.PointingHandCursor; onClicked: panelRoot.openSubView("") }
+                }
+                Text {
+                    anchors.verticalCenter: parent.verticalCenter
+                    text: panelRoot.activeSubView === "bluetooth"
+                          ? "Bluetooth"
+                          : (panelRoot.activeSubView === "audio" ? "Sound Output" : "Battery & Power")
+                    color: "#FFFFFF"
+                    font.pixelSize: 16
+                    font.bold: true
+                }
+            }
+
+            Rectangle { width: parent.width; height: 1; color: "#1FFFFFFF" }
+
+            // Bluetooth Subview
             Column {
                 visible: panelRoot.activeSubView === "bluetooth"
                 width: parent.width
-                spacing: 8
-
-                Rectangle {
-                    width: parent.width; height: 42; radius: 13
-                    color: "#D4EDF5FE"; border.width: 1; border.color: "#A6FFFFFF"
-                    Row {
-                        anchors.fill: parent; anchors.margins: 10
-                        Text {
-                            text: controlCenter.bluetoothAvailable ? ("Bluetooth: " + (controlCenter.bluetoothEnabled ? "On" : "Off")) : "No Bluetooth Adapter Detected"
-                            color: "#0f172a"; font.pixelSize: 12; font.weight: Font.DemiBold
-                            anchors.verticalCenter: parent.verticalCenter
-                            width: parent.width - 70
-                        }
-                        Rectangle {
-                            visible: controlCenter.bluetoothAvailable
-                            width: 64; height: 24; radius: 12
-                            anchors.verticalCenter: parent.verticalCenter
-                            color: controlCenter.bluetoothEnabled ? "#007aff" : "#94a3b8"
-                            Text { anchors.centerIn: parent; text: controlCenter.bluetoothEnabled ? "Turn Off" : "Turn On"; color: "#ffffff"; font.pixelSize: 11 }
-                            MouseArea {
-                                anchors.fill: parent; cursorShape: Qt.PointingHandCursor
-                                onClicked: controlCenter.setBluetoothEnabled(!controlCenter.bluetoothEnabled)
-                            }
+                spacing: 10
+                Row {
+                    width: parent.width
+                    Text { width: parent.width - 60; text: controlCenter.bluetoothAvailable ? (controlCenter.bluetoothEnabled ? "Bluetooth is On" : "Bluetooth is Off") : "No Bluetooth adapter detected"; color: "#E6FFFFFF"; font.pixelSize: 13 }
+                    Rectangle {
+                        width: 54; height: 26; radius: 13
+                        color: controlCenter.bluetoothEnabled ? "#2563EB" : "#33FFFFFF"
+                        Text { anchors.centerIn: parent; text: controlCenter.bluetoothEnabled ? "On" : "Off"; color: "#FFFFFF"; font.pixelSize: 11 }
+                        MouseArea {
+                            anchors.fill: parent
+                            enabled: controlCenter.bluetoothAvailable
+                            cursorShape: Qt.PointingHandCursor
+                            onClicked: controlCenter.setBluetoothEnabled(!controlCenter.bluetoothEnabled)
                         }
                     }
                 }
-
                 Repeater {
                     model: controlCenter.bluetoothDevices
-                    Rectangle {
-                        width: parent.width; height: 42; radius: 12
-                        color: btMouse.containsMouse ? "#EBF6FAFF" : "#D4EDF5FE"
-                        border.width: 1; border.color: modelData.connected ? "#007aff" : "#A6FFFFFF"
+                    delegate: Rectangle {
+                        width: parent.width; height: 40; radius: 10; color: "#1FFFFFFF"
                         Row {
-                            anchors.fill: parent; anchors.margins: 10
-                            Column {
-                                width: parent.width - 74; anchors.verticalCenter: parent.verticalCenter
-                                Text { text: modelData.name; color: "#0f172a"; font.pixelSize: 12; font.weight: Font.Medium; elide: Text.ElideRight; width: parent.width }
-                                Text { text: modelData.mac; color: "#475569"; font.pixelSize: 10 }
-                            }
-                            Text {
-                                anchors.verticalCenter: parent.verticalCenter
-                                text: modelData.connected ? "Disconnect" : "Connect"
-                                color: "#007aff"; font.pixelSize: 11; font.weight: Font.DemiBold
-                            }
-                        }
-                        MouseArea {
-                            id: btMouse; anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor
-                            onClicked: controlCenter.connectBluetoothDevice(modelData.mac, !modelData.connected)
+                            anchors.fill: parent; anchors.margins: 10; spacing: 8
+                            Text { width: parent.width - 70; elide: Text.ElideRight; text: modelData.name; color: "#FFFFFF"; font.pixelSize: 12 }
+                            Text { text: modelData.connected ? "Connected" : "Paired"; color: modelData.connected ? "#60A5FA" : "#99FFFFFF"; font.pixelSize: 11 }
                         }
                     }
                 }
             }
 
-            // ==================== AUDIO DEVICES & STREAMS SUB-VIEW ====================
+            // Audio Output Subview
             Column {
                 visible: panelRoot.activeSubView === "audio"
                 width: parent.width
                 spacing: 8
-
-                Rectangle {
-                    width: parent.width; height: audioStatusCol.implicitHeight + 16; radius: 12
-                    color: "#D4EDF5FE"; border.width: 1; border.color: "#A6FFFFFF"
-                    Column {
-                        id: audioStatusCol
-                        anchors.fill: parent; anchors.margins: 8; spacing: 6
-                        Text {
-                            width: parent.width; wrapMode: Text.WordWrap
-                            text: (typeof audioManager !== "undefined") ? audioManager.statusText : "Audio status unavailable"
-                            color: "#0f172a"; font.pixelSize: 11; font.weight: Font.DemiBold
-                        }
-                        Text {
-                            visible: typeof audioManager !== "undefined" && audioManager.errorMessage.length > 0
-                            width: parent.width; wrapMode: Text.WordWrap
-                            text: (typeof audioManager !== "undefined") ? audioManager.errorMessage : ""
-                            color: "#991b1b"; font.pixelSize: 11
-                        }
-                        Row {
-                            spacing: 6
-                            Rectangle {
-                                width: 92; height: 24; radius: 12; color: "#007aff"
-                                Text { anchors.centerIn: parent; text: "Test Sound"; color: "#ffffff"; font.pixelSize: 11 }
-                                MouseArea { anchors.fill: parent; cursorShape: Qt.PointingHandCursor; onClicked: if (typeof audioManager !== "undefined") audioManager.playTestSound() }
-                            }
-                            Rectangle {
-                                width: 100; height: 24; radius: 12; color: "#1C0f172a"
-                                Text { anchors.centerIn: parent; text: "Restart Audio"; color: "#0f172a"; font.pixelSize: 11 }
-                                MouseArea { anchors.fill: parent; cursorShape: Qt.PointingHandCursor; onClicked: if (typeof audioManager !== "undefined") audioManager.restartAudioServices() }
-                            }
-                        }
-                    }
-                }
-
-                Text { text: "Audio Outputs"; color: "#0f172a"; font.pixelSize: 12; font.weight: Font.DemiBold }
-                Text { visible: (typeof audioManager !== "undefined" ? audioManager.outputs : controlCenter.audioOutputs).length === 0; text: "No audio output devices found."; color: "#475569"; font.pixelSize: 11 }
                 Repeater {
-                    model: (typeof audioManager !== "undefined") ? audioManager.outputs : controlCenter.audioOutputs
-                    Rectangle {
-                        width: parent.width; height: 36; radius: 10
-                        color: "#D4EDF5FE"; border.width: 1; border.color: modelData.active ? "#007aff" : "#A6FFFFFF"
-                        Text {
-                            anchors.verticalCenter: parent.verticalCenter; anchors.left: parent.left; anchors.right: parent.right; anchors.margins: 10
-                            text: (modelData.active ? "✓  " : "") + (modelData.description ? modelData.description : modelData.name)
-                            color: "#0f172a"; font.pixelSize: 11; elide: Text.ElideRight
-                        }
-                        MouseArea {
-                            anchors.fill: parent; cursorShape: Qt.PointingHandCursor
-                            onClicked: {
-                                if (typeof audioManager !== "undefined") audioManager.selectOutput(modelData.name)
-                                else controlCenter.selectAudioOutput(modelData.name)
-                            }
-                        }
-                    }
-                }
-
-                Text { text: "Application Volume"; color: "#0f172a"; font.pixelSize: 12; font.weight: Font.DemiBold; topPadding: 4 }
-                Text { visible: (typeof audioManager === "undefined") || audioManager.streams.length === 0; text: "No active application audio streams."; color: "#475569"; font.pixelSize: 11 }
-                Repeater {
-                    model: (typeof audioManager !== "undefined") ? audioManager.streams : []
-                    Rectangle {
-                        width: parent.width; height: 56; radius: 10
-                        color: "#D4EDF5FE"; border.width: 1; border.color: "#A6FFFFFF"
-                        Column {
-                            anchors.fill: parent; anchors.margins: 8; spacing: 2
-                            Row {
-                                width: parent.width
-                                Text {
-                                    width: parent.width - 52; elide: Text.ElideRight
-                                    text: modelData.appName + (modelData.muted ? " (Muted)" : " • " + modelData.volume + "%")
-                                    color: "#0f172a"; font.pixelSize: 11; font.weight: Font.Medium
-                                }
-                                Text {
-                                    width: 52; horizontalAlignment: Text.AlignRight
-                                    text: modelData.muted ? "Unmute" : "Mute"
-                                    color: "#007aff"; font.pixelSize: 11
-                                    MouseArea {
-                                        anchors.fill: parent; cursorShape: Qt.PointingHandCursor
-                                        onClicked: audioManager.setStreamMuted(modelData.id, !modelData.muted)
-                                    }
-                                }
-                            }
-                            Slider {
-                                width: parent.width; height: 20
-                                from: 0; to: 100; stepSize: 1
-                                value: modelData.volume
-                                onMoved: audioManager.setStreamVolume(modelData.id, Math.round(value))
-                            }
-                        }
-                    }
-                }
-
-                Text { text: "Audio Inputs"; color: "#0f172a"; font.pixelSize: 12; font.weight: Font.DemiBold; topPadding: 4 }
-                Text { visible: (typeof audioManager !== "undefined" ? audioManager.inputs : controlCenter.audioInputs).length === 0; text: "No audio input devices found."; color: "#475569"; font.pixelSize: 11 }
-                Repeater {
-                    model: (typeof audioManager !== "undefined") ? audioManager.inputs : controlCenter.audioInputs
-                    Rectangle {
-                        width: parent.width; height: 36; radius: 10
-                        color: "#D4EDF5FE"; border.width: 1; border.color: modelData.active ? "#007aff" : "#A6FFFFFF"
-                        Text {
-                            anchors.verticalCenter: parent.verticalCenter; anchors.left: parent.left; anchors.right: parent.right; anchors.margins: 10
-                            text: (modelData.active ? "✓  " : "") + modelData.name
-                            color: "#0f172a"; font.pixelSize: 11; elide: Text.ElideRight
-                        }
-                        MouseArea {
-                            anchors.fill: parent; cursorShape: Qt.PointingHandCursor
-                            onClicked: {
-                                if (typeof audioManager !== "undefined") audioManager.selectInput(modelData.name)
-                                else controlCenter.selectAudioInput(modelData.name)
-                            }
-                        }
-                    }
-                }
-
-                Rectangle {
-                    width: parent.width; height: 32; radius: 10; color: "#1C0f172a"
-                    Text { anchors.centerIn: parent; text: "Open Sound Settings"; color: "#0f172a"; font.pixelSize: 12; font.weight: Font.Medium }
-                    MouseArea {
-                        anchors.fill: parent; cursorShape: Qt.PointingHandCursor
-                        onClicked: { panelRoot.closeRequested(); controlCenter.requestOpenSettings("sound") }
+                    model: controlCenter.audioOutputs
+                    delegate: Rectangle {
+                        width: parent.width; height: 40; radius: 10
+                        color: modelData.id === controlCenter.activeAudioOutput ? "#332563EB" : "#1FFFFFFF"
+                        Text { anchors.verticalCenter: parent.verticalCenter; anchors.left: parent.left; anchors.leftMargin: 10; text: modelData.label; color: "#FFFFFF"; font.pixelSize: 12 }
+                        MouseArea { anchors.fill: parent; cursorShape: Qt.PointingHandCursor; onClicked: controlCenter.selectAudioOutput(modelData.id) }
                     }
                 }
             }
 
-            // ==================== BATTERY & POWER SUB-VIEW ====================
+            // Battery Subview
             Column {
                 visible: panelRoot.activeSubView === "battery"
                 width: parent.width
-                spacing: 8
-
-                Rectangle {
-                    width: parent.width; height: batDetCol.implicitHeight + 20; radius: 14
-                    color: "#D4EDF5FE"; border.width: 1; border.color: "#A6FFFFFF"
-                    Column {
-                        id: batDetCol
-                        anchors.fill: parent; anchors.margins: 10; spacing: 4
-                        Text {
-                            text: batteryMonitor.available
-                                  ? ("Battery: " + batteryMonitor.percentage + "% (" + batteryMonitor.status + ")")
-                                  : "AC Power (No battery detected)"
-                            color: "#0f172a"; font.pixelSize: 12; font.weight: Font.DemiBold
-                        }
-                        Text {
-                            visible: batteryMonitor.available && batteryMonitor.powerDrawText.length > 0
-                            text: "Power Draw: " + batteryMonitor.powerDrawText + " • Health: " + batteryMonitor.healthSummary
-                            color: "#475569"; font.pixelSize: 11; wrapMode: Text.WordWrap; width: parent.width
-                        }
-                    }
+                spacing: 10
+                Text {
+                    text: batteryMonitor.available ? ("Battery: " + batteryMonitor.percentage + "% (" + batteryMonitor.statusText + ")") : "No battery detected (AC Power)"
+                    color: "#FFFFFF"
+                    font.pixelSize: 13
                 }
-
-                Text { text: "Power Mode"; color: "#0f172a"; font.pixelSize: 12; font.weight: Font.DemiBold }
                 Row {
-                    width: parent.width; spacing: 6
+                    spacing: 8
                     Repeater {
-                        model: [
-                            { id: "power-saver", label: "Saver" },
-                            { id: "balanced", label: "Balanced" },
-                            { id: "performance", label: "Perf" }
-                        ]
-                        Rectangle {
-                            width: (parent.width - 12) / 3; height: 30; radius: 10
-                            color: controlCenter.powerMode === modelData.id ? "#007aff" : "#D4EDF5FE"
-                            border.width: 1; border.color: "#A6FFFFFF"
-                            opacity: controlCenter.powerModeAvailable ? 1.0 : 0.6
-                            Text {
-                                anchors.centerIn: parent; text: modelData.label
-                                color: controlCenter.powerMode === modelData.id ? "#ffffff" : "#0f172a"
-                                font.pixelSize: 11; font.weight: Font.Medium
-                            }
-                            MouseArea {
-                                anchors.fill: parent; cursorShape: Qt.PointingHandCursor
-                                onClicked: controlCenter.setPowerMode(modelData.id)
-                            }
-                        }
-                    }
-                }
-
-                Rectangle {
-                    width: parent.width; height: 32; radius: 10; color: "#1C0f172a"
-                    Text { anchors.centerIn: parent; text: "Open Battery Settings"; color: "#0f172a"; font.pixelSize: 12; font.weight: Font.Medium }
-                    MouseArea {
-                        anchors.fill: parent; cursorShape: Qt.PointingHandCursor
-                        onClicked: { panelRoot.closeRequested(); controlCenter.requestOpenSettings("battery") }
-                    }
-                }
-            }
-
-            // ==================== EDIT QUICK ACTIONS SUB-VIEW ====================
-            Column {
-                visible: panelRoot.editMode
-                width: parent.width
-                spacing: 8
-
-                Row {
-                    width: parent.width
-                    Text { text: "Pinned Quick Actions"; color: "#0f172a"; font.pixelSize: 12; font.weight: Font.DemiBold; width: parent.width - 96 }
-                    Rectangle {
-                        width: 96; height: 22; radius: 11; color: "#1C0f172a"
-                        Text { anchors.centerIn: parent; text: "Reset Defaults"; color: "#0f172a"; font.pixelSize: 11 }
-                        MouseArea { anchors.fill: parent; cursorShape: Qt.PointingHandCursor; onClicked: controlCenter.resetQuickActions() }
-                    }
-                }
-
-                Repeater {
-                    model: controlCenter.activeActions
-                    Rectangle {
-                        width: parent.width; height: 34; radius: 10
-                        color: "#D4EDF5FE"; border.width: 1; border.color: "#A6FFFFFF"
-                        Row {
-                            anchors.fill: parent; anchors.leftMargin: 10; anchors.rightMargin: 8; spacing: 6
-                            Text {
-                                anchors.verticalCenter: parent.verticalCenter
-                                width: parent.width - 90
-                                text: modelData.label + " (" + modelData.category + ")"
-                                color: "#0f172a"; font.pixelSize: 11; elide: Text.ElideRight
-                            }
-                            Rectangle {
-                                width: 22; height: 22; radius: 6; color: "#1A0f172a"; anchors.verticalCenter: parent.verticalCenter
-                                Text { anchors.centerIn: parent; text: "↑"; color: "#0f172a"; font.pixelSize: 11 }
-                                MouseArea { anchors.fill: parent; cursorShape: Qt.PointingHandCursor; onClicked: controlCenter.moveQuickAction(index, index - 1) }
-                            }
-                            Rectangle {
-                                width: 22; height: 22; radius: 6; color: "#1A0f172a"; anchors.verticalCenter: parent.verticalCenter
-                                Text { anchors.centerIn: parent; text: "↓"; color: "#0f172a"; font.pixelSize: 11 }
-                                MouseArea { anchors.fill: parent; cursorShape: Qt.PointingHandCursor; onClicked: controlCenter.moveQuickAction(index, index + 1) }
-                            }
-                            Rectangle {
-                                width: 22; height: 22; radius: 6; color: "#33DC2626"; anchors.verticalCenter: parent.verticalCenter
-                                Text { anchors.centerIn: parent; text: "✕"; color: "#991B1B"; font.pixelSize: 10 }
-                                MouseArea { anchors.fill: parent; cursorShape: Qt.PointingHandCursor; onClicked: controlCenter.removeQuickAction(modelData.id) }
-                            }
-                        }
-                    }
-                }
-
-                Text { text: "Available Actions (Tap to Add)"; color: "#0f172a"; font.pixelSize: 12; font.weight: Font.DemiBold; topPadding: 6 }
-                Repeater {
-                    model: controlCenter.quickActionsCatalog
-                    Rectangle {
-                        visible: controlCenter.activeActionIds.indexOf(modelData.id) === -1
-                        width: parent.width; height: 32; radius: 10
-                        color: "#BFE0EEFC"; border.width: 1; border.color: "#A6FFFFFF"
-                        Row {
-                            anchors.fill: parent; anchors.leftMargin: 10; anchors.rightMargin: 10
-                            Text {
-                                anchors.verticalCenter: parent.verticalCenter
-                                width: parent.width - 44
-                                text: modelData.label + " • " + modelData.category
-                                color: "#0f172a"; font.pixelSize: 11; elide: Text.ElideRight
-                            }
-                            Text {
-                                anchors.verticalCenter: parent.verticalCenter
-                                text: "+ Add"
-                                color: "#007aff"; font.pixelSize: 11; font.weight: Font.DemiBold
-                            }
-                        }
-                        MouseArea {
-                            anchors.fill: parent; cursorShape: Qt.PointingHandCursor
-                            onClicked: controlCenter.addQuickAction(modelData.id)
+                        model: ["power-saver", "balanced", "performance"]
+                        delegate: Rectangle {
+                            width: 98; height: 32; radius: 10
+                            color: controlCenter.powerMode === modelData ? "#2563EB" : "#22FFFFFF"
+                            Text { anchors.centerIn: parent; text: modelData; color: "#FFFFFF"; font.pixelSize: 11 }
+                            MouseArea { anchors.fill: parent; cursorShape: Qt.PointingHandCursor; onClicked: controlCenter.setPowerMode(modelData) }
                         }
                     }
                 }

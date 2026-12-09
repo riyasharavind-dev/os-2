@@ -13,6 +13,7 @@ class BatteryMonitor;
 class FileIndexService;
 class NotificationManager;
 class ShellController;
+class WifiService;
 
 /**
  * @brief Real system-integrated backend for the OS Control Center.
@@ -104,13 +105,14 @@ public:
     void setSettingsPathForTesting(const QString& path);
     void setSysfsRootForTesting(const QString& root);
     void setProbeExternalToolsForTesting(bool enabled) { probeExternalTools_ = enabled; }
+    void setWifiService(WifiService* wifiService);
 
     // Getters
-    bool wifiAvailable() const { return wifiAvailable_; }
-    bool wifiEnabled() const { return wifiEnabled_; }
-    bool wifiConnected() const { return wifiConnected_; }
-    QString wifiSsid() const { return wifiSsid_; }
-    QVariantList wifiNetworks() const { return wifiNetworks_; }
+    bool wifiAvailable() const;
+    bool wifiEnabled() const;
+    bool wifiConnected() const;
+    QString wifiSsid() const;
+    QVariantList wifiNetworks() const;
 
     bool bluetoothAvailable() const { return bluetoothAvailable_; }
     bool bluetoothEnabled() const { return bluetoothEnabled_; }
@@ -252,6 +254,7 @@ private:
     BatteryMonitor* batteryMonitor_ = nullptr;
     NotificationManager* notificationManager_ = nullptr;
     FileIndexService* fileIndexService_ = nullptr;
+    WifiService* wifiService_ = nullptr;
 
     QString settingsPath_;
     QString sysfsRoot_ = QStringLiteral("/sys");

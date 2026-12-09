@@ -4,6 +4,7 @@
 #include "FileIndexService.hpp"
 #include "NotificationManager.hpp"
 #include "ShellController.hpp"
+#include "WifiService.hpp"
 #include "os/common/Logger.hpp"
 
 #include <QDateTime>
@@ -231,7 +232,15 @@ void ControlCenterController::probeConnectivity() {
     vpnActive_ = false;
     vpnName_.clear();
 
-    if (probeExternalTools_ && hasExecutable(QStringLiteral("nmcli"))) {
+    if (wifiService_ && probeExternalTools_) {
+        wifiService_->refresh();
+        wifiAvailable_ = wifiService_->hardwareAvailable();
+        wifiEnabled_ = wifiService_->enabled();
+        wifiConnected_ = wifiService_->connected();
+        wifiSsid_ = wifiService_->connectedSsid();
+        wifiNetworks_ = wifiService_->networks();
+        hotspotAvailable_ = wifiAvailable_;
+    } else if (probeExternalTools_ && hasExecutable(QStringLiteral("nmcli"))) {
         const auto devRes = runCommand(QStringLiteral("nmcli"),
                                        {QStringLiteral("-t"), QStringLiteral("-f"),
                                         QStringLiteral("DEVICE,TYPE,STATE,CONNECTION"),
@@ -471,7 +480,52 @@ bool ControlCenterController::doNotDisturb() const {
     return notificationManager_ ? notificationManager_->doNotDisturb() : false;
 }
 
+void ControlCenterController::setWifiService(WifiService* wifiService) {
+    if (wifiService_ == wifiService) {
+        return;
+    }
+    if (wifiService_) {
+        disconnect(wifiService_, nullptr, this, nullptr);
+    }
+    wifiService_ = wifiService;
+    if (wifiService_) {
+        connect(wifiService_, &WifiService::stateChanged, this, [this]() {
+            wifiAvailable_ = wifiService_->hardwareAvailable();
+            wifiEnabled_ = wifiService_->enabled();
+            wifiConnected_ = wifiService_->connected();
+            wifiSsid_ = wifiService_->connectedSsid();
+            wifiNetworks_ = wifiService_->networks();
+            hotspotAvailable_ = wifiAvailable_;
+            emit stateChanged();
+        });
+    }
+}
+
+bool ControlCenterController::wifiAvailable() const {
+    return wifiService_ ? wifiService_->hardwareAvailable() : wifiAvailable_;
+}
+
+bool ControlCenterController::wifiEnabled() const {
+    return wifiService_ ? wifiService_->enabled() : wifiEnabled_;
+}
+
+bool ControlCenterController::wifiConnected() const {
+    return wifiService_ ? wifiService_->connected() : wifiConnected_;
+}
+
+QString ControlCenterController::wifiSsid() const {
+    return wifiService_ ? wifiService_->connectedSsid() : wifiSsid_;
+}
+
+QVariantList ControlCenterController::wifiNetworks() const {
+    return wifiService_ ? wifiService_->networks() : wifiNetworks_;
+}
+
 void ControlCenterController::setWifiEnabled(bool enabled) {
+    if (wifiService_) {
+        wifiService_->setWifiEnabled(enabled);
+        return;
+    }
     if (!wifiAvailable_) {
         setFeedback(QStringLiteral("Wi-Fi hardware is not available on this device."));
         return;
@@ -488,6 +542,10 @@ void ControlCenterController::setWifiEnabled(bool enabled) {
 }
 
 void ControlCenterController::refreshWifiNetworks() {
+    if (wifiService_) {
+        wifiService_->scanNetworks();
+        return;
+    }
     wifiNetworks_.clear();
     if (!wifiAvailable_ || !wifiEnabled_) {
         emit stateChanged();
@@ -515,6 +573,10 @@ void ControlCenterController::refreshWifiNetworks() {
 }
 
 void ControlCenterController::connectWifi(const QString& ssid, const QString& password) {
+    if (wifiService_) {
+        wifiService_->connectToNetwork(ssid, password);
+        return;
+    }
     if (!wifiAvailable_ || ssid.trimmed().isEmpty()) {
         setFeedback(QStringLiteral("Wi-Fi is unavailable or SSID is empty."));
         return;

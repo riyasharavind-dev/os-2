@@ -13,18 +13,34 @@ Screen {
     minHeight: 360
 
     property string activeSection: "update"
+    property string searchQuery: ""
+    property string wifiPendingSsid: ""
+    property bool wifiPendingSecured: false
+    property string wifiPendingPassword: ""
 
     readonly property var sidebarItems: [
-        { id: "display",    label: "Display" },
-        { id: "sound",      label: "Sound" },
-        { id: "appearance", label: "Appearance" },
-        { id: "lockscreen", label: "Lock Screen" },
-        { id: "security",   label: "Security & Privacy" },
-        { id: "battery",    label: "Battery" },
-        { id: "power",      label: "Power" },
-        { id: "system",     label: "System" },
-        { id: "update",     label: "Update" }
+        { id: "wifi",          label: "Network & Wi-Fi",    implemented: true },
+        { id: "bluetooth",     label: "Bluetooth",          implemented: true },
+        { id: "sound",         label: "Sound",              implemented: true },
+        { id: "display",       label: "Display",            implemented: false },
+        { id: "appearance",    label: "Personalization",    implemented: false },
+        { id: "notifications", label: "Notifications",      implemented: false },
+        { id: "lockscreen",    label: "Lock Screen",        implemented: true },
+        { id: "security",      label: "Privacy & Security", implemented: true },
+        { id: "battery",       label: "Battery",            implemented: true },
+        { id: "power",         label: "Power",              implemented: true },
+        { id: "apps",          label: "Apps",               implemented: false },
+        { id: "accounts",      label: "Accounts",           implemented: false },
+        { id: "system",        label: "System",             implemented: true },
+        { id: "update",        label: "Update",             implemented: true },
+        { id: "ecosystem",     label: "Ecosystem",          implemented: false }
     ]
+
+    onActiveSectionChanged: {
+        if (activeSection === "wifi") {
+            wifiService.refresh()
+        }
+    }
 
     Row {
         anchors.fill: parent
@@ -39,49 +55,93 @@ Screen {
             Column {
                 anchors.fill: parent
                 anchors.margins: 10
-                spacing: 4
+                spacing: 6
 
-                Repeater {
-                    model: settingsRoot.sidebarItems
+                // Search-ready Settings Navigation Box
+                Rectangle {
+                    width: parent.width
+                    height: 30
+                    radius: 8
+                    color: "#ffffff"
+                    border.width: 1
+                    border.color: "#cbd5e1"
 
-                    Rectangle {
-                        width: parent.width
-                        height: 32
-                        radius: 8
-                        readonly property bool isSelected: settingsRoot.activeSection === modelData.id
-                        color: isSelected
-                               ? "#dbeafe"
-                               : (navMouse.containsMouse ? "#e2e8f0" : "transparent")
+                    TextInput {
+                        anchors.fill: parent
+                        anchors.margins: 6
+                        color: "#0f172a"
+                        font.pixelSize: 12
+                        verticalAlignment: TextInput.AlignVCenter
+                        clip: true
+                        text: settingsRoot.searchQuery
+                        onTextChanged: settingsRoot.searchQuery = text
 
-                        Row {
+                        Text {
+                            visible: parent.text.length === 0
+                            text: "Search settings..."
+                            color: "#94a3b8"
+                            font.pixelSize: 12
                             anchors.verticalCenter: parent.verticalCenter
-                            anchors.left: parent.left
-                            anchors.leftMargin: 10
-                            spacing: 9
+                        }
+                    }
+                }
+
+                Flickable {
+                    width: parent.width
+                    height: parent.height - 38
+                    contentHeight: navListCol.implicitHeight
+                    clip: true
+
+                    Column {
+                        id: navListCol
+                        width: parent.width
+                        spacing: 3
+
+                        Repeater {
+                            model: settingsRoot.sidebarItems
 
                             Rectangle {
-                                width: 8
-                                height: 8
-                                radius: 4
-                                anchors.verticalCenter: parent.verticalCenter
-                                color: parent.parent.isSelected ? "#2563eb" : "#64748b"
-                            }
+                                visible: settingsRoot.searchQuery.trim().length === 0 ||
+                                         modelData.label.toLowerCase().indexOf(settingsRoot.searchQuery.trim().toLowerCase()) !== -1
+                                width: parent.width
+                                height: visible ? 30 : 0
+                                radius: 8
+                                readonly property bool isSelected: settingsRoot.activeSection === modelData.id
+                                color: isSelected
+                                       ? "#dbeafe"
+                                       : (navMouse.containsMouse ? "#e2e8f0" : "transparent")
 
-                            Text {
-                                anchors.verticalCenter: parent.verticalCenter
-                                text: modelData.label
-                                color: parent.parent.isSelected ? "#1e40af" : "#334155"
-                                font.pixelSize: 13
-                                font.weight: parent.parent.isSelected ? Font.DemiBold : Font.Medium
-                            }
-                        }
+                                Row {
+                                    anchors.verticalCenter: parent.verticalCenter
+                                    anchors.left: parent.left
+                                    anchors.leftMargin: 10
+                                    spacing: 8
 
-                        MouseArea {
-                            id: navMouse
-                            anchors.fill: parent
-                            hoverEnabled: true
-                            cursorShape: Qt.PointingHandCursor
-                            onClicked: settingsRoot.activeSection = modelData.id
+                                    Rectangle {
+                                        width: 7
+                                        height: 7
+                                        radius: 4
+                                        anchors.verticalCenter: parent.verticalCenter
+                                        color: parent.parent.isSelected ? "#2563eb" : (modelData.implemented ? "#64748b" : "#cbd5e1")
+                                    }
+
+                                    Text {
+                                        anchors.verticalCenter: parent.verticalCenter
+                                        text: modelData.label
+                                        color: parent.parent.isSelected ? "#1e40af" : (modelData.implemented ? "#334155" : "#94a3b8")
+                                        font.pixelSize: 12
+                                        font.weight: parent.parent.isSelected ? Font.DemiBold : Font.Medium
+                                    }
+                                }
+
+                                MouseArea {
+                                    id: navMouse
+                                    anchors.fill: parent
+                                    hoverEnabled: true
+                                    cursorShape: Qt.PointingHandCursor
+                                    onClicked: settingsRoot.activeSection = modelData.id
+                                }
+                            }
                         }
                     }
                 }
@@ -101,6 +161,319 @@ Screen {
             width: parent.width - sidebar.width
             height: parent.height
             color: "#ffffff"
+
+            // Network & Wi-Fi Settings (Shared with Control Center via wifiService)
+            Flickable {
+                visible: settingsRoot.activeSection === "wifi"
+                anchors.fill: parent
+                anchors.margins: 24
+                contentHeight: wifiSettingsCol.implicitHeight
+                clip: true
+
+                Column {
+                    id: wifiSettingsCol
+                    width: parent.width
+                    spacing: 14
+
+                    Row {
+                        width: parent.width
+                        Column {
+                            width: parent.width - 110
+                            spacing: 2
+                            Text {
+                                text: "Network & Wi-Fi"
+                                color: "#0f172a"
+                                font.pixelSize: 18
+                                font.weight: Font.DemiBold
+                            }
+                            Text {
+                                text: wifiService.statusText
+                                color: "#64748b"
+                                font.pixelSize: 12
+                            }
+                        }
+                        Rectangle {
+                            width: 104; height: 32; radius: 8
+                            color: "#2563eb"
+                            Text {
+                                anchors.centerIn: parent
+                                text: wifiService.scanning ? "Scanning..." : "Scan Networks"
+                                color: "#ffffff"
+                                font.pixelSize: 12
+                                font.weight: Font.Medium
+                            }
+                            MouseArea {
+                                anchors.fill: parent
+                                cursorShape: Qt.PointingHandCursor
+                                onClicked: wifiService.scanNetworks()
+                            }
+                        }
+                    }
+
+                    // Error Banner
+                    Rectangle {
+                        visible: wifiService.errorMessage.length > 0
+                        width: parent.width
+                        height: wifiErrText.implicitHeight + 16
+                        radius: 8
+                        color: "#fee2e2"
+                        border.width: 1
+                        border.color: "#fca5a5"
+                        Text {
+                            id: wifiErrText
+                            anchors.fill: parent
+                            anchors.margins: 8
+                            wrapMode: Text.WordWrap
+                            text: wifiService.errorMessage
+                            color: "#991b1b"
+                            font.pixelSize: 12
+                        }
+                    }
+
+                    // Wi-Fi Adapter & Toggle Card
+                    Rectangle {
+                        width: parent.width
+                        height: 92
+                        radius: 10
+                        color: "#f8fafc"
+                        border.width: 1
+                        border.color: "#e2e8f0"
+
+                        Column {
+                            anchors.fill: parent
+                            anchors.margins: 14
+                            spacing: 8
+
+                            Row {
+                                width: parent.width
+                                Column {
+                                    width: parent.width - 70
+                                    Text { text: "Wi-Fi"; color: "#0f172a"; font.pixelSize: 14; font.weight: Font.DemiBold }
+                                    Text {
+                                        text: wifiService.hardwareAvailable
+                                              ? ("Interface: " + wifiService.interfaceName + (wifiService.ipAddress.length > 0 ? ("  |  IP: " + wifiService.ipAddress) : ""))
+                                              : "No Wi-Fi adapter detected on this system"
+                                        color: "#64748b"
+                                        font.pixelSize: 12
+                                    }
+                                }
+                                Rectangle {
+                                    width: 64; height: 28; radius: 14
+                                    color: wifiService.hardwareAvailable
+                                           ? (wifiService.enabled ? "#2563eb" : "#cbd5e1")
+                                           : "#e2e8f0"
+                                    Text {
+                                        anchors.centerIn: parent
+                                        text: !wifiService.hardwareAvailable ? "N/A" : (wifiService.enabled ? "On" : "Off")
+                                        color: (wifiService.hardwareAvailable && wifiService.enabled) ? "#ffffff" : "#334155"
+                                        font.pixelSize: 12
+                                        font.weight: Font.Medium
+                                    }
+                                    MouseArea {
+                                        anchors.fill: parent
+                                        enabled: wifiService.hardwareAvailable && wifiService.serviceAvailable
+                                        cursorShape: Qt.PointingHandCursor
+                                        onClicked: wifiService.setWifiEnabled(!wifiService.enabled)
+                                    }
+                                }
+                            }
+
+                            Text {
+                                text: "Ethernet: " + (controlCenter.ethernetConnected ? ("Connected (" + controlCenter.ethernetInterface + ")") : "Not connected") +
+                                      "  |  Airplane Mode: " + (controlCenter.airplaneMode ? "On" : "Off") +
+                                      (wifiService.macAddress.length > 0 ? ("  |  MAC: " + wifiService.macAddress) : "")
+                                color: "#64748b"
+                                font.pixelSize: 11
+                            }
+                        }
+                    }
+
+                    // Password Prompt Card
+                    Rectangle {
+                        visible: settingsRoot.wifiPendingSsid.length > 0
+                        width: parent.width
+                        height: settingsRoot.wifiPendingSecured ? 116 : 82
+                        radius: 10
+                        color: "#eff6ff"
+                        border.width: 1
+                        border.color: "#93c5fd"
+
+                        Column {
+                            anchors.fill: parent
+                            anchors.margins: 12
+                            spacing: 8
+                            Text {
+                                text: settingsRoot.wifiPendingSecured
+                                      ? ("Enter password for \"" + settingsRoot.wifiPendingSsid + "\"")
+                                      : ("Connect to open network \"" + settingsRoot.wifiPendingSsid + "\"?")
+                                color: "#0f172a"
+                                font.pixelSize: 13
+                                font.weight: Font.Medium
+                            }
+                            Rectangle {
+                                visible: settingsRoot.wifiPendingSecured
+                                width: parent.width
+                                height: 32
+                                radius: 6
+                                color: "#ffffff"
+                                border.width: 1
+                                border.color: "#cbd5e1"
+                                TextInput {
+                                    anchors.fill: parent
+                                    anchors.margins: 7
+                                    color: "#0f172a"
+                                    font.pixelSize: 12
+                                    echoMode: TextInput.Password
+                                    text: settingsRoot.wifiPendingPassword
+                                    onTextChanged: settingsRoot.wifiPendingPassword = text
+                                }
+                            }
+                            Row {
+                                spacing: 8
+                                Rectangle {
+                                    width: 78; height: 28; radius: 6; color: "#2563eb"
+                                    Text { anchors.centerIn: parent; text: "Connect"; color: "#ffffff"; font.pixelSize: 12 }
+                                    MouseArea {
+                                        anchors.fill: parent
+                                        cursorShape: Qt.PointingHandCursor
+                                        onClicked: {
+                                            wifiService.connectToNetwork(settingsRoot.wifiPendingSsid, settingsRoot.wifiPendingPassword)
+                                            settingsRoot.wifiPendingSsid = ""
+                                            settingsRoot.wifiPendingPassword = ""
+                                        }
+                                    }
+                                }
+                                Rectangle {
+                                    width: 72; height: 28; radius: 6; color: "#e2e8f0"
+                                    Text { anchors.centerIn: parent; text: "Cancel"; color: "#334155"; font.pixelSize: 12 }
+                                    MouseArea {
+                                        anchors.fill: parent
+                                        cursorShape: Qt.PointingHandCursor
+                                        onClicked: {
+                                            settingsRoot.wifiPendingSsid = ""
+                                            settingsRoot.wifiPendingPassword = ""
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    }
+
+                    Text { text: "Available Networks"; color: "#0f172a"; font.pixelSize: 14; font.weight: Font.DemiBold }
+
+                    Text {
+                        visible: wifiService.networks.length === 0
+                        width: parent.width
+                        wrapMode: Text.WordWrap
+                        text: !wifiService.serviceAvailable
+                              ? "NetworkManager is unavailable."
+                              : (!wifiService.hardwareAvailable
+                                 ? "No Wi-Fi networks can be scanned because no wireless adapter is present."
+                                 : (!wifiService.enabled ? "Turn on Wi-Fi above to view nearby networks." : "No nearby Wi-Fi networks detected."))
+                        color: "#64748b"
+                        font.pixelSize: 12
+                    }
+
+                    Repeater {
+                        model: wifiService.networks
+                        delegate: Rectangle {
+                            width: parent.width
+                            height: 46
+                            radius: 8
+                            color: modelData.inUse ? "#eff6ff" : "#ffffff"
+                            border.width: 1
+                            border.color: modelData.inUse ? "#3b82f6" : "#e2e8f0"
+
+                            Row {
+                                anchors.fill: parent
+                                anchors.margins: 10
+                                spacing: 10
+                                Column {
+                                    width: parent.width - 170
+                                    anchors.verticalCenter: parent.verticalCenter
+                                    Text { text: modelData.ssid; color: "#0f172a"; font.pixelSize: 13; font.weight: Font.Medium }
+                                    Text { text: modelData.security + " · Signal " + modelData.signal + "%" + (modelData.saved ? " · Saved" : ""); color: "#64748b"; font.pixelSize: 11 }
+                                }
+                                Rectangle {
+                                    width: 82; height: 26; radius: 6; anchors.verticalCenter: parent.verticalCenter
+                                    color: modelData.inUse ? "#fee2e2" : "#2563eb"
+                                    Text {
+                                        anchors.centerIn: parent
+                                        text: modelData.inUse ? "Disconnect" : "Connect"
+                                        color: modelData.inUse ? "#991b1b" : "#ffffff"
+                                        font.pixelSize: 11
+                                    }
+                                    MouseArea {
+                                        anchors.fill: parent
+                                        cursorShape: Qt.PointingHandCursor
+                                        onClicked: {
+                                            if (modelData.inUse) {
+                                                wifiService.disconnectCurrent()
+                                            } else if (modelData.saved) {
+                                                wifiService.connectToNetwork(modelData.ssid, "")
+                                            } else {
+                                                settingsRoot.wifiPendingSsid = modelData.ssid
+                                                settingsRoot.wifiPendingSecured = modelData.secured
+                                                settingsRoot.wifiPendingPassword = ""
+                                            }
+                                        }
+                                    }
+                                }
+                                Rectangle {
+                                    visible: modelData.saved
+                                    width: 64; height: 26; radius: 6; anchors.verticalCenter: parent.verticalCenter
+                                    color: "#f1f5f9"; border.width: 1; border.color: "#cbd5e1"
+                                    Text { anchors.centerIn: parent; text: "Forget"; color: "#334155"; font.pixelSize: 11 }
+                                    MouseArea {
+                                        anchors.fill: parent
+                                        cursorShape: Qt.PointingHandCursor
+                                        onClicked: wifiService.forgetNetwork(modelData.ssid)
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+
+            // Bluetooth Settings
+            Column {
+                visible: settingsRoot.activeSection === "bluetooth"
+                anchors.fill: parent
+                anchors.margins: 24
+                spacing: 12
+                Text { text: "Bluetooth"; color: "#0f172a"; font.pixelSize: 18; font.weight: Font.DemiBold }
+                Text {
+                    text: controlCenter.bluetoothAvailable
+                          ? (controlCenter.bluetoothEnabled ? "Bluetooth is enabled." : "Bluetooth is turned off.")
+                          : "No Bluetooth hardware adapter detected on this system."
+                    color: "#64748b"
+                    font.pixelSize: 13
+                }
+            }
+
+            // Planned Future Categories (Honest Placeholders without fake toggles)
+            Column {
+                visible: settingsRoot.activeSection === "notifications" || settingsRoot.activeSection === "apps" || settingsRoot.activeSection === "accounts" || settingsRoot.activeSection === "ecosystem"
+                anchors.fill: parent
+                anchors.margins: 24
+                spacing: 12
+                Text {
+                    text: settingsRoot.activeSection === "notifications" ? "Notifications"
+                          : (settingsRoot.activeSection === "apps" ? "Apps"
+                             : (settingsRoot.activeSection === "accounts" ? "Accounts" : "Ecosystem"))
+                    color: "#0f172a"
+                    font.pixelSize: 18
+                    font.weight: Font.DemiBold
+                }
+                Text {
+                    text: "This Settings category is planned in the centralized OS Settings architecture and is not yet implemented."
+                    color: "#64748b"
+                    font.pixelSize: 13
+                    wrapMode: Text.WordWrap
+                    width: parent.width
+                }
+            }
 
             // Display Placeholder
             Column {

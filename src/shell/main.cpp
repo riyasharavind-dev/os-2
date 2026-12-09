@@ -18,6 +18,7 @@
 #include "SystemMonitorController.hpp"
 #include "UpdateChecker.hpp"
 #include "UserAccounts.hpp"
+#include "WifiService.hpp"
 #include "os/common/Config.hpp"
 #include "os/common/Logger.hpp"
 #include "os/display/DisplayManager.hpp"
@@ -129,8 +130,10 @@ int runUiProcess(int argc,
     if (initialStage == QStringLiteral("desktop")) {
         audioManager.initializeAsync();
     }
+    os::shell::WifiService wifiService;
     os::shell::ControlCenterController controlCenter(
         &controller, &batteryMonitor, &notificationManager, &fileIndexService);
+    controlCenter.setWifiService(&wifiService);
     if (initialStage == QStringLiteral("desktop")) {
         QTimer::singleShot(100, &controlCenter, &os::shell::ControlCenterController::refresh);
     }
@@ -188,6 +191,7 @@ int runUiProcess(int argc,
     engine.rootContext()->setContextProperty("biometricAuth", &biometricAuth);
     engine.rootContext()->setContextProperty("updateChecker", &updateChecker);
     engine.rootContext()->setContextProperty("audioManager", &audioManager);
+    engine.rootContext()->setContextProperty("wifiService", &wifiService);
     engine.rootContext()->setContextProperty("controlCenter", &controlCenter);
     engine.rootContext()->setContextProperty("photoIndexService", &photoIndex);
     engine.rootContext()->setContextProperty("photosController", &photosController);

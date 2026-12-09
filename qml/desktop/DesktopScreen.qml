@@ -617,7 +617,7 @@ Rectangle {
         target: notificationManager
         function onNavigateRequested(actionType, actionTarget) {
             if (actionType === "settings") {
-                var validSettings = ["display", "sound", "appearance", "lockscreen", "security", "battery", "power", "system", "update"]
+                var validSettings = ["wifi", "bluetooth", "display", "sound", "appearance", "notifications", "lockscreen", "security", "battery", "power", "apps", "accounts", "system", "update", "ecosystem"]
                 if (validSettings.indexOf(actionTarget) !== -1) {
                     desktopRoot.openSettingsWindow(actionTarget)
                     desktopRoot.notificationCenterOpen = false

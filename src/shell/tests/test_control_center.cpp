@@ -2,6 +2,7 @@
 #include "ControlCenterController.hpp"
 #include "FileIndexService.hpp"
 #include "NotificationManager.hpp"
+#include "WifiService.hpp"
 
 #include <QCoreApplication>
 #include <QDir>
@@ -155,6 +156,52 @@ int main(int argc, char** argv) {
         ccReloaded.resetQuickActions();
         CHECK(ccReloaded.activeActionIds().size() == 8);
         CHECK(ccReloaded.activeActionIds().contains(QStringLiteral("airplane")));
+    }
+
+    // 6. Verify WifiService parsing, SSID validation, and shared ControlCenter synchronization
+    {
+        CHECK(os::shell::WifiService::isValidSsid(QStringLiteral("Nanba")));
+        CHECK(!os::shell::WifiService::isValidSsid(QString()));
+        CHECK(!os::shell::WifiService::isValidSsid(QStringLiteral("Bad\nSSID")));
+
+        const QString savedOut = QStringLiteral("Nanba:802-11-wireless:wlan0\nWired connection 1:802-3-ethernet:eth0\n");
+        const QVariantList saved = os::shell::WifiService::parseSavedConnectionsOutput(savedOut);
+        CHECK(saved.size() == 1);
+        CHECK(saved.at(0).toMap().value(QStringLiteral("name")).toString() == QStringLiteral("Nanba"));
+
+        const QString scanOut = QStringLiteral(
+            "*:Nanba:88:WPA2\n"
+            " :Nanba:52:WPA2\n"
+            " :GuestOpen:64:--\n"
+            " :Home\\:5G:72:WPA2\n");
+        const QSet<QString> savedSet{QStringLiteral("Nanba")};
+        const QVariantList parsed = os::shell::WifiService::parseWifiScanOutput(scanOut, savedSet);
+        CHECK(parsed.size() == 3);
+        CHECK(parsed.at(0).toMap().value(QStringLiteral("ssid")).toString() == QStringLiteral("Nanba"));
+        CHECK(parsed.at(0).toMap().value(QStringLiteral("inUse")).toBool());
+        CHECK(parsed.at(0).toMap().value(QStringLiteral("saved")).toBool());
+        CHECK(!parsed.at(1).toMap().value(QStringLiteral("secured")).toBool() || !parsed.at(2).toMap().value(QStringLiteral("secured")).toBool());
+
+        os::shell::WifiService wifi;
+        wifi.setProbeExternalToolsForTesting(false);
+        ControlCenterController ccShared(nullptr, &battery, &notifications, &fileIndex);
+        ccShared.setProbeExternalToolsForTesting(false);
+        ccShared.setWifiService(&wifi);
+
+        os::shell::WifiScanSnapshot snap;
+        snap.serviceAvailable = true;
+        snap.hardwareAvailable = true;
+        snap.enabled = true;
+        snap.connected = true;
+        snap.connectedSsid = QStringLiteral("Nanba");
+        snap.networks = parsed;
+        wifi.applySnapshotForTesting(snap);
+
+        CHECK(ccShared.wifiAvailable());
+        CHECK(ccShared.wifiEnabled());
+        CHECK(ccShared.wifiConnected());
+        CHECK(ccShared.wifiSsid() == QStringLiteral("Nanba"));
+        CHECK(ccShared.wifiNetworks().size() == 3);
     }
 
     std::cout << "test_control_center: all assertions passed\n";

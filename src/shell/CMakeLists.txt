@@ -30,6 +30,8 @@ add_executable(os-shell
     UpdateChecker.hpp
     UserAccounts.cpp
     UserAccounts.hpp
+    WifiService.cpp
+    WifiService.hpp
     shell.qrc
 )
 
@@ -42,6 +44,7 @@ target_link_libraries(os-shell
         os_session
         os_system_monitor
         os_wallpaper
+        Qt6::Concurrent
         Qt6::Core
         Qt6::Gui
         Qt6::Network
@@ -198,6 +201,8 @@ add_executable(os-control-center-test
     FileIndexService.hpp
     NotificationManager.cpp
     NotificationManager.hpp
+    WifiService.cpp
+    WifiService.hpp
 )
 
 target_include_directories(os-control-center-test
@@ -209,6 +214,7 @@ target_include_directories(os-control-center-test
 target_link_libraries(os-control-center-test
     PRIVATE
         os_common
+        Qt6::Concurrent
         Qt6::Core
         Qt6::Gui
 )
