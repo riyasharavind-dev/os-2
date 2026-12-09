@@ -12,6 +12,8 @@ add_executable(os-shell
     BrowserController.hpp
     ControlCenterController.cpp
     ControlCenterController.hpp
+    DepthEffectService.cpp
+    DepthEffectService.hpp
     FileIndexService.cpp
     FileIndexService.hpp
     FilesController.cpp
@@ -220,3 +222,27 @@ target_link_libraries(os-control-center-test
 )
 
 add_test(NAME control_center_test COMMAND os-control-center-test)
+
+add_executable(os-lockscreen-settings-test
+    tests/test_lockscreen_settings.cpp
+    DepthEffectService.cpp
+    DepthEffectService.hpp
+    LockScreenSettings.cpp
+    LockScreenSettings.hpp
+)
+
+target_include_directories(os-lockscreen-settings-test
+    PRIVATE
+        ${CMAKE_CURRENT_SOURCE_DIR}
+        ${CMAKE_SOURCE_DIR}/include
+)
+
+target_link_libraries(os-lockscreen-settings-test
+    PRIVATE
+        os_common
+        Qt6::Concurrent
+        Qt6::Core
+        Qt6::Gui
+)
+
+add_test(NAME lockscreen_settings_test COMMAND os-lockscreen-settings-test)

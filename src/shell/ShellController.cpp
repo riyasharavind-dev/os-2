@@ -322,14 +322,25 @@ void ShellController::updateSystemClock() {
     const QString formatted = loc.toString(now, QStringLiteral("ddd MMM d  h:mm AP"));
     const QString nextTime = loc.toString(now, QStringLiteral("h:mm AP"));
     const QString nextTimeSec = loc.toString(now, QStringLiteral("h:mm:ss AP"));
+    const QString nextTime24 = loc.toString(now, QStringLiteral("H:mm"));
+    const QString nextTime24Sec = loc.toString(now, QStringLiteral("H:mm:ss"));
     const QString nextDate = loc.toString(now, QStringLiteral("MMMM d"));
+    const QString nextDateDayFirst = loc.toString(now, QStringLiteral("d MMMM"));
+    const QString nextDateFull = loc.toString(now, QStringLiteral("MMMM d, yyyy"));
     const QString nextWeekday = loc.toString(now, QStringLiteral("dddd"));
 
-    if (dateTimeText_ != formatted || clockTimeWithSecondsText_ != nextTimeSec) {
+    if (dateTimeText_ != formatted || clockTimeWithSecondsText_ != nextTimeSec ||
+        clockTime24Text_ != nextTime24 || clockTime24WithSecondsText_ != nextTime24Sec ||
+        clockDateText_ != nextDate || clockDateDayFirstText_ != nextDateDayFirst ||
+        clockDateFullText_ != nextDateFull || clockWeekdayText_ != nextWeekday) {
         dateTimeText_ = formatted;
         clockTimeText_ = nextTime;
         clockTimeWithSecondsText_ = nextTimeSec;
+        clockTime24Text_ = nextTime24;
+        clockTime24WithSecondsText_ = nextTime24Sec;
         clockDateText_ = nextDate;
+        clockDateDayFirstText_ = nextDateDayFirst;
+        clockDateFullText_ = nextDateFull;
         clockWeekdayText_ = nextWeekday;
         emit dateTimeTextChanged();
     }

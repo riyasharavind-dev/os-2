@@ -15,10 +15,37 @@ Rectangle {
     property bool switchUserOpen: false
     property bool notifDrawerOpen: false
     property bool powerMenuOpen: false
+    property bool quickControlOpen: false
+    property string lockNoticeText: ""
     property string pendingPowerAction: ""
     property string pendingPowerTitle: ""
     property string pendingPowerBody: ""
     property string powerError: ""
+    readonly property string formattedClockTime: {
+        if (lockScreenSettings.clockTimeFormat === "24-hour") {
+            return lockScreenSettings.showSeconds
+                   ? shellController.clockTime24WithSecondsText
+                   : shellController.clockTime24Text
+        }
+        return lockScreenSettings.showSeconds
+               ? shellController.clockTimeWithSecondsText
+               : shellController.clockTimeText
+    }
+    readonly property string formattedClockDate: {
+        if (lockScreenSettings.clockDateFormat === "day-month")
+            return shellController.clockDateDayFirstText
+        if (lockScreenSettings.clockDateFormat === "long")
+            return shellController.clockDateFullText
+        return shellController.clockDateText
+    }
+    readonly property real clockScaleFactor: lockScreenSettings.clockSize === "small"
+                                            ? 0.8
+                                            : (lockScreenSettings.clockSize === "large" ? 1.2 : 1.0)
+    readonly property string clockFontFamilyName: lockScreenSettings.clockFontFamily === "serif"
+                                                  ? "Serif"
+                                                  : (lockScreenSettings.clockFontFamily === "monospace"
+                                                     ? "Monospace"
+                                                     : "Sans Serif")
 
     readonly property var currentAccount: {
         var list = userAccounts.accounts
@@ -41,6 +68,8 @@ Rectangle {
             switchUserOpen = false
             notifDrawerOpen = false
             powerMenuOpen = false
+            quickControlOpen = false
+            lockNoticeText = ""
             pendingPowerAction = ""
             powerError = ""
             passwordField.forceActiveFocus()
@@ -62,6 +91,9 @@ Rectangle {
             notifDrawerOpen = false
         } else if (switchUserOpen) {
             switchUserOpen = false
+        } else if (quickControlOpen || lockNoticeText.length > 0) {
+            quickControlOpen = false
+            lockNoticeText = ""
         }
     }
 
@@ -76,7 +108,7 @@ Rectangle {
     // Subtle dark scrim for text & clock readability
     Rectangle {
         anchors.fill: parent
-        color: "#52000000"
+        color: "#44000000"
     }
 
     // Consume backdrop clicks to dismiss popovers
@@ -86,6 +118,8 @@ Rectangle {
             lockRoot.switchUserOpen = false
             lockRoot.notifDrawerOpen = false
             lockRoot.powerMenuOpen = false
+            lockRoot.quickControlOpen = false
+            lockRoot.lockNoticeText = ""
             passwordField.forceActiveFocus()
         }
     }
@@ -111,59 +145,170 @@ Rectangle {
         }
     }
 
-    // Upper-Center Large Digital Clock & Date (below Dynamic Island)
-    Column {
+    // Clock & Date Block (positioned behind Depth Effect Foreground Cutout!)
+    Item {
         id: clockBlock
-        anchors.top: parent.top
-        anchors.horizontalCenter: parent.horizontalCenter
-        anchors.topMargin: 64
-        spacing: 4
+        z: 1
         visible: lockScreenSettings.showClock
+        anchors.top: parent.top
+        anchors.topMargin: lockScreenSettings.clockPosition === "left" ? 72 : 64
+        anchors.left: lockScreenSettings.clockPosition === "left" ? parent.left : undefined
+        anchors.leftMargin: lockScreenSettings.clockPosition === "left" ? 48 : 0
+        anchors.horizontalCenter: lockScreenSettings.clockPosition === "top" ? parent.horizontalCenter : undefined
+        width: lockScreenSettings.clockStyle === "editorial" ? editorialCol.implicitWidth : classicCol.implicitWidth
+        height: lockScreenSettings.clockStyle === "editorial" ? editorialCol.implicitHeight : classicCol.implicitHeight
 
-        Row {
-            anchors.horizontalCenter: parent.horizontalCenter
-            spacing: 8
-            visible: lockScreenSettings.showWeekday || lockScreenSettings.showDate
+        // Classic Horizontal Clock
+        Column {
+            id: classicCol
+            visible: lockScreenSettings.clockStyle === "classic"
+            spacing: 4
 
-            Text {
-                visible: lockScreenSettings.showWeekday
-                text: shellController.clockWeekdayText
-                color: "#e2e8f0"
-                font.pixelSize: 18
-                font.weight: Font.Medium
+            Row {
+                anchors.horizontalCenter: parent.horizontalCenter
+                spacing: 8
+                visible: lockScreenSettings.showWeekday || lockScreenSettings.showDate
+
+                Text {
+                    visible: lockScreenSettings.showWeekday
+                    text: shellController.clockWeekdayText
+                    color: "#e2e8f0"
+                    font.pixelSize: 18 * lockRoot.clockScaleFactor
+                    font.weight: Font.Medium
+                    font.family: lockRoot.clockFontFamilyName
+                }
+                Text {
+                    visible: lockScreenSettings.showWeekday && lockScreenSettings.showDate
+                    text: "•"
+                    color: "#94a3b8"
+                    font.pixelSize: 18 * lockRoot.clockScaleFactor
+                    font.family: lockRoot.clockFontFamilyName
+                }
+                Text {
+                    visible: lockScreenSettings.showDate
+                    text: lockRoot.formattedClockDate
+                    color: "#e2e8f0"
+                    font.pixelSize: 18 * lockRoot.clockScaleFactor
+                    font.weight: Font.Medium
+                    font.family: lockRoot.clockFontFamilyName
+                }
             }
 
             Text {
-                visible: lockScreenSettings.showWeekday && lockScreenSettings.showDate
-                text: "•"
-                color: "#94a3b8"
-                font.pixelSize: 18
-            }
-
-            Text {
-                visible: lockScreenSettings.showDate
-                text: shellController.clockDateText
-                color: "#e2e8f0"
-                font.pixelSize: 18
-                font.weight: Font.Medium
+                anchors.horizontalCenter: parent.horizontalCenter
+                text: lockRoot.formattedClockTime
+                color: "#ffffff"
+                font.pixelSize: 60 * lockRoot.clockScaleFactor
+                font.weight: Font.Light
+                font.letterSpacing: 1
+                font.family: lockRoot.clockFontFamilyName
             }
         }
 
-        Text {
-            anchors.horizontalCenter: parent.horizontalCenter
-            text: lockScreenSettings.showSeconds
-                  ? shellController.clockTimeWithSecondsText
-                  : shellController.clockTimeText
-            color: "#ffffff"
-            font.pixelSize: 60
-            font.weight: Font.Light
-            font.letterSpacing: 1.0
+        // Editorial Stacked Clock (Reference Image style: Date/Weekday + stacked HH / MM)
+        Column {
+            id: editorialCol
+            visible: lockScreenSettings.clockStyle !== "classic"
+            spacing: 2
+
+            Row {
+                spacing: 8
+                visible: lockScreenSettings.showDate || lockScreenSettings.showWeekday
+                Text {
+                    visible: lockScreenSettings.showDate
+                    text: lockRoot.formattedClockDate
+                    color: "#f8fafc"
+                    font.pixelSize: 16 * lockRoot.clockScaleFactor
+                    font.bold: true
+                    font.family: lockRoot.clockFontFamilyName
+                }
+                Text {
+                    visible: lockScreenSettings.showWeekday
+                    text: shellController.clockWeekdayText
+                    color: "#e2e8f0"
+                    font.pixelSize: 16 * lockRoot.clockScaleFactor
+                    font.weight: Font.Medium
+                    font.family: lockRoot.clockFontFamilyName
+                }
+            }
+
+            Text {
+                text: lockRoot.formattedClockTime.split(":")[0]
+                color: "#f8fafc"
+                font.pixelSize: 92 * lockRoot.clockScaleFactor
+                font.bold: true
+                lineHeight: 0.88
+                font.family: lockRoot.clockFontFamilyName
+            }
+            Text {
+                text: lockRoot.formattedClockTime.split(":").slice(1).join(":")
+                color: "#D9F8FAFC"
+                font.pixelSize: 92 * lockRoot.clockScaleFactor
+                font.bold: true
+                lineHeight: 0.88
+                font.family: lockRoot.clockFontFamilyName
+            }
+        }
+    }
+
+    // Depth Effect Foreground Subject Cutout (layered ABOVE the clock, BELOW authCard/controls)
+    Image {
+        id: depthForegroundImage
+        z: 2
+        anchors.fill: parent
+        visible: lockScreenSettings.depthEffectEnabled &&
+                 lockScreenSettings.depthSupported &&
+                 lockScreenSettings.depthForegroundUrl.length > 0
+        source: visible ? lockScreenSettings.depthForegroundUrl : ""
+        fillMode: Image.PreserveAspectCrop
+        smooth: true
+    }
+
+    // Charging Indicator Pill (shows real batteryMonitor state when enabled)
+    Rectangle {
+        id: chargingPill
+        z: 5
+        visible: lockScreenSettings.showChargingIndicator && batteryMonitor.available
+        anchors.top: lockScreenSettings.chargingPosition === "top-right" ? parent.top : undefined
+        anchors.right: lockScreenSettings.chargingPosition === "top-right" ? parent.right : undefined
+        anchors.topMargin: 16
+        anchors.rightMargin: 20
+        anchors.bottom: lockScreenSettings.chargingPosition === "bottom-center" ? parent.bottom : undefined
+        anchors.horizontalCenter: lockScreenSettings.chargingPosition === "bottom-center" ? parent.horizontalCenter : undefined
+        anchors.bottomMargin: 22
+        height: 30
+        width: chargingRow.implicitWidth + 20
+        radius: 15
+        color: batteryMonitor.charging ? "#CC166534" : "#991E293B"
+        border.width: 1
+        border.color: batteryMonitor.charging ? "#4ADE80" : "#4DFFFFFF"
+
+        Row {
+            id: chargingRow
+            anchors.centerIn: parent
+            spacing: 6
+            Text {
+                anchors.verticalCenter: parent.verticalCenter
+                text: batteryMonitor.charging ? "⚡" : "🔋"
+                color: "#ffffff"
+                font.pixelSize: 12
+            }
+            Text {
+                anchors.verticalCenter: parent.verticalCenter
+                text: batteryMonitor.charging
+                      ? "Charging " + batteryMonitor.percentage + "%"
+                      : (batteryMonitor.full ? "Fully charged" : "Battery " + batteryMonitor.percentage + "%")
+                color: "#f8fafc"
+                font.pixelSize: 12
+                font.bold: true
+            }
         }
     }
 
     // Centered Password-Only User Authentication Card
     Item {
         id: authCard
+        z: 4
         width: 310
         height: authCol.implicitHeight
         anchors.centerIn: parent
@@ -668,8 +813,8 @@ Rectangle {
 
             delegate: Rectangle {
                 width: lockNotifList.width
-                height: cardCol.implicitHeight + 18
-                radius: 12
+                height: cardCol.implicitHeight + (lockScreenSettings.notificationLayout === "compact" ? 12 : 18)
+                radius: lockScreenSettings.notificationLayout === "compact" ? 8 : 12
                 color: "#1FFFFFFF"
                 border.width: 1
                 border.color: "#26FFFFFF"
@@ -680,44 +825,44 @@ Rectangle {
                     anchors.right: parent.right
                     anchors.top: parent.top
                     anchors.margins: 9
-                    spacing: 3
+                    spacing: lockScreenSettings.notificationLayout === "compact" ? 1 : 3
 
                     Row {
                         width: parent.width
                         Text {
                             text: modelData.source ? modelData.source : "SYSTEM"
                             color: "#93c5fd"
-                            font.pixelSize: 10
+                            font.pixelSize: lockScreenSettings.notificationLayout === "compact" ? 9 : 10
                             font.weight: Font.DemiBold
                         }
                         Item { width: 8; height: 1 }
                         Text {
                             text: modelData.timeText ? modelData.timeText : ""
                             color: "#94a3b8"
-                            font.pixelSize: 10
+                            font.pixelSize: lockScreenSettings.notificationLayout === "compact" ? 9 : 10
                         }
                     }
 
                     Text {
                         width: parent.width
-                        text: lockScreenSettings.hideSensitive
+                        text: lockScreenSettings.hideSensitive || !lockScreenSettings.showPreviews
                               ? "Notification"
                               : (modelData.title ? modelData.title : "")
                         color: "#f8fafc"
-                        font.pixelSize: 12
+                        font.pixelSize: lockScreenSettings.notificationLayout === "compact" ? 11 : 12
                         font.weight: Font.DemiBold
                         elide: Text.ElideRight
                     }
 
                     Text {
                         width: parent.width
-                        text: lockScreenSettings.hideSensitive
+                        text: lockScreenSettings.hideSensitive || !lockScreenSettings.showPreviews
                               ? "Unlock to view notification content."
                               : (modelData.message ? modelData.message : "")
                         color: "#cbd5e1"
-                        font.pixelSize: 11
+                        font.pixelSize: lockScreenSettings.notificationLayout === "compact" ? 10 : 11
                         wrapMode: Text.WordWrap
-                        maximumLineCount: 2
+                        maximumLineCount: lockScreenSettings.notificationLayout === "compact" ? 1 : 2
                         elide: Text.ElideRight
                     }
                 }
@@ -905,6 +1050,131 @@ Rectangle {
                             }
                         }
                     }
+                }
+            }
+        }
+    }
+
+    // Bottom-Right Control Center Icon (respects showControlCenterIcon & allowControlCenterWhenLocked)
+    Rectangle {
+        id: lockCcButton
+        z: 992
+        visible: lockScreenSettings.showControlCenterIcon
+        anchors.right: parent.right
+        anchors.bottom: parent.bottom
+        anchors.rightMargin: 20
+        anchors.bottomMargin: 20
+        width: 38
+        height: 38
+        radius: 19
+        color: lockRoot.quickControlOpen ? "#4DFFFFFF" : (lockCcMouse.containsMouse ? "#33FFFFFF" : "#24FFFFFF")
+        border.width: 1
+        border.color: "#59FFFFFF"
+
+        Text {
+            anchors.centerIn: parent
+            text: "🎛"
+            color: "#f8fafc"
+            font.pixelSize: 16
+        }
+
+        MouseArea {
+            id: lockCcMouse
+            anchors.fill: parent
+            hoverEnabled: true
+            cursorShape: Qt.PointingHandCursor
+            onClicked: {
+                lockRoot.switchUserOpen = false
+                lockRoot.notifDrawerOpen = false
+                lockRoot.powerMenuOpen = false
+                if (!lockScreenSettings.allowControlCenterWhenLocked) {
+                    lockRoot.quickControlOpen = false
+                    lockRoot.lockNoticeText = "Unlock device to access Control Center."
+                    passwordField.forceActiveFocus()
+                } else {
+                    lockRoot.lockNoticeText = ""
+                    lockRoot.quickControlOpen = !lockRoot.quickControlOpen
+                }
+            }
+        }
+    }
+
+    // Security Notice Pill when Control Center is restricted while locked
+    Rectangle {
+        z: 993
+        visible: lockRoot.lockNoticeText.length > 0
+        anchors.right: lockCcButton.right
+        anchors.bottom: lockCcButton.top
+        anchors.bottomMargin: 10
+        width: lockNoticeLbl.implicitWidth + 24
+        height: 32
+        radius: 16
+        color: "#CC0f172a"
+        border.width: 1
+        border.color: "#4DFFFFFF"
+        Text {
+            id: lockNoticeLbl
+            anchors.centerIn: parent
+            text: lockRoot.lockNoticeText
+            color: "#f8fafc"
+            font.pixelSize: 12
+        }
+    }
+
+    // Restricted Lock-Screen Quick Controls (Volume / Brightness / Media only — no Settings or Wi-Fi credentials)
+    Rectangle {
+        z: 993
+        visible: lockRoot.quickControlOpen && lockScreenSettings.allowControlCenterWhenLocked
+        anchors.right: lockCcButton.right
+        anchors.bottom: lockCcButton.top
+        anchors.bottomMargin: 10
+        width: 260
+        height: quickLockCol.implicitHeight + 24
+        radius: 16
+        color: "#D917171C"
+        border.width: 1
+        border.color: "#44FFFFFF"
+
+        Column {
+            id: quickLockCol
+            anchors.fill: parent
+            anchors.margins: 12
+            spacing: 10
+
+            Text { text: "Quick Controls (Locked)"; color: "#f8fafc"; font.pixelSize: 13; font.bold: true }
+
+            Row {
+                width: parent.width
+                spacing: 8
+                Text { text: controlCenter.muted ? "🔇" : "🔊"; color: "#f8fafc"; font.pixelSize: 14; anchors.verticalCenter: parent.verticalCenter }
+                Text { text: "Volume: " + controlCenter.volume + "%"; color: "#cbd5e1"; font.pixelSize: 12; width: parent.width - 96; anchors.verticalCenter: parent.verticalCenter }
+                Rectangle {
+                    width: 28; height: 24; radius: 6; color: "#26FFFFFF"
+                    Text { anchors.centerIn: parent; text: "-"; color: "#ffffff"; font.pixelSize: 13 }
+                    MouseArea { anchors.fill: parent; cursorShape: Qt.PointingHandCursor; onClicked: controlCenter.setVolume(Math.max(0, controlCenter.volume - 10)) }
+                }
+                Rectangle {
+                    width: 28; height: 24; radius: 6; color: "#26FFFFFF"
+                    Text { anchors.centerIn: parent; text: "+"; color: "#ffffff"; font.pixelSize: 13 }
+                    MouseArea { anchors.fill: parent; cursorShape: Qt.PointingHandCursor; onClicked: controlCenter.setVolume(Math.min(100, controlCenter.volume + 10)) }
+                }
+            }
+
+            Row {
+                visible: controlCenter.brightnessAvailable
+                width: parent.width
+                spacing: 8
+                Text { text: "☀"; color: "#f8fafc"; font.pixelSize: 14; anchors.verticalCenter: parent.verticalCenter }
+                Text { text: "Brightness: " + controlCenter.brightness + "%"; color: "#cbd5e1"; font.pixelSize: 12; width: parent.width - 96; anchors.verticalCenter: parent.verticalCenter }
+                Rectangle {
+                    width: 28; height: 24; radius: 6; color: "#26FFFFFF"
+                    Text { anchors.centerIn: parent; text: "-"; color: "#ffffff"; font.pixelSize: 13 }
+                    MouseArea { anchors.fill: parent; cursorShape: Qt.PointingHandCursor; onClicked: controlCenter.setBrightness(Math.max(5, controlCenter.brightness - 10)) }
+                }
+                Rectangle {
+                    width: 28; height: 24; radius: 6; color: "#26FFFFFF"
+                    Text { anchors.centerIn: parent; text: "+"; color: "#ffffff"; font.pixelSize: 13 }
+                    MouseArea { anchors.fill: parent; cursorShape: Qt.PointingHandCursor; onClicked: controlCenter.setBrightness(Math.min(100, controlCenter.brightness + 10)) }
                 }
             }
         }

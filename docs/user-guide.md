@@ -24,15 +24,18 @@ Welcome to **Project OS**. This guide covers everyday usage of the operating sys
 - Open the **User Menu** in the top bar and choose **Lock Screen** to lock your session while keeping open apps intact.
 - On the Lock Screen:
   - Enter your password to return to your desktop, or choose **Switch User**.
-  - Use the bottom-left **Notifications** button to view notifications (if enabled in Settings).
+  - Use the bottom-left **Notifications** button to view notifications (if enabled in Settings). Titles and message text are hidden when **Hide Sensitive Notification Content** is enabled or notification previews are disabled.
   - Use the bottom-left **Power** button for **Sleep**, **Restart**, or **Shut Down** (with confirmation).
+  - The optional charging indicator is shown only when battery telemetry is available and displays the actual battery state.
+  - The Control Center icon can be hidden independently of locked access. Locked access is disabled by default; when enabled, the lock screen exposes only volume and available brightness controls.
 
 ---
 
 ## 4. Settings & Customization
 Open **Settings** from the Desktop or Launcher:
 - **Wallpaper**: Choose or customize your Desktop wallpaper.
-- **Lock Screen**: Choose an independent Lock Screen wallpaper, preview changes, click **Apply** or **Restore Default**, and toggle clock seconds, Dynamic Island, notification previews, or Lock Screen power controls.
+- **Lock Screen**: Choose an independent wallpaper, preview it and clock changes, then use **Apply** or **Cancel**. Configure clock style, position, font family, size, date/time format and seconds; notification privacy/layout; Control Center visibility/access; and charging indicator visibility/position. **Restore Default** selects the built-in wallpaper. Leaving the page cancels unapplied edits.
+- **Depth Effect**: The optional setting is shown in Lock Screen customization, but semantic subject segmentation is unavailable in this build. The original wallpaper remains visible and the UI reports the fallback rather than fabricating a foreground cutout.
 - **System Update**: Check for updates, install updates, and view build/commit status.
 
 ---

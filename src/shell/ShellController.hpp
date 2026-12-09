@@ -39,7 +39,11 @@ class ShellController : public QObject {
     Q_PROPERTY(QString dateTimeText READ dateTimeText NOTIFY dateTimeTextChanged)
     Q_PROPERTY(QString clockTimeText READ clockTimeText NOTIFY dateTimeTextChanged)
     Q_PROPERTY(QString clockTimeWithSecondsText READ clockTimeWithSecondsText NOTIFY dateTimeTextChanged)
+    Q_PROPERTY(QString clockTime24Text READ clockTime24Text NOTIFY dateTimeTextChanged)
+    Q_PROPERTY(QString clockTime24WithSecondsText READ clockTime24WithSecondsText NOTIFY dateTimeTextChanged)
     Q_PROPERTY(QString clockDateText READ clockDateText NOTIFY dateTimeTextChanged)
+    Q_PROPERTY(QString clockDateDayFirstText READ clockDateDayFirstText NOTIFY dateTimeTextChanged)
+    Q_PROPERTY(QString clockDateFullText READ clockDateFullText NOTIFY dateTimeTextChanged)
     Q_PROPERTY(QString clockWeekdayText READ clockWeekdayText NOTIFY dateTimeTextChanged)
 
 public:
@@ -61,7 +65,11 @@ public:
     QString dateTimeText() const { return dateTimeText_; }
     QString clockTimeText() const { return clockTimeText_; }
     QString clockTimeWithSecondsText() const { return clockTimeWithSecondsText_; }
+    QString clockTime24Text() const { return clockTime24Text_; }
+    QString clockTime24WithSecondsText() const { return clockTime24WithSecondsText_; }
     QString clockDateText() const { return clockDateText_; }
+    QString clockDateDayFirstText() const { return clockDateDayFirstText_; }
+    QString clockDateFullText() const { return clockDateFullText_; }
     QString clockWeekdayText() const { return clockWeekdayText_; }
 
     Q_INVOKABLE void finishBoot();
@@ -105,7 +113,11 @@ private:
     QString dateTimeText_;
     QString clockTimeText_;
     QString clockTimeWithSecondsText_;
+    QString clockTime24Text_;
+    QString clockTime24WithSecondsText_;
     QString clockDateText_;
+    QString clockDateDayFirstText_;
+    QString clockDateFullText_;
     QString clockWeekdayText_;
     QTimer clockTimer_;
 };

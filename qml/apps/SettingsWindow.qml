@@ -517,6 +517,7 @@ Screen {
 
             // Lock Screen Settings
             Flickable {
+                id: lockScreenConfig
                 visible: settingsRoot.activeSection === "lockscreen"
                 anchors.fill: parent
                 anchors.margins: 24
@@ -525,17 +526,85 @@ Screen {
                 clip: true
 
                 property string previewWallpaperUrl: lockScreenSettings.wallpaperUrl
+                onVisibleChanged: {
+                    if (visible) {
+                        lockScreenSettings.beginEditingSnapshot()
+                    } else {
+                        lockScreenSettings.cancelEditingSnapshot()
+                        previewWallpaperUrl = lockScreenSettings.wallpaperUrl
+                    }
+                }
+                readonly property string previewTime: {
+                    if (lockScreenSettings.clockTimeFormat === "24-hour") {
+                        return lockScreenSettings.showSeconds
+                               ? shellController.clockTime24WithSecondsText
+                               : shellController.clockTime24Text
+                    }
+                    return lockScreenSettings.showSeconds
+                           ? shellController.clockTimeWithSecondsText
+                           : shellController.clockTimeText
+                }
+                readonly property string previewDate: {
+                    if (lockScreenSettings.clockDateFormat === "day-month")
+                        return shellController.clockDateDayFirstText
+                    if (lockScreenSettings.clockDateFormat === "long")
+                        return shellController.clockDateFullText
+                    return shellController.clockDateText
+                }
+                readonly property real previewClockScale: lockScreenSettings.clockSize === "small"
+                                                          ? 0.8
+                                                          : (lockScreenSettings.clockSize === "large" ? 1.2 : 1.0)
+                readonly property string previewClockFontFamily: lockScreenSettings.clockFontFamily === "serif"
+                                                                 ? "Serif"
+                                                                 : (lockScreenSettings.clockFontFamily === "monospace"
+                                                                    ? "Monospace"
+                                                                    : "Sans Serif")
 
                 Column {
                     id: lockCfgCol
                     width: parent.width
                     spacing: 16
 
-                    Text {
-                        text: "Lock Screen"
-                        color: "#0f172a"
-                        font.pixelSize: 18
-                        font.weight: Font.DemiBold
+                    Row {
+                        width: parent.width
+                        Text {
+                            text: "Lock Screen"
+                            color: "#0f172a"
+                            font.pixelSize: 18
+                            font.weight: Font.DemiBold
+                            width: Math.max(120, parent.width - 180)
+                            anchors.verticalCenter: parent.verticalCenter
+                        }
+                        Row {
+                            spacing: 8
+                            Rectangle {
+                                width: 80; height: 28; radius: 6
+                                color: "#e2e8f0"
+                                Text { anchors.centerIn: parent; text: "Cancel"; color: "#334155"; font.pixelSize: 12 }
+                                MouseArea {
+                                    anchors.fill: parent
+                                    cursorShape: Qt.PointingHandCursor
+                                    onClicked: {
+                                        lockScreenSettings.cancelEditingSnapshot()
+                                        lockScreenSettings.beginEditingSnapshot()
+                                        lockScreenConfig.previewWallpaperUrl = lockScreenSettings.wallpaperUrl
+                                    }
+                                }
+                            }
+                            Rectangle {
+                                width: 84; height: 28; radius: 6
+                                color: "#2563eb"
+                                Text { anchors.centerIn: parent; text: "Apply"; color: "#ffffff"; font.pixelSize: 12; font.bold: true }
+                                MouseArea {
+                                    anchors.fill: parent
+                                    cursorShape: Qt.PointingHandCursor
+                                    onClicked: {
+                                        lockScreenSettings.wallpaperUrl = lockScreenConfig.previewWallpaperUrl
+                                        lockScreenSettings.applyChanges()
+                                    }
+                                }
+                            }
+                        }
                     }
 
                     // Independent Lock Screen Wallpaper Picker & Preview
@@ -566,11 +635,11 @@ Screen {
                                 width: parent.width
                                 spacing: 12
 
-                                // Live Preview
+                                // Live Lock Screen Preview (with Depth Effect, Clock, Elements & Privacy)
                                 Rectangle {
-                                    width: 152
-                                    height: 86
-                                    radius: 8
+                                    width: 210
+                                    height: 132
+                                    radius: 10
                                     color: "#0b0f17"
                                     clip: true
                                     border.width: 1
@@ -578,14 +647,115 @@ Screen {
 
                                     Image {
                                         anchors.fill: parent
-                                        source: lockCfgCol.parent.parent.previewWallpaperUrl
+                                        source: lockScreenConfig.previewWallpaperUrl
                                         fillMode: Image.PreserveAspectCrop
                                         smooth: true
+                                    }
+
+                                    Rectangle {
+                                        anchors.fill: parent
+                                        color: "#38000000"
+                                    }
+
+                                    // Preview Clock (behind Depth Effect subject)
+                                    Column {
+                                        visible: lockScreenSettings.showClock
+                                        anchors.top: parent.top
+                                        anchors.topMargin: 14
+                                        anchors.left: lockScreenSettings.clockPosition === "left" ? parent.left : undefined
+                                        anchors.leftMargin: 14
+                                        anchors.horizontalCenter: lockScreenSettings.clockPosition === "top" ? parent.horizontalCenter : undefined
+                                        spacing: 1
+                                        Text {
+                                            visible: lockScreenSettings.showDate || lockScreenSettings.showWeekday
+                                            text: (lockScreenSettings.showDate ? lockScreenConfig.previewDate : "") +
+                                                  (lockScreenSettings.showWeekday ? (" " + shellController.clockWeekdayText) : "")
+                                            color: "#e2e8f0"
+                                            font.pixelSize: 8 * lockScreenConfig.previewClockScale
+                                            font.family: lockScreenConfig.previewClockFontFamily
+                                        }
+                                        Text {
+                                            text: lockScreenSettings.clockStyle === "editorial"
+                                                  ? lockScreenConfig.previewTime.replace(":", "\n")
+                                                  : lockScreenConfig.previewTime
+                                            color: "#ffffff"
+                                            font.pixelSize: (lockScreenSettings.clockStyle === "editorial" ? 24 : 20) *
+                                                             lockScreenConfig.previewClockScale
+                                            font.bold: true
+                                            font.family: lockScreenConfig.previewClockFontFamily
+                                            lineHeight: 0.85
+                                        }
+                                    }
+
+                                    // Preview Depth Effect Foreground Cutout
+                                    Image {
+                                        anchors.fill: parent
+                                        visible: lockScreenSettings.depthEffectEnabled &&
+                                                 lockScreenSettings.depthSupported &&
+                                                 lockScreenSettings.depthForegroundUrl.length > 0
+                                        source: visible ? lockScreenSettings.depthForegroundUrl : ""
+                                        fillMode: Image.PreserveAspectCrop
+                                        smooth: true
+                                    }
+
+                                    // Preview Charging Indicator
+                                    Rectangle {
+                                        visible: lockScreenSettings.showChargingIndicator && batteryMonitor.available
+                                        anchors.top: lockScreenSettings.chargingPosition === "top-right" ? parent.top : undefined
+                                        anchors.right: lockScreenSettings.chargingPosition === "top-right" ? parent.right : undefined
+                                        anchors.bottom: lockScreenSettings.chargingPosition === "bottom-center" ? parent.bottom : undefined
+                                        anchors.horizontalCenter: lockScreenSettings.chargingPosition === "bottom-center" ? parent.horizontalCenter : undefined
+                                        anchors.margins: 6
+                                        width: 44; height: 14; radius: 7
+                                        color: "#B31E293B"
+                                        Text {
+                                            anchors.centerIn: parent
+                                            text: batteryMonitor.charging
+                                                  ? ("⚡" + batteryMonitor.percentage + "%")
+                                                  : (batteryMonitor.full ? "✓ Full" : ("🔋" + batteryMonitor.percentage + "%"))
+                                            color: "#ffffff"
+                                            font.pixelSize: 8
+                                        }
+                                    }
+
+                                    // Preview Notification Card
+                                    Rectangle {
+                                        visible: lockScreenSettings.notificationsEnabled
+                                        anchors.left: parent.left
+                                        anchors.right: parent.right
+                                        anchors.bottom: parent.bottom
+                                        anchors.leftMargin: 10
+                                        anchors.rightMargin: 10
+                                        anchors.bottomMargin: 22
+                                        height: lockScreenSettings.notificationLayout === "compact" ? 18 : 26
+                                        radius: 6
+                                        color: "#CC1E293B"
+                                        Text {
+                                            anchors.verticalCenter: parent.verticalCenter
+                                            anchors.left: parent.left
+                                            anchors.leftMargin: 6
+                                            text: lockScreenSettings.hideSensitive || !lockScreenSettings.showPreviews
+                                                  ? "Notification content hidden"
+                                                  : "System: Preview visible"
+                                            color: "#f8fafc"
+                                            font.pixelSize: 8
+                                        }
+                                    }
+
+                                    // Preview Control Center Icon
+                                    Rectangle {
+                                        visible: lockScreenSettings.showControlCenterIcon
+                                        anchors.right: parent.right
+                                        anchors.bottom: parent.bottom
+                                        anchors.margins: 6
+                                        width: 14; height: 14; radius: 7
+                                        color: "#66FFFFFF"
+                                        Text { anchors.centerIn: parent; text: "🎛"; color: "#ffffff"; font.pixelSize: 8 }
                                     }
                                 }
 
                                 Column {
-                                    width: Math.max(120, parent.width - 164)
+                                    width: Math.max(120, parent.width - 224)
                                     spacing: 8
 
                                     Flow {
@@ -599,8 +769,7 @@ Screen {
                                                 width: wpChipText.implicitWidth + 16
                                                 height: 26
                                                 radius: 13
-                                                readonly property bool isSel:
-                                                    lockCfgCol.parent.parent.previewWallpaperUrl === modelData.url
+                                                readonly property bool isSel: lockScreenConfig.previewWallpaperUrl === modelData.url
                                                 color: isSel ? "#dbeafe" : "#ffffff"
                                                 border.width: 1
                                                 border.color: isSel ? "#3b82f6" : "#cbd5e1"
@@ -617,7 +786,7 @@ Screen {
                                                 MouseArea {
                                                     anchors.fill: parent
                                                     cursorShape: Qt.PointingHandCursor
-                                                    onClicked: lockCfgCol.parent.parent.previewWallpaperUrl = modelData.url
+                                                    onClicked: lockScreenConfig.previewWallpaperUrl = modelData.url
                                                 }
                                             }
                                         }
@@ -644,7 +813,7 @@ Screen {
                                                 hoverEnabled: true
                                                 cursorShape: Qt.PointingHandCursor
                                                 onClicked: lockScreenSettings.wallpaperUrl =
-                                                           lockCfgCol.parent.parent.previewWallpaperUrl
+                                                           lockScreenConfig.previewWallpaperUrl
                                             }
                                         }
 
@@ -669,8 +838,7 @@ Screen {
                                                 cursorShape: Qt.PointingHandCursor
                                                 onClicked: {
                                                     lockScreenSettings.restoreDefaultWallpaper()
-                                                    lockCfgCol.parent.parent.previewWallpaperUrl =
-                                                        lockScreenSettings.wallpaperUrl
+                                                    lockScreenConfig.previewWallpaperUrl = lockScreenSettings.wallpaperUrl
                                                 }
                                             }
                                         }
@@ -706,9 +874,13 @@ Screen {
                                     { key: "showIsland",           label: "Show Dynamic Island on Lock Screen", val: lockScreenSettings.showIsland },
                                     { key: "notificationsEnabled", label: "Enable Lock Screen Notifications", val: lockScreenSettings.notificationsEnabled },
                                     { key: "showPreviews",         label: "Show Notification Previews",       val: lockScreenSettings.showPreviews },
-                                    { key: "hideSensitive",        label: "Hide Sensitive Notification Content", val: lockScreenSettings.hideSensitive },
-                                    { key: "showUnreadBadge",      label: "Show Unread Notification Badge",   val: lockScreenSettings.showUnreadBadge },
-                                    { key: "showPowerControls",    label: "Show Power Controls on Lock Screen", val: lockScreenSettings.showPowerControls }
+                                    { key: "depthEffectEnabled",          label: "Wallpaper Depth Effect (Subject Over Clock)", val: lockScreenSettings.depthEffectEnabled },
+                                    { key: "showControlCenterIcon",       label: "Show Control Center Icon on Lock Screen",     val: lockScreenSettings.showControlCenterIcon },
+                                    { key: "allowControlCenterWhenLocked",label: "Allow Quick Controls While Locked",          val: lockScreenSettings.allowControlCenterWhenLocked },
+                                    { key: "showChargingIndicator",       label: "Show Charging Indicator",                   val: lockScreenSettings.showChargingIndicator },
+                                    { key: "hideSensitive",               label: "Hide Sensitive Notification Content",       val: lockScreenSettings.hideSensitive },
+                                    { key: "showUnreadBadge",             label: "Show Unread Notification Badge",            val: lockScreenSettings.showUnreadBadge },
+                                    { key: "showPowerControls",           label: "Show Power Controls on Lock Screen",        val: lockScreenSettings.showPowerControls }
                                 ]
 
                                 Item {
@@ -752,12 +924,211 @@ Screen {
                                                 else if (modelData.key === "showIsland") lockScreenSettings.showIsland = next
                                                 else if (modelData.key === "notificationsEnabled") lockScreenSettings.notificationsEnabled = next
                                                 else if (modelData.key === "showPreviews") lockScreenSettings.showPreviews = next
+                                                else if (modelData.key === "depthEffectEnabled") lockScreenSettings.depthEffectEnabled = next
+                                                else if (modelData.key === "showControlCenterIcon") lockScreenSettings.showControlCenterIcon = next
+                                                else if (modelData.key === "allowControlCenterWhenLocked") lockScreenSettings.allowControlCenterWhenLocked = next
+                                                else if (modelData.key === "showChargingIndicator") lockScreenSettings.showChargingIndicator = next
                                                 else if (modelData.key === "hideSensitive") lockScreenSettings.hideSensitive = next
                                                 else if (modelData.key === "showUnreadBadge") lockScreenSettings.showUnreadBadge = next
                                                 else if (modelData.key === "showPowerControls") lockScreenSettings.showPowerControls = next
                                             }
                                         }
                                     }
+                                }
+                            }
+
+                            // Depth Effect Status + Layout & Appearance Selectors
+                            Text {
+                                width: parent.width
+                                wrapMode: Text.WordWrap
+                                text: "Depth Effect Status: " + lockScreenSettings.depthStatusText
+                                color: lockScreenSettings.depthEffectEnabled && !lockScreenSettings.depthSupported ? "#b45309" : "#64748b"
+                                font.pixelSize: 11
+                            }
+
+                            Row {
+                                width: parent.width
+                                spacing: 8
+                                Text { text: "Clock Style:"; color: "#334155"; font.pixelSize: 12; width: 110; anchors.verticalCenter: parent.verticalCenter }
+                                Rectangle {
+                                    width: 78; height: 26; radius: 6
+                                    color: lockScreenSettings.clockStyle === "editorial" ? "#2563eb" : "#e2e8f0"
+                                    Text { anchors.centerIn: parent; text: "Editorial"; color: lockScreenSettings.clockStyle === "editorial" ? "#ffffff" : "#334155"; font.pixelSize: 11 }
+                                    MouseArea { anchors.fill: parent; cursorShape: Qt.PointingHandCursor; onClicked: lockScreenSettings.clockStyle = "editorial" }
+                                }
+                                Rectangle {
+                                    width: 78; height: 26; radius: 6
+                                    color: lockScreenSettings.clockStyle === "classic" ? "#2563eb" : "#e2e8f0"
+                                    Text { anchors.centerIn: parent; text: "Classic"; color: lockScreenSettings.clockStyle === "classic" ? "#ffffff" : "#334155"; font.pixelSize: 11 }
+                                    MouseArea { anchors.fill: parent; cursorShape: Qt.PointingHandCursor; onClicked: lockScreenSettings.clockStyle = "classic" }
+                                }
+                            }
+
+                            Row {
+                                width: parent.width
+                                spacing: 8
+                                Text { text: "Clock Position:"; color: "#334155"; font.pixelSize: 12; width: 110; anchors.verticalCenter: parent.verticalCenter }
+                                Rectangle {
+                                    width: 78; height: 26; radius: 6
+                                    color: lockScreenSettings.clockPosition === "left" ? "#2563eb" : "#e2e8f0"
+                                    Text { anchors.centerIn: parent; text: "Left"; color: lockScreenSettings.clockPosition === "left" ? "#ffffff" : "#334155"; font.pixelSize: 11 }
+                                    MouseArea { anchors.fill: parent; cursorShape: Qt.PointingHandCursor; onClicked: lockScreenSettings.clockPosition = "left" }
+                                }
+                                Rectangle {
+                                    width: 78; height: 26; radius: 6
+                                    color: lockScreenSettings.clockPosition === "top" ? "#2563eb" : "#e2e8f0"
+                                    Text { anchors.centerIn: parent; text: "Top Center"; color: lockScreenSettings.clockPosition === "top" ? "#ffffff" : "#334155"; font.pixelSize: 11 }
+                                    MouseArea { anchors.fill: parent; cursorShape: Qt.PointingHandCursor; onClicked: lockScreenSettings.clockPosition = "top" }
+                                }
+                            }
+
+                            Row {
+                                width: parent.width
+                                spacing: 8
+                                Text { text: "Clock Font:"; color: "#334155"; font.pixelSize: 12; width: 110; anchors.verticalCenter: parent.verticalCenter }
+                                Repeater {
+                                    model: [
+                                        { key: "sans-serif", label: "Sans" },
+                                        { key: "serif", label: "Serif" },
+                                        { key: "monospace", label: "Mono" }
+                                    ]
+                                    Rectangle {
+                                        width: 64; height: 26; radius: 6
+                                        color: lockScreenSettings.clockFontFamily === modelData.key ? "#2563eb" : "#e2e8f0"
+                                        Text {
+                                            anchors.centerIn: parent
+                                            text: modelData.label
+                                            color: lockScreenSettings.clockFontFamily === modelData.key ? "#ffffff" : "#334155"
+                                            font.pixelSize: 11
+                                            font.family: modelData.key === "sans-serif"
+                                                         ? "Sans Serif"
+                                                         : (modelData.key === "monospace" ? "Monospace" : "Serif")
+                                        }
+                                        MouseArea {
+                                            anchors.fill: parent
+                                            cursorShape: Qt.PointingHandCursor
+                                            onClicked: lockScreenSettings.clockFontFamily = modelData.key
+                                        }
+                                    }
+                                }
+                            }
+
+                            Row {
+                                width: parent.width
+                                spacing: 8
+                                Text { text: "Clock Size:"; color: "#334155"; font.pixelSize: 12; width: 110; anchors.verticalCenter: parent.verticalCenter }
+                                Repeater {
+                                    model: [
+                                        { key: "small", label: "Small" },
+                                        { key: "medium", label: "Medium" },
+                                        { key: "large", label: "Large" }
+                                    ]
+                                    Rectangle {
+                                        width: 64; height: 26; radius: 6
+                                        color: lockScreenSettings.clockSize === modelData.key ? "#2563eb" : "#e2e8f0"
+                                        Text {
+                                            anchors.centerIn: parent
+                                            text: modelData.label
+                                            color: lockScreenSettings.clockSize === modelData.key ? "#ffffff" : "#334155"
+                                            font.pixelSize: 11
+                                        }
+                                        MouseArea {
+                                            anchors.fill: parent
+                                            cursorShape: Qt.PointingHandCursor
+                                            onClicked: lockScreenSettings.clockSize = modelData.key
+                                        }
+                                    }
+                                }
+                            }
+
+                            Row {
+                                width: parent.width
+                                spacing: 8
+                                Text { text: "Time Format:"; color: "#334155"; font.pixelSize: 12; width: 110; anchors.verticalCenter: parent.verticalCenter }
+                                Repeater {
+                                    model: [
+                                        { key: "12-hour", label: "12-hour" },
+                                        { key: "24-hour", label: "24-hour" }
+                                    ]
+                                    Rectangle {
+                                        width: 78; height: 26; radius: 6
+                                        color: lockScreenSettings.clockTimeFormat === modelData.key ? "#2563eb" : "#e2e8f0"
+                                        Text {
+                                            anchors.centerIn: parent
+                                            text: modelData.label
+                                            color: lockScreenSettings.clockTimeFormat === modelData.key ? "#ffffff" : "#334155"
+                                            font.pixelSize: 11
+                                        }
+                                        MouseArea {
+                                            anchors.fill: parent
+                                            cursorShape: Qt.PointingHandCursor
+                                            onClicked: lockScreenSettings.clockTimeFormat = modelData.key
+                                        }
+                                    }
+                                }
+                            }
+
+                            Row {
+                                width: parent.width
+                                spacing: 8
+                                Text { text: "Date Format:"; color: "#334155"; font.pixelSize: 12; width: 110; anchors.verticalCenter: parent.verticalCenter }
+                                Repeater {
+                                    model: [
+                                        { key: "month-day", label: "Month Day" },
+                                        { key: "day-month", label: "Day Month" },
+                                        { key: "long", label: "Long" }
+                                    ]
+                                    Rectangle {
+                                        width: 78; height: 26; radius: 6
+                                        color: lockScreenSettings.clockDateFormat === modelData.key ? "#2563eb" : "#e2e8f0"
+                                        Text {
+                                            anchors.centerIn: parent
+                                            text: modelData.label
+                                            color: lockScreenSettings.clockDateFormat === modelData.key ? "#ffffff" : "#334155"
+                                            font.pixelSize: 10
+                                        }
+                                        MouseArea {
+                                            anchors.fill: parent
+                                            cursorShape: Qt.PointingHandCursor
+                                            onClicked: lockScreenSettings.clockDateFormat = modelData.key
+                                        }
+                                    }
+                                }
+                            }
+
+                            Row {
+                                width: parent.width
+                                spacing: 8
+                                Text { text: "Charging Pos:"; color: "#334155"; font.pixelSize: 12; width: 110; anchors.verticalCenter: parent.verticalCenter }
+                                Rectangle {
+                                    width: 78; height: 26; radius: 6
+                                    color: lockScreenSettings.chargingPosition === "top-right" ? "#2563eb" : "#e2e8f0"
+                                    Text { anchors.centerIn: parent; text: "Top Right"; color: lockScreenSettings.chargingPosition === "top-right" ? "#ffffff" : "#334155"; font.pixelSize: 11 }
+                                    MouseArea { anchors.fill: parent; cursorShape: Qt.PointingHandCursor; onClicked: lockScreenSettings.chargingPosition = "top-right" }
+                                }
+                                Rectangle {
+                                    width: 96; height: 26; radius: 6
+                                    color: lockScreenSettings.chargingPosition === "bottom-center" ? "#2563eb" : "#e2e8f0"
+                                    Text { anchors.centerIn: parent; text: "Bottom Center"; color: lockScreenSettings.chargingPosition === "bottom-center" ? "#ffffff" : "#334155"; font.pixelSize: 11 }
+                                    MouseArea { anchors.fill: parent; cursorShape: Qt.PointingHandCursor; onClicked: lockScreenSettings.chargingPosition = "bottom-center" }
+                                }
+                            }
+
+                            Row {
+                                width: parent.width
+                                spacing: 8
+                                Text { text: "Notif Layout:"; color: "#334155"; font.pixelSize: 12; width: 110; anchors.verticalCenter: parent.verticalCenter }
+                                Rectangle {
+                                    width: 78; height: 26; radius: 6
+                                    color: lockScreenSettings.notificationLayout === "card" ? "#2563eb" : "#e2e8f0"
+                                    Text { anchors.centerIn: parent; text: "Card"; color: lockScreenSettings.notificationLayout === "card" ? "#ffffff" : "#334155"; font.pixelSize: 11 }
+                                    MouseArea { anchors.fill: parent; cursorShape: Qt.PointingHandCursor; onClicked: lockScreenSettings.notificationLayout = "card" }
+                                }
+                                Rectangle {
+                                    width: 78; height: 26; radius: 6
+                                    color: lockScreenSettings.notificationLayout === "compact" ? "#2563eb" : "#e2e8f0"
+                                    Text { anchors.centerIn: parent; text: "Compact"; color: lockScreenSettings.notificationLayout === "compact" ? "#ffffff" : "#334155"; font.pixelSize: 11 }
+                                    MouseArea { anchors.fill: parent; cursorShape: Qt.PointingHandCursor; onClicked: lockScreenSettings.notificationLayout = "compact" }
                                 }
                             }
                         }

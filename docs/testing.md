@@ -51,3 +51,18 @@ ctest --test-dir build --output-on-failure
 - **`system_monitor_test` (`src/apps/system-monitor/tests/test_system_monitor.cpp`)**: Verifies `/proc/{stat,meminfo,loadavg,diskstats,net/dev}` and `/etc/os-release` parsing, `/proc/<pid>/stat` parsing (including parentheses/spaces), protected-PID termination guards, `ResourceHistoryManager` bounded ring-buffer and pause behaviour, `ServiceStartupMonitor` unit-name validation and output parsing, `SystemAuditEngine` diagnostics, cancellation, JSON/TXT/HTML export, deletion, and `SystemMonitorController` + `SystemMonitorWindow.qml` instantiation and timer lifecycle.
 - **`control_center_test` (`src/shell/tests/test_control_center.cpp`)**: Verifies `ControlCenterController` persistence, quick actions, and `WifiService` escaped `nmcli` parsing, SSID validation, deduplication, and shared `WifiService` ↔ `ControlCenterController` state synchronization. (Note: VirtualBox VMs without an attached wireless adapter report `hardwareAvailable = false` for Wi-Fi rather than simulating networks.)
 - **`update_checker_test` & `scripts/test-update-pipeline.sh`**: Verifies `UpdateChecker` stage/reboot/failure/rollback/log-tail reporting plus failure-injection checks for corrupted SHA-256 packages, wrong architecture, anti-downgrade enforcement, tampered Ed25519 signatures, simulated install rollback preserving `/home`, and bounded recovery attempt limits (`MAX_RECOVERY_ATTEMPTS=2`).
+- **`lockscreen_settings_test` (`src/shell/tests/test_lockscreen_settings.cpp`)**: Verifies the honest unavailable-depth fallback, settings snapshot cancellation without intermediate writes, and persistence/restoration of clock, Control Center, charging, and depth settings after Apply.
+
+### Lock Screen manual integration checks
+
+The unit test does not launch the shell or exercise PAM, hardware telemetry, or QML rendering. On a Linux Qt 6 target, build and run it with:
+
+```bash
+cmake -S . -B build
+cmake --build build --target os-lockscreen-settings-test
+ctest --test-dir build -R lockscreen_settings_test --output-on-failure
+```
+
+Also manually verify the existing Settings → Lock Screen page: select a wallpaper and confirm its preview updates; Apply, Cancel, and navigate away with unapplied changes; exercise clock style, position, font, size, date/time formats and reload the shell; check that unsupported Depth Effect reports unavailable; toggle Control Center visibility separately from its locked-access permission; check battery state with and without available telemetry; hide notification previews and sensitive content; then lock and unlock using the normal password/PAM path. These UI, hardware, and reboot-persistence checks require a running target and are not covered by the unit test.
+
+For the current Lock Screen continuation, `git diff --check` passed. The project build and CTest suite were **NOT TESTED**: this Windows environment has no CMake/Qt toolchain and WSL is not installed. The manual UI, lock/unlock, hardware, and reboot checks above are also **NOT TESTED** here.
