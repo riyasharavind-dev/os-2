@@ -27,7 +27,8 @@ bool AddressResolver::isValidDomain(const QString& domain) {
             return false;
         }
     }
-    return labels.last().length() >= 2;
+    static const QRegularExpression tldAlphaRe(QStringLiteral("[a-zA-Z]"));
+    return labels.last().length() >= 2 && tldAlphaRe.match(labels.last()).hasMatch();
 }
 
 bool AddressResolver::isValidIpAddress(const QString& ip) {
