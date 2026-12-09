@@ -26,7 +26,7 @@ Screen {
     readonly property color warnClr: "#d97706"
     readonly property color errClr: "#dc2626"
 
-    property qint64 confirmPid: -1
+    property int confirmPid: -1
     property string confirmName: ""
     property bool confirmForce: false
     property bool confirmModalOpen: false
@@ -66,8 +66,8 @@ Screen {
 
                 Rectangle {
                     anchors.right: parent.right
-                    top: parent.top
-                    bottom: parent.bottom
+                    anchors.top: parent.top
+                    anchors.bottom: parent.bottom
                     width: 1
                     height: parent.height
                     color: borderClr
