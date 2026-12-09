@@ -152,7 +152,25 @@ Item {
         }
 
         onUrlChanged: weRoot.currentUrl = url.toString()
-        onTitleChanged: weRoot.currentTitle = title.length > 0 ? title : url.toString()
+        onTitleChanged: {
+            weRoot.currentTitle = title.length > 0 ? title : url.toString()
+            if (recentlyAudible && typeof audioManager !== "undefined") {
+                audioManager.setBrowserMediaSession(true, true, weRoot.currentTitle)
+            }
+        }
+        onRecentlyAudibleChanged: {
+            if (typeof audioManager === "undefined") return
+            if (recentlyAudible) {
+                audioManager.setBrowserMediaSession(true, true, weRoot.currentTitle)
+            } else {
+                audioManager.clearBrowserMediaSession()
+            }
+        }
+        Component.onDestruction: {
+            if (recentlyAudible && typeof audioManager !== "undefined") {
+                audioManager.clearBrowserMediaSession()
+            }
+        }
         onJavaScriptConsoleMessage: function(level, message, lineNumber, sourceID) {
             if (level >= WebEngineView.WarningMessageLevel) {
                 browserController.logWebEngineError(sourceID + ":" + lineNumber, message)
@@ -181,6 +199,15 @@ Item {
 
         onNewWindowRequested: function(request) {
             weRoot.navigateTo(request.requestedUrl.toString())
+        }
+    }
+
+    Connections {
+        target: (typeof audioManager !== "undefined") ? audioManager : null
+        function onBrowserMediaPlayPauseRequested() {
+            if (webView.recentlyAudible) {
+                webView.runJavaScript("document.querySelectorAll('video,audio').forEach(function(m){ if(m.paused) m.play(); else m.pause(); });")
+            }
         }
     }
 }

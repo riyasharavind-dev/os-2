@@ -229,9 +229,9 @@ Rectangle {
     }
 
     Keys.onPressed: function(event) {
-        if (event.key === Qt.Key_VolumeUp) { audioManager.adjustVolume(5); event.accepted = true }
-        else if (event.key === Qt.Key_VolumeDown) { audioManager.adjustVolume(-5); event.accepted = true }
-        else if (event.key === Qt.Key_VolumeMute) { audioManager.toggleMute(); event.accepted = true }
+        if (event.key === Qt.Key_VolumeUp) { audioManager.adjustVolume(5); volumeOsdTimer.restart(); volumeOsd.visible = true; event.accepted = true }
+        else if (event.key === Qt.Key_VolumeDown) { audioManager.adjustVolume(-5); volumeOsdTimer.restart(); volumeOsd.visible = true; event.accepted = true }
+        else if (event.key === Qt.Key_VolumeMute) { audioManager.toggleMute(); volumeOsdTimer.restart(); volumeOsd.visible = true; event.accepted = true }
     }
 
     Keys.onEscapePressed: {
@@ -581,7 +581,7 @@ Rectangle {
         target: notificationManager
         function onNavigateRequested(actionType, actionTarget) {
             if (actionType === "settings") {
-                var validSettings = ["display", "appearance", "lockscreen", "security", "battery", "power", "system", "update"]
+                var validSettings = ["display", "sound", "appearance", "lockscreen", "security", "battery", "power", "system", "update"]
                 if (validSettings.indexOf(actionTarget) !== -1) {
                     desktopRoot.openSettingsWindow(actionTarget)
                     desktopRoot.notificationCenterOpen = false
@@ -611,6 +611,57 @@ Rectangle {
                 desktopRoot.controlCenterOpen = false
             } else {
                 desktopRoot.forceActiveFocus()
+            }
+        }
+    }
+
+    // Compact OS-native Volume HUD Overlay
+    Timer {
+        id: volumeOsdTimer
+        interval: 1800
+        onTriggered: volumeOsd.visible = false
+    }
+
+    Rectangle {
+        id: volumeOsd
+        z: 960
+        visible: false
+        anchors.horizontalCenter: parent.horizontalCenter
+        anchors.bottom: controlBar.top
+        anchors.bottomMargin: 18
+        width: 220
+        height: 44
+        radius: 22
+        color: "#CC0f172a"
+        border.width: 1
+        border.color: "#4Dffffff"
+
+        Row {
+            anchors.fill: parent
+            anchors.leftMargin: 14
+            anchors.rightMargin: 14
+            spacing: 10
+            Text {
+                anchors.verticalCenter: parent.verticalCenter
+                text: audioManager.muted ? "🔇" : "🔊"
+                color: "#ffffff"
+                font.pixelSize: 15
+            }
+            Rectangle {
+                anchors.verticalCenter: parent.verticalCenter
+                width: 116; height: 6; radius: 3; color: "#4Dffffff"
+                Rectangle {
+                    width: parent.width * (audioManager.volume / 100.0)
+                    height: parent.height; radius: 3
+                    color: audioManager.muted ? "#94a3b8" : "#38bdf8"
+                }
+            }
+            Text {
+                anchors.verticalCenter: parent.verticalCenter
+                text: audioManager.muted ? "Mute" : (audioManager.volume + "%")
+                color: "#f8fafc"
+                font.pixelSize: 12
+                font.weight: Font.Medium
             }
         }
     }

@@ -16,6 +16,7 @@ Screen {
 
     readonly property var sidebarItems: [
         { id: "display",    label: "Display" },
+        { id: "sound",      label: "Sound" },
         { id: "appearance", label: "Appearance" },
         { id: "lockscreen", label: "Lock Screen" },
         { id: "security",   label: "Security & Privacy" },
@@ -934,6 +935,254 @@ Screen {
                                         elide: Text.ElideRight
                                     }
                                 }
+                            }
+                        }
+                    }
+                }
+            }
+
+            // Sound Page
+            Flickable {
+                visible: settingsRoot.activeSection === "sound"
+                anchors.fill: parent
+                anchors.margins: 24
+                contentWidth: width
+                contentHeight: soundCol.implicitHeight + 24
+                clip: true
+
+                onVisibleChanged: {
+                    if (visible) audioManager.refresh()
+                }
+
+                Column {
+                    id: soundCol
+                    width: parent.width
+                    spacing: 16
+
+                    Text {
+                        text: "Sound"
+                        color: "#0f172a"
+                        font.pixelSize: 18
+                        font.weight: Font.DemiBold
+                    }
+
+                    // 1. Output & Master Volume
+                    Rectangle {
+                        width: parent.width
+                        height: soundOutCol.implicitHeight + 28
+                        radius: 12
+                        color: "#f8fafc"
+                        border.width: 1
+                        border.color: "#e2e8f0"
+
+                        Column {
+                            id: soundOutCol
+                            anchors.fill: parent
+                            anchors.margins: 14
+                            spacing: 12
+
+                            Row {
+                                width: parent.width
+                                Text {
+                                    text: "Output"
+                                    color: "#0f172a"
+                                    font.pixelSize: 14
+                                    font.weight: Font.DemiBold
+                                    width: parent.width - 104
+                                }
+                                Rectangle {
+                                    width: 104; height: 28; radius: 6
+                                    color: audioManager.serverAvailable && audioManager.hardwareDetected ? "#007aff" : "#94a3b8"
+                                    Text { anchors.centerIn: parent; text: "Test Sound"; color: "#ffffff"; font.pixelSize: 12; font.weight: Font.Medium }
+                                    MouseArea {
+                                        anchors.fill: parent; cursorShape: Qt.PointingHandCursor
+                                        onClicked: audioManager.playTestSound()
+                                    }
+                                }
+                            }
+
+                            // Master Volume Row
+                            Row {
+                                width: parent.width
+                                spacing: 10
+                                Rectangle {
+                                    width: 34; height: 28; radius: 6
+                                    color: audioManager.muted ? "#fee2e2" : "#e2e8f0"
+                                    Text { anchors.centerIn: parent; text: audioManager.muted ? "🔇" : "🔊"; font.pixelSize: 13 }
+                                    MouseArea { anchors.fill: parent; cursorShape: Qt.PointingHandCursor; onClicked: audioManager.toggleMute() }
+                                }
+                                Rectangle {
+                                    width: 28; height: 28; radius: 6; color: "#e2e8f0"
+                                    Text { anchors.centerIn: parent; text: "−"; color: "#0f172a"; font.pixelSize: 14 }
+                                    MouseArea { anchors.fill: parent; cursorShape: Qt.PointingHandCursor; onClicked: audioManager.adjustVolume(-5) }
+                                }
+                                Rectangle {
+                                    id: masterTrack
+                                    width: Math.max(100, parent.width - 178)
+                                    height: 10
+                                    radius: 5
+                                    anchors.verticalCenter: parent.verticalCenter
+                                    color: "#cbd5e1"
+                                    Rectangle {
+                                        width: parent.width * (audioManager.volume / 100.0)
+                                        height: parent.height
+                                        radius: 5
+                                        color: audioManager.muted ? "#94a3b8" : "#007aff"
+                                    }
+                                    MouseArea {
+                                        anchors.fill: parent
+                                        cursorShape: Qt.PointingHandCursor
+                                        onPressed: function(mouse) {
+                                            audioManager.setVolume(Math.round((mouse.x / parent.width) * 100))
+                                        }
+                                        onPositionChanged: function(mouse) {
+                                            if (pressed) audioManager.setVolume(Math.round((mouse.x / parent.width) * 100))
+                                        }
+                                    }
+                                }
+                                Rectangle {
+                                    width: 28; height: 28; radius: 6; color: "#e2e8f0"
+                                    Text { anchors.centerIn: parent; text: "+"; color: "#0f172a"; font.pixelSize: 14 }
+                                    MouseArea { anchors.fill: parent; cursorShape: Qt.PointingHandCursor; onClicked: audioManager.adjustVolume(5) }
+                                }
+                                Text {
+                                    width: 48
+                                    anchors.verticalCenter: parent.verticalCenter
+                                    horizontalAlignment: Text.AlignRight
+                                    text: audioManager.serverAvailable ? (audioManager.muted ? "Muted" : (audioManager.volume + "%")) : "--"
+                                    color: "#0f172a"; font.pixelSize: 12; font.weight: Font.Medium
+                                }
+                            }
+
+                            Text { text: "Output Devices"; color: "#334155"; font.pixelSize: 12; font.weight: Font.Medium }
+                            Text {
+                                visible: audioManager.outputs.length === 0
+                                text: "No output devices detected."
+                                color: "#64748b"; font.pixelSize: 12
+                            }
+                            Repeater {
+                                model: audioManager.outputs
+                                Rectangle {
+                                    width: parent.width; height: 34; radius: 8
+                                    color: modelData.active ? "#dbeafe" : "#ffffff"
+                                    border.width: 1; border.color: modelData.active ? "#3b82f6" : "#cbd5e1"
+                                    Text {
+                                        anchors.verticalCenter: parent.verticalCenter; anchors.left: parent.left; anchors.right: parent.right; anchors.margins: 10
+                                        text: (modelData.active ? "●  " : "○  ") + (modelData.description ? modelData.description : modelData.name)
+                                        color: "#0f172a"; font.pixelSize: 12; elide: Text.ElideRight
+                                    }
+                                    MouseArea {
+                                        anchors.fill: parent; cursorShape: Qt.PointingHandCursor
+                                        onClicked: audioManager.selectOutput(modelData.name)
+                                    }
+                                }
+                            }
+                        }
+                    }
+
+                    // 2. Application Audio Streams
+                    Rectangle {
+                        width: parent.width
+                        height: appAudioCol.implicitHeight + 28
+                        radius: 12
+                        color: "#f8fafc"
+                        border.width: 1
+                        border.color: "#e2e8f0"
+
+                        Column {
+                            id: appAudioCol
+                            anchors.fill: parent
+                            anchors.margins: 14
+                            spacing: 10
+
+                            Text { text: "Application Audio"; color: "#0f172a"; font.pixelSize: 14; font.weight: Font.DemiBold }
+                            Text {
+                                visible: audioManager.streams.length === 0
+                                text: "No applications are currently playing audio."
+                                color: "#64748b"; font.pixelSize: 12
+                            }
+                            Repeater {
+                                model: audioManager.streams
+                                Rectangle {
+                                    width: parent.width; height: 54; radius: 8
+                                    color: "#ffffff"; border.width: 1; border.color: "#cbd5e1"
+                                    Column {
+                                        anchors.fill: parent; anchors.margins: 8; spacing: 6
+                                        Row {
+                                            width: parent.width
+                                            Text {
+                                                width: parent.width - 70; elide: Text.ElideRight
+                                                text: modelData.appName + (modelData.mediaName ? (" — " + modelData.mediaName) : "")
+                                                color: "#0f172a"; font.pixelSize: 12; font.weight: Font.Medium
+                                            }
+                                            Text {
+                                                width: 70; horizontalAlignment: Text.AlignRight
+                                                text: modelData.muted ? "Unmute" : (modelData.volume + "% • Mute")
+                                                color: "#007aff"; font.pixelSize: 11
+                                                MouseArea {
+                                                    anchors.fill: parent; cursorShape: Qt.PointingHandCursor
+                                                    onClicked: audioManager.setStreamMuted(modelData.id, !modelData.muted)
+                                                }
+                                            }
+                                        }
+                                        Rectangle {
+                                            width: parent.width; height: 8; radius: 4; color: "#e2e8f0"
+                                            Rectangle {
+                                                width: parent.width * (Math.min(100, modelData.volume) / 100.0)
+                                                height: parent.height; radius: 4
+                                                color: modelData.muted ? "#94a3b8" : "#007aff"
+                                            }
+                                            MouseArea {
+                                                anchors.fill: parent; cursorShape: Qt.PointingHandCursor
+                                                onPressed: function(mouse) { audioManager.setStreamVolume(modelData.id, Math.round((mouse.x / parent.width) * 100)) }
+                                                onPositionChanged: function(mouse) { if (pressed) audioManager.setStreamVolume(modelData.id, Math.round((mouse.x / parent.width) * 100)) }
+                                            }
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    }
+
+                    // 3. Audio Information & Service Recovery
+                    Rectangle {
+                        width: parent.width
+                        height: audioInfoCol.implicitHeight + 28
+                        radius: 12
+                        color: "#f8fafc"
+                        border.width: 1
+                        border.color: "#e2e8f0"
+
+                        Column {
+                            id: audioInfoCol
+                            anchors.fill: parent
+                            anchors.margins: 14
+                            spacing: 6
+
+                            Row {
+                                width: parent.width
+                                Text { text: "Audio Information"; color: "#0f172a"; font.pixelSize: 14; font.weight: Font.DemiBold; width: parent.width - 132 }
+                                Rectangle {
+                                    width: 132; height: 26; radius: 6; color: "#e2e8f0"
+                                    Text { anchors.centerIn: parent; text: "Restart Audio Service"; color: "#0f172a"; font.pixelSize: 11; font.weight: Font.Medium }
+                                    MouseArea { anchors.fill: parent; cursorShape: Qt.PointingHandCursor; onClicked: audioManager.restartAudioServices() }
+                                }
+                            }
+                            Text { text: "Status: " + audioManager.statusText; color: "#334155"; font.pixelSize: 12; wrapMode: Text.WordWrap; width: parent.width }
+                            Text {
+                                text: "Services: PipeWire=" + (audioManager.pipewireActive ? "Active" : "Inactive") +
+                                      " • WirePlumber=" + (audioManager.wireplumberActive ? "Active" : "Inactive") +
+                                      " • PulseCompat=" + (audioManager.pulseCompatActive ? "Active" : "Inactive")
+                                color: "#475569"; font.pixelSize: 11; wrapMode: Text.WordWrap; width: parent.width
+                            }
+                            Text {
+                                text: "ALSA Hardware: " + (audioManager.hardwareDetected ? audioManager.alsaCards.join(", ") : "None detected (check VirtualBox VM Audio settings)")
+                                color: "#475569"; font.pixelSize: 11; wrapMode: Text.WordWrap; width: parent.width
+                            }
+                            Text {
+                                visible: audioManager.errorMessage.length > 0
+                                text: audioManager.errorMessage
+                                color: "#dc2626"; font.pixelSize: 11; wrapMode: Text.WordWrap; width: parent.width
                             }
                         }
                     }

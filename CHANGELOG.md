@@ -23,6 +23,9 @@ All notable changes to **Project OS (`os-2`)** are documented in this file.
   - Fixed synthetic face contrast in `biometric_auth_test` (`src/shell/tests/test_biometric_auth.cpp`) so `detectFaceRegion` passes deterministically (`meanEdge >= 3.2`), resolving `Update failed (exit 8): Errors while running CTest`.
   - Hardened `scripts/apply-update.sh` with pre-flight disk space (`>= 256 MB`) and toolchain checks, explicit `Building` (`[STAGE:45]`) and `Testing` (`[STAGE:60]`) phases, `Verifying` (`[STAGE:90]`), and CTest failure surfacing in `UpdateChecker.cpp`.
 ### Added
+- **Settings → Sound, Media Session Detection & Volume HUD**:
+  - Added **Settings → Sound** in `SettingsWindow.qml` (output device selection, Test Sound, master volume/mute, per-application audio stream sliders/mute, and ALSA/PipeWire/WirePlumber service diagnostics & restart).
+  - Added Browser + MPRIS media-session detection in `AudioManager`, `WebEngineTabView.qml` (`recentlyAudible` + HTML5 play/pause toggle + cleanup on tab close), and `ControlCenter.qml` Media card, plus `playerctl` auto-provisioning in `apply-update.sh` and an OS-native Volume HUD overlay in `DesktopScreen.qml`.
 - **Standalone Browser `AddressResolver` & Start Page Integration**:
   - Ported `AddressResolver` (`src/shell/AddressResolver.{hpp,cpp}`) from `D:\browser` to Qt6 (`QRegularExpression`, `Qt::SkipEmptyParts`) with IPv4, `localhost`, domain+path, and URL-encoded search resolution, wired into `BrowserController` and `test_browser_and_index.cpp`.
   - Integrated `D:\browser`'s interactive Start Page search card into `BrowserWindow.qml` while preserving `Qt6::WebEngineQuick` (`WebEngineTabView.qml`), `Screen.qml` window management, and centralized `FileIndexService` `Downloads` for EGLFS/KMS compatibility.

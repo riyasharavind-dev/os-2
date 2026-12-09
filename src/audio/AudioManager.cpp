@@ -100,6 +100,7 @@ void AudioManager::refresh() {
     probeServiceHealth();
     probePipeWireControls();
     probeStreams();
+    probeMediaSession();
     updateStatusSummary();
     emit stateChanged();
 }
@@ -438,6 +439,94 @@ bool AudioManager::playTestSound() {
     errorMessage_ = QStringLiteral("No audio test utility (paplay/pw-play/speaker-test) installed.");
     emit stateChanged();
     return false;
+}
+
+void AudioManager::probeMediaSession() {
+    bool nextAvail = false;
+    bool nextPlaying = false;
+    QString nextTitle;
+    QString nextApp;
+    bool nextCanSkip = false;
+    bool nextMpris = false;
+
+    if (probeExternalTools_ && hasExe(QStringLiteral("playerctl"))) {
+        const auto st = runCmd(QStringLiteral("playerctl"), {QStringLiteral("status")});
+        if (st.exitCode == 0 && !st.stdoutText.isEmpty() &&
+            st.stdoutText != QStringLiteral("Stopped")) {
+            nextAvail = true;
+            nextMpris = true;
+            nextCanSkip = true;
+            nextPlaying = (st.stdoutText == QStringLiteral("Playing"));
+            nextTitle = runCmd(QStringLiteral("playerctl"),
+                               {QStringLiteral("metadata"), QStringLiteral("title")}).stdoutText;
+            nextApp = runCmd(QStringLiteral("playerctl"),
+                             {QStringLiteral("metadata"), QStringLiteral("playerName")}).stdoutText;
+            if (nextApp.isEmpty()) {
+                nextApp = QStringLiteral("Media Player");
+            }
+        }
+    }
+
+    if (!nextAvail && browserMediaActive_) {
+        nextAvail = true;
+        nextPlaying = browserMediaPlaying_;
+        nextTitle = browserMediaTitle_.isEmpty() ? QStringLiteral("Browser Media") : browserMediaTitle_;
+        nextApp = QStringLiteral("Browser");
+        nextCanSkip = false;
+    }
+
+    if (mediaAvailable_ != nextAvail || mediaPlaying_ != nextPlaying ||
+        mediaTitle_ != nextTitle || mediaApp_ != nextApp ||
+        mediaCanSkip_ != nextCanSkip || mprisActive_ != nextMpris) {
+        mediaAvailable_ = nextAvail;
+        mediaPlaying_ = nextPlaying;
+        mediaTitle_ = nextTitle;
+        mediaApp_ = nextApp;
+        mediaCanSkip_ = nextCanSkip;
+        mprisActive_ = nextMpris;
+        emit mediaChanged();
+    }
+}
+
+void AudioManager::setBrowserMediaSession(bool active, bool playing, const QString& title) {
+    browserMediaActive_ = active;
+    browserMediaPlaying_ = active && playing;
+    browserMediaTitle_ = active ? title.trimmed() : QString();
+    probeMediaSession();
+}
+
+void AudioManager::clearBrowserMediaSession() {
+    setBrowserMediaSession(false, false, QString());
+}
+
+void AudioManager::mediaPlayPause() {
+    if (!mediaAvailable_) {
+        return;
+    }
+    if (mprisActive_ && hasExe(QStringLiteral("playerctl"))) {
+        runCmd(QStringLiteral("playerctl"), {QStringLiteral("play-pause")});
+        probeMediaSession();
+        return;
+    }
+    if (browserMediaActive_) {
+        browserMediaPlaying_ = !browserMediaPlaying_;
+        emit browserMediaPlayPauseRequested();
+        probeMediaSession();
+    }
+}
+
+void AudioManager::mediaNext() {
+    if (mprisActive_ && hasExe(QStringLiteral("playerctl"))) {
+        runCmd(QStringLiteral("playerctl"), {QStringLiteral("next")});
+        probeMediaSession();
+    }
+}
+
+void AudioManager::mediaPrevious() {
+    if (mprisActive_ && hasExe(QStringLiteral("playerctl"))) {
+        runCmd(QStringLiteral("playerctl"), {QStringLiteral("previous")});
+        probeMediaSession();
+    }
 }
 
 } // namespace os::audio

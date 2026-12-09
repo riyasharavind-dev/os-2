@@ -601,21 +601,27 @@ Rectangle {
                         anchors.margins: 10
                         spacing: 8
 
+                        readonly property bool mAvail: (typeof audioManager !== "undefined") ? audioManager.mediaAvailable : controlCenter.mediaAvailable
+                        readonly property bool mPlaying: (typeof audioManager !== "undefined") ? audioManager.mediaPlaying : controlCenter.mediaPlaying
+                        readonly property string mTitle: (typeof audioManager !== "undefined") ? audioManager.mediaTitle : controlCenter.mediaTitle
+                        readonly property string mApp: (typeof audioManager !== "undefined") ? audioManager.mediaApp : controlCenter.mediaArtist
+                        readonly property bool mCanSkip: (typeof audioManager !== "undefined") ? audioManager.mediaCanSkip : true
+
                         Column {
                             width: parent.width - 94
                             anchors.verticalCenter: parent.verticalCenter
                             spacing: 2
                             Text {
                                 width: parent.width
-                                text: controlCenter.mediaAvailable
-                                      ? (controlCenter.mediaTitle.length > 0 ? controlCenter.mediaTitle : "Media Playing")
+                                text: mediaCol.mAvail
+                                      ? (mediaCol.mTitle.length > 0 ? mediaCol.mTitle : "Media Playing")
                                       : "No Active Media"
                                 color: "#0f172a"; font.pixelSize: 12; font.weight: Font.DemiBold; elide: Text.ElideRight
                             }
                             Text {
                                 width: parent.width
-                                text: controlCenter.mediaAvailable
-                                      ? (controlCenter.mediaArtist.length > 0 ? controlCenter.mediaArtist : "MPRIS Player")
+                                text: mediaCol.mAvail
+                                      ? (mediaCol.mApp.length > 0 ? mediaCol.mApp : "Active Media")
                                       : "Start audio or video playback to control"
                                 color: "#475569"; font.pixelSize: 11; elide: Text.ElideRight
                             }
@@ -624,23 +630,30 @@ Rectangle {
                         Row {
                             anchors.verticalCenter: parent.verticalCenter
                             spacing: 4
-                            opacity: controlCenter.mediaAvailable ? 1.0 : 0.4
+                            opacity: mediaCol.mAvail ? 1.0 : 0.4
                             Repeater {
                                 model: [
-                                    { label: "⏮", act: "prev" },
-                                    { label: controlCenter.mediaPlaying ? "⏸" : "▶", act: "play" },
-                                    { label: "⏭", act: "next" }
+                                    { label: "⏮", act: "prev", show: mediaCol.mCanSkip },
+                                    { label: mediaCol.mPlaying ? "⏸" : "▶", act: "play", show: true },
+                                    { label: "⏭", act: "next", show: mediaCol.mCanSkip }
                                 ]
                                 Rectangle {
+                                    visible: modelData.show
                                     width: 26; height: 26; radius: 13
                                     color: mMouse.containsMouse ? "#330f172a" : "#1A0f172a"
                                     Text { anchors.centerIn: parent; text: modelData.label; color: "#0f172a"; font.pixelSize: 11 }
                                     MouseArea {
                                         id: mMouse; anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor
                                         onClicked: {
-                                            if (modelData.act === "prev") controlCenter.mediaPrevious()
-                                            else if (modelData.act === "play") controlCenter.mediaPlayPause()
-                                            else controlCenter.mediaNext()
+                                            if (typeof audioManager !== "undefined") {
+                                                if (modelData.act === "prev") audioManager.mediaPrevious()
+                                                else if (modelData.act === "play") audioManager.mediaPlayPause()
+                                                else audioManager.mediaNext()
+                                            } else {
+                                                if (modelData.act === "prev") controlCenter.mediaPrevious()
+                                                else if (modelData.act === "play") controlCenter.mediaPlayPause()
+                                                else controlCenter.mediaNext()
+                                            }
                                         }
                                     }
                                 }
@@ -943,6 +956,15 @@ Rectangle {
                                 else controlCenter.selectAudioInput(modelData.name)
                             }
                         }
+                    }
+                }
+
+                Rectangle {
+                    width: parent.width; height: 32; radius: 10; color: "#1C0f172a"
+                    Text { anchors.centerIn: parent; text: "Open Sound Settings"; color: "#0f172a"; font.pixelSize: 12; font.weight: Font.Medium }
+                    MouseArea {
+                        anchors.fill: parent; cursorShape: Qt.PointingHandCursor
+                        onClicked: { panelRoot.closeRequested(); controlCenter.requestOpenSettings("sound") }
                     }
                 }
             }

@@ -53,6 +53,26 @@ int main(int argc, char** argv) {
     CHECK(audio.alsaCards().size() == 1);
     CHECK(audio.alsaCards().first().contains(QStringLiteral("Intel 82801AA-ICH")));
 
+    // 3. Browser media session detection & stale state cleanup
+    CHECK(!audio.mediaAvailable());
+    audio.setBrowserMediaSession(true, true, QStringLiteral("YouTube — Test Video"));
+    CHECK(audio.mediaAvailable());
+    CHECK(audio.mediaPlaying());
+    CHECK(audio.mediaTitle() == QStringLiteral("YouTube — Test Video"));
+    CHECK(audio.mediaApp() == QStringLiteral("Browser"));
+    CHECK(!audio.mediaCanSkip());
+
+    bool playPauseSignalEmitted = false;
+    QObject::connect(&audio, &AudioManager::browserMediaPlayPauseRequested,
+                     [&playPauseSignalEmitted]() { playPauseSignalEmitted = true; });
+    audio.mediaPlayPause();
+    CHECK(playPauseSignalEmitted);
+    CHECK(!audio.mediaPlaying());
+
+    audio.clearBrowserMediaSession();
+    CHECK(!audio.mediaAvailable());
+    CHECK(audio.mediaTitle().isEmpty());
+
     std::cout << "test_audio: all assertions passed\n";
     return 0;
 }

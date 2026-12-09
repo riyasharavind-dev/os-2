@@ -38,6 +38,12 @@ class AudioManager : public QObject {
     Q_PROPERTY(QString defaultInput READ defaultInput NOTIFY stateChanged)
     Q_PROPERTY(QVariantList streams READ streams NOTIFY stateChanged)
 
+    Q_PROPERTY(bool mediaAvailable READ mediaAvailable NOTIFY mediaChanged)
+    Q_PROPERTY(bool mediaPlaying READ mediaPlaying NOTIFY mediaChanged)
+    Q_PROPERTY(QString mediaTitle READ mediaTitle NOTIFY mediaChanged)
+    Q_PROPERTY(QString mediaApp READ mediaApp NOTIFY mediaChanged)
+    Q_PROPERTY(bool mediaCanSkip READ mediaCanSkip NOTIFY mediaChanged)
+
 public:
     explicit AudioManager(QObject* parent = nullptr);
     ~AudioManager() override;
@@ -66,6 +72,12 @@ public:
     QString defaultInput() const { return defaultInput_; }
     QVariantList streams() const { return streams_; }
 
+    bool mediaAvailable() const { return mediaAvailable_; }
+    bool mediaPlaying() const { return mediaPlaying_; }
+    QString mediaTitle() const { return mediaTitle_; }
+    QString mediaApp() const { return mediaApp_; }
+    bool mediaCanSkip() const { return mediaCanSkip_; }
+
     Q_INVOKABLE void initializeAsync();
     Q_INVOKABLE void refresh();
     Q_INVOKABLE void restartAudioServices();
@@ -82,8 +94,16 @@ public:
     Q_INVOKABLE void setStreamMuted(int streamId, bool muted);
     Q_INVOKABLE bool playTestSound();
 
+    Q_INVOKABLE void setBrowserMediaSession(bool active, bool playing, const QString& title);
+    Q_INVOKABLE void clearBrowserMediaSession();
+    Q_INVOKABLE void mediaPlayPause();
+    Q_INVOKABLE void mediaNext();
+    Q_INVOKABLE void mediaPrevious();
+
 signals:
     void stateChanged();
+    void mediaChanged();
+    void browserMediaPlayPauseRequested();
 
 private:
     struct CmdResult {
@@ -98,6 +118,7 @@ private:
     void probeServiceHealth();
     void probePipeWireControls();
     void probeStreams();
+    void probeMediaSession();
     void updateStatusSummary();
 
     QString asoundCardsPath_ = QStringLiteral("/proc/asound/cards");
@@ -124,6 +145,17 @@ private:
     QVariantList inputs_;
     QString defaultInput_;
     QVariantList streams_;
+
+    bool mediaAvailable_ = false;
+    bool mediaPlaying_ = false;
+    QString mediaTitle_;
+    QString mediaApp_;
+    bool mediaCanSkip_ = false;
+    bool mprisActive_ = false;
+
+    bool browserMediaActive_ = false;
+    bool browserMediaPlaying_ = false;
+    QString browserMediaTitle_;
 };
 
 } // namespace os::audio
