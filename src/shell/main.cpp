@@ -123,7 +123,7 @@ int runUiProcess(int argc,
     os::shell::ControlCenterController controlCenter(
         &controller, &batteryMonitor, &notificationManager, &fileIndexService);
     if (initialStage == QStringLiteral("desktop")) {
-        controlCenter.refresh();
+        QTimer::singleShot(100, &controlCenter, &os::shell::ControlCenterController::refresh);
     }
 
     QObject::connect(&updateChecker, &os::shell::UpdateChecker::newUpdateDetected,

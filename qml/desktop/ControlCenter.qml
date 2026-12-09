@@ -439,7 +439,7 @@ Rectangle {
                                         width: parent.width
                                         text: modelData.label
                                         color: tile.active ? "#ffffff" : "#0f172a"
-                                        font.pixelSize: 11.5
+                                        font.pixelSize: 12
                                         font.weight: Font.DemiBold
                                         elide: Text.ElideRight
                                     }
@@ -515,7 +515,7 @@ Rectangle {
                                 width: parent.width
                                 Text {
                                     text: "☀  Display Brightness"
-                                    color: "#0f172a"; font.pixelSize: 11.5; font.weight: Font.DemiBold
+                                    color: "#0f172a"; font.pixelSize: 12; font.weight: Font.DemiBold
                                     width: parent.width - 70
                                 }
                                 Text {
@@ -544,7 +544,7 @@ Rectangle {
                                 width: parent.width
                                 Text {
                                     text: (controlCenter.muted ? "🔇" : "🔊") + "  Sound Volume"
-                                    color: "#0f172a"; font.pixelSize: 11.5; font.weight: Font.DemiBold
+                                    color: "#0f172a"; font.pixelSize: 12; font.weight: Font.DemiBold
                                     width: parent.width - 70
                                     MouseArea {
                                         anchors.fill: parent; cursorShape: Qt.PointingHandCursor
@@ -608,7 +608,7 @@ Rectangle {
                                 text: controlCenter.mediaAvailable
                                       ? (controlCenter.mediaArtist.length > 0 ? controlCenter.mediaArtist : "MPRIS Player")
                                       : "Start audio or video playback to control"
-                                color: "#475569"; font.pixelSize: 10.5; elide: Text.ElideRight
+                                color: "#475569"; font.pixelSize: 11; elide: Text.ElideRight
                             }
                         }
 
@@ -659,7 +659,7 @@ Rectangle {
                         anchors.margins: 10
                         spacing: 6
 
-                        Text { text: "System & Settings Shortcuts"; color: "#475569"; font.pixelSize: 10.5; font.weight: Font.DemiBold }
+                        Text { text: "System & Settings Shortcuts"; color: "#475569"; font.pixelSize: 11; font.weight: Font.DemiBold }
 
                         Grid {
                             width: parent.width
@@ -684,7 +684,7 @@ Rectangle {
                                     Text {
                                         anchors.centerIn: parent
                                         text: modelData.label
-                                        color: "#0f172a"; font.pixelSize: 10.5; font.weight: Font.Medium
+                                        color: "#0f172a"; font.pixelSize: 11; font.weight: Font.Medium
                                     }
                                     MouseArea {
                                         id: scMouse; anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor
@@ -724,7 +724,7 @@ Rectangle {
                             width: 64; height: 24; radius: 12
                             anchors.verticalCenter: parent.verticalCenter
                             color: controlCenter.wifiEnabled ? "#007aff" : "#94a3b8"
-                            Text { anchors.centerIn: parent; text: controlCenter.wifiEnabled ? "Turn Off" : "Turn On"; color: "#ffffff"; font.pixelSize: 10.5 }
+                            Text { anchors.centerIn: parent; text: controlCenter.wifiEnabled ? "Turn Off" : "Turn On"; color: "#ffffff"; font.pixelSize: 11 }
                             MouseArea {
                                 anchors.fill: parent; cursorShape: Qt.PointingHandCursor
                                 onClicked: controlCenter.setWifiEnabled(!controlCenter.wifiEnabled)
@@ -782,7 +782,7 @@ Rectangle {
                             width: 64; height: 24; radius: 12
                             anchors.verticalCenter: parent.verticalCenter
                             color: controlCenter.bluetoothEnabled ? "#007aff" : "#94a3b8"
-                            Text { anchors.centerIn: parent; text: controlCenter.bluetoothEnabled ? "Turn Off" : "Turn On"; color: "#ffffff"; font.pixelSize: 10.5 }
+                            Text { anchors.centerIn: parent; text: controlCenter.bluetoothEnabled ? "Turn Off" : "Turn On"; color: "#ffffff"; font.pixelSize: 11 }
                             MouseArea {
                                 anchors.fill: parent; cursorShape: Qt.PointingHandCursor
                                 onClicked: controlCenter.setBluetoothEnabled(!controlCenter.bluetoothEnabled)
@@ -879,7 +879,7 @@ Rectangle {
                             text: batteryMonitor.available
                                   ? ("Battery: " + batteryMonitor.percentage + "% (" + batteryMonitor.status + ")")
                                   : "AC Power (No battery detected)"
-                            color: "#0f172a"; font.pixelSize: 12.5; font.weight: Font.DemiBold
+                            color: "#0f172a"; font.pixelSize: 12; font.weight: Font.DemiBold
                         }
                         Text {
                             visible: batteryMonitor.available && batteryMonitor.powerDrawText.length > 0
@@ -918,7 +918,7 @@ Rectangle {
 
                 Rectangle {
                     width: parent.width; height: 32; radius: 10; color: "#1C0f172a"
-                    Text { anchors.centerIn: parent; text: "Open Battery Settings"; color: "#0f172a"; font.pixelSize: 11.5; font.weight: Font.Medium }
+                    Text { anchors.centerIn: parent; text: "Open Battery Settings"; color: "#0f172a"; font.pixelSize: 12; font.weight: Font.Medium }
                     MouseArea {
                         anchors.fill: parent; cursorShape: Qt.PointingHandCursor
                         onClicked: { panelRoot.closeRequested(); controlCenter.requestOpenSettings("battery") }
@@ -937,7 +937,7 @@ Rectangle {
                     Text { text: "Pinned Quick Actions"; color: "#0f172a"; font.pixelSize: 12; font.weight: Font.DemiBold; width: parent.width - 96 }
                     Rectangle {
                         width: 96; height: 22; radius: 11; color: "#1C0f172a"
-                        Text { anchors.centerIn: parent; text: "Reset Defaults"; color: "#0f172a"; font.pixelSize: 10.5 }
+                        Text { anchors.centerIn: parent; text: "Reset Defaults"; color: "#0f172a"; font.pixelSize: 11 }
                         MouseArea { anchors.fill: parent; cursorShape: Qt.PointingHandCursor; onClicked: controlCenter.resetQuickActions() }
                     }
                 }
