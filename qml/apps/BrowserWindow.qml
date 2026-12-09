@@ -3,7 +3,8 @@ import QtQuick.Controls
 import "../components"
 
 /**
- * @brief Native multi-tab OS Browser built on the reusable Screen window.
+ * @brief Redesigned multi-tab OS Browser with New Tab page, shortcuts, and search widget.
+ *        Based on the new UI design from D:\browser.
  */
 Screen {
     id: browserRoot
@@ -59,16 +60,19 @@ Screen {
         }
     }
 
+    // New Tab page state
+    property bool showNewTabPage: (browserRoot.activeUrl.length === 0 || browserRoot.activeUrl === "about:blank")
+
     Column {
         anchors.fill: parent
         spacing: 0
 
-        // Tab Strip
+        // Tab Strip - Dark theme
         Rectangle {
             id: tabStrip
             width: parent.width
             height: 36
-            color: "#f3f4f6"
+            color: "#1a1a1a"
 
             Row {
                 anchors.fill: parent
@@ -85,7 +89,7 @@ Screen {
                         anchors.bottom: parent.bottom
                         radius: 6
                         readonly property bool isCurrent: index === browserController.activeTabIndex
-                        color: isCurrent ? "#ffffff" : (tabMouse.containsMouse ? "#e5e7eb" : "transparent")
+                        color: isCurrent ? "#2d2d2d" : (tabMouse.containsMouse ? "#333333" : "transparent")
 
                         Row {
                             anchors.fill: parent
@@ -93,11 +97,24 @@ Screen {
                             anchors.rightMargin: 6
                             spacing: 6
 
+                            // Favicon placeholder
+                            Rectangle {
+                                width: 14; height: 14
+                                radius: 3
+                                color: "#4a4a4a"
+                                Text {
+                                    anchors.centerIn: parent
+                                    text: "🌐"
+                                    font.pixelSize: 8
+                                    color: "#ffffff"
+                                }
+                            }
+
                             Text {
-                                width: parent.width - 22
+                                width: parent.width - 42
                                 anchors.verticalCenter: parent.verticalCenter
                                 text: modelData.loading ? ("Loading... " + modelData.title) : modelData.title
-                                color: "#111827"
+                                color: "#e5e7eb"
                                 font.pixelSize: 12
                                 elide: Text.ElideRight
                             }
@@ -105,8 +122,8 @@ Screen {
                             Rectangle {
                                 width: 16; height: 16; radius: 8
                                 anchors.verticalCenter: parent.verticalCenter
-                                color: closeTabMouse.containsMouse ? "#d1d5db" : "transparent"
-                                Text { anchors.centerIn: parent; text: "×"; color: "#4b5563"; font.pixelSize: 12 }
+                                color: closeTabMouse.containsMouse ? "#555555" : "transparent"
+                                Text { anchors.centerIn: parent; text: "×"; color: "#9ca3af"; font.pixelSize: 12 }
                                 MouseArea {
                                     id: closeTabMouse
                                     anchors.fill: parent
@@ -132,8 +149,8 @@ Screen {
                 Rectangle {
                     width: 28; height: 28; radius: 6
                     anchors.verticalCenter: parent.verticalCenter
-                    color: newTabMouse.containsMouse ? "#e5e7eb" : "transparent"
-                    Text { anchors.centerIn: parent; text: "+"; color: "#111827"; font.pixelSize: 15; font.weight: Font.Medium }
+                    color: newTabMouse.containsMouse ? "#333333" : "transparent"
+                    Text { anchors.centerIn: parent; text: "+"; color: "#e5e7eb"; font.pixelSize: 15; font.weight: Font.Medium }
                     MouseArea {
                         id: newTabMouse
                         anchors.fill: parent
@@ -144,15 +161,15 @@ Screen {
                 }
             }
 
-            Rectangle { anchors.left: parent.left; anchors.right: parent.right; anchors.bottom: parent.bottom; height: 1; color: "#e5e7eb" }
+            Rectangle { anchors.left: parent.left; anchors.right: parent.right; anchors.bottom: parent.bottom; height: 1; color: "#333333" }
         }
 
-        // Navigation & Address Bar
+        // Navigation & Address Bar - Dark theme
         Rectangle {
             id: navBar
             width: parent.width
             height: 44
-            color: "#ffffff"
+            color: "#2d2d2d"
 
             Row {
                 anchors.verticalCenter: parent.verticalCenter
@@ -164,9 +181,9 @@ Screen {
 
                 Rectangle {
                     width: 28; height: 28; radius: 6
-                    color: browserRoot.activeCanGoBack && backMouse.containsMouse ? "#f3f4f6" : "transparent"
+                    color: browserRoot.activeCanGoBack && backMouse.containsMouse ? "#3d3d3d" : "transparent"
                     opacity: browserRoot.activeCanGoBack ? 1.0 : 0.35
-                    Text { anchors.centerIn: parent; text: "←"; color: "#111827"; font.pixelSize: 14 }
+                    Text { anchors.centerIn: parent; text: "←"; color: "#e5e7eb"; font.pixelSize: 14 }
                     MouseArea {
                         id: backMouse; anchors.fill: parent; hoverEnabled: true; enabled: browserRoot.activeCanGoBack
                         cursorShape: Qt.PointingHandCursor
@@ -176,9 +193,9 @@ Screen {
 
                 Rectangle {
                     width: 28; height: 28; radius: 6
-                    color: browserRoot.activeCanGoForward && fwdMouse.containsMouse ? "#f3f4f6" : "transparent"
+                    color: browserRoot.activeCanGoForward && fwdMouse.containsMouse ? "#3d3d3d" : "transparent"
                     opacity: browserRoot.activeCanGoForward ? 1.0 : 0.35
-                    Text { anchors.centerIn: parent; text: "→"; color: "#111827"; font.pixelSize: 14 }
+                    Text { anchors.centerIn: parent; text: "→"; color: "#e5e7eb"; font.pixelSize: 14 }
                     MouseArea {
                         id: fwdMouse; anchors.fill: parent; hoverEnabled: true; enabled: browserRoot.activeCanGoForward
                         cursorShape: Qt.PointingHandCursor
@@ -188,8 +205,8 @@ Screen {
 
                 Rectangle {
                     width: 28; height: 28; radius: 6
-                    color: relMouse.containsMouse ? "#f3f4f6" : "transparent"
-                    Text { anchors.centerIn: parent; text: browserRoot.activeLoading ? "×" : "↻"; color: "#111827"; font.pixelSize: 14 }
+                    color: relMouse.containsMouse ? "#3d3d3d" : "transparent"
+                    Text { anchors.centerIn: parent; text: browserRoot.activeLoading ? "×" : "↻"; color: "#e5e7eb"; font.pixelSize: 14 }
                     MouseArea {
                         id: relMouse; anchors.fill: parent; hoverEnabled: true
                         cursorShape: Qt.PointingHandCursor
@@ -199,8 +216,8 @@ Screen {
 
                 Rectangle {
                     width: 28; height: 28; radius: 6
-                    color: homeMouse.containsMouse ? "#f3f4f6" : "transparent"
-                    Text { anchors.centerIn: parent; text: "⌂"; color: "#111827"; font.pixelSize: 14 }
+                    color: homeMouse.containsMouse ? "#3d3d3d" : "transparent"
+                    Text { anchors.centerIn: parent; text: "⌂"; color: "#e5e7eb"; font.pixelSize: 14 }
                     MouseArea {
                         id: homeMouse; anchors.fill: parent; hoverEnabled: true
                         cursorShape: Qt.PointingHandCursor
@@ -208,23 +225,23 @@ Screen {
                     }
                 }
 
-                // Address / Search Field
+                // Address / Search Field - Dark theme
                 TextField {
                     id: urlField
                     width: Math.max(160, parent.width - 332)
                     height: 32
                     placeholderText: "Search with " + (browserController.searchEngine === "google" ? "Google" : (browserController.searchEngine === "duckduckgo" ? "DuckDuckGo" : "Bing")) + " or enter URL"
                     placeholderTextColor: "#9ca3af"
-                    color: "#111827"
+                    color: "#e5e7eb"
                     font.pixelSize: 13
                     leftPadding: 12
                     rightPadding: 12
                     selectByMouse: true
                     background: Rectangle {
                         radius: 16
-                        color: browserController.privateMode ? "#eef2ff" : "#f3f4f6"
+                        color: browserController.privateMode ? "#1a1a2e" : "#1a1a1a"
                         border.width: 1
-                        border.color: urlField.activeFocus ? "#0078d4" : (browserController.privateMode ? "#818cf8" : "#e5e7eb")
+                        border.color: urlField.activeFocus ? "#0078d4" : (browserController.privateMode ? "#6366f1" : "#3d3d3d")
                     }
                     Keys.onReturnPressed: function(event) {
                         event.accepted = true
@@ -245,17 +262,17 @@ Screen {
                     }
                 }
 
-                // Configurable Search Engine Switcher (Google / DuckDuckGo / Bing)
+                // Search Engine Switcher
                 Rectangle {
                     width: 88; height: 28; radius: 6
-                    color: engMouse.containsMouse ? "#e5e7eb" : "#f3f4f6"
-                    border.width: 1; border.color: "#d1d5db"
+                    color: engMouse.containsMouse ? "#3d3d3d" : "#1a1a1a"
+                    border.width: 1; border.color: "#3d3d3d"
                     Text {
                         anchors.centerIn: parent
                         text: browserController.searchEngine === "google"
                               ? "Google"
                               : (browserController.searchEngine === "duckduckgo" ? "DuckDuckGo" : "Bing")
-                        color: "#111827"; font.pixelSize: 11; font.weight: Font.Medium
+                        color: "#e5e7eb"; font.pixelSize: 11; font.weight: Font.Medium
                     }
                     MouseArea {
                         id: engMouse; anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor
@@ -270,10 +287,11 @@ Screen {
                 // Downloads Drawer Toggle
                 Rectangle {
                     width: 34; height: 28; radius: 6
-                    color: browserRoot.downloadsOpen ? "#dbeafe" : (dlBtnMouse.containsMouse ? "#f3f4f6" : "transparent")
-                    Text { anchors.centerIn: parent; text: "⬇"; color: "#111827"; font.pixelSize: 13 }
+                    color: browserRoot.downloadsOpen ? "#1a1a2e" : (dlBtnMouse.containsMouse ? "#3d3d3d" : "transparent")
+                    Text { anchors.centerIn: parent; text: "⬇"; color: "#e5e7eb"; font.pixelSize: 13 }
                     MouseArea {
-                        id: dlBtnMouse; anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor
+                        id: dlBtnMouse; anchors.fill: parent; hoverEnabled: true
+                        cursorShape: Qt.PointingHandCursor
                         onClicked: {
                             browserRoot.downloadsOpen = !browserRoot.downloadsOpen
                             if (browserRoot.downloadsOpen) browserRoot.settingsOpen = false
@@ -284,10 +302,11 @@ Screen {
                 // Settings & Privacy Drawer Toggle
                 Rectangle {
                     width: 34; height: 28; radius: 6
-                    color: browserRoot.settingsOpen ? "#dbeafe" : (cfgBtnMouse.containsMouse ? "#f3f4f6" : "transparent")
-                    Text { anchors.centerIn: parent; text: "⚙"; color: "#111827"; font.pixelSize: 14 }
+                    color: browserRoot.settingsOpen ? "#1a1a2e" : (cfgBtnMouse.containsMouse ? "#3d3d3d" : "transparent")
+                    Text { anchors.centerIn: parent; text: "⚙"; color: "#e5e7eb"; font.pixelSize: 14 }
                     MouseArea {
-                        id: cfgBtnMouse; anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor
+                        id: cfgBtnMouse; anchors.fill: parent; hoverEnabled: true
+                        cursorShape: Qt.PointingHandCursor
                         onClicked: {
                             browserRoot.settingsOpen = !browserRoot.settingsOpen
                             if (browserRoot.settingsOpen) browserRoot.downloadsOpen = false
@@ -296,21 +315,256 @@ Screen {
                 }
             }
 
-            Rectangle { anchors.left: parent.left; anchors.right: parent.right; anchors.bottom: parent.bottom; height: 1; color: "#e5e7eb" }
+            Rectangle { anchors.left: parent.left; anchors.right: parent.right; anchors.bottom: parent.bottom; height: 1; color: "#3d3d3d" }
         }
 
-        // Main Content + Optional Downloads Panel
-        Row {
-            width: parent.width
+        // Main Content Area
+        Item {
+            id: contentArea
+            width: (browserRoot.downloadsOpen || browserRoot.settingsOpen) ? (parent.width - 280) : parent.width
             height: parent.height - tabStrip.height - navBar.height
 
-            // Page Viewport
-            Rectangle {
-                width: (browserRoot.downloadsOpen || browserRoot.settingsOpen) ? (parent.width - 280) : parent.width
-                height: parent.height
-                color: "#ffffff"
+            // New Tab Page - Wallpaper + Shortcuts + Search Widget
+            Item {
+                id: newTabPage
+                anchors.fill: parent
+                visible: browserRoot.showNewTabPage && !browserRoot.activeLoading
 
-                // Per-tab Qt WebEngine renderer (loaded only when compiled & installed)
+                // Wallpaper background
+                Image {
+                    anchors.fill: parent
+                    source: "qrc:/assets/wallpapers/default.jpg"
+                    fillMode: Image.PreserveAspectCrop
+                    smooth: true
+                }
+
+                // Overlay
+                Rectangle {
+                    anchors.fill: parent
+                    color: "rgba(0, 0, 0, 0.3)"
+                }
+
+                // Settings icon (top-right)
+                ToolButton {
+                    text: "⚙"
+                    implicitWidth: 40
+                    implicitHeight: 40
+                    anchors.right: parent.right
+                    anchors.top: parent.top
+                    anchors.margins: 10
+                    toolTip: "Customize"
+                    color: "#ffffff"
+                    onClicked: {
+                        browserRoot.settingsOpen = !browserRoot.settingsOpen
+                    }
+                }
+
+                // Shortcuts row
+                Item {
+                    id: shortcutsContainer
+                    anchors.horizontalCenter: parent.horizontalCenter
+                    anchors.top: parent.top
+                    anchors.topMargin: 60
+
+                    GridLayout {
+                        id: shortcutGrid
+                        columns: 10
+                        rowSpacing: 20
+                        columnSpacing: 15
+
+                        // Default shortcuts
+                        ShortcutItem { url: "https://chat.openai.com"; title: "ChatGPT" }
+                        ShortcutItem { url: "https://web.whatsapp.com"; title: "WhatsApp" }
+                        ShortcutItem { url: "https://pinterest.com"; title: "Pinterest" }
+                        ShortcutItem { url: "https://github.com"; title: "GitHub" }
+                        ShortcutItem { url: "https://claude.ai"; title: "Claude" }
+                        ShortcutItem { url: "https://mail.google.com"; title: "Inbox" }
+                        ShortcutItem { url: "https://youtube.com"; title: "YouTube" }
+                        ShortcutItem { url: "https://instagram.com"; title: "Instagram" }
+                        ShortcutItem { url: "https://eventor.com"; title: "Eventor" }
+                        ShortcutItem { url: "https://mail.google.com"; title: "Gmail" }
+
+                        // Add site button
+                        ShortcutItem { url: ""; title: "Add site"; isAddSite: true }
+
+                        // LinkedIn
+                        ShortcutItem { url: "https://linkedin.com"; title: "LinkedIn" }
+                    }
+                }
+
+                // Search widget
+                Item {
+                    id: searchWidget
+                    anchors.horizontalCenter: parent.horizontalCenter
+                    anchors.verticalCenter: parent.verticalCenter
+                    width: 490
+                    height: 180
+
+                    // Search container
+                    Rectangle {
+                        id: searchContainer
+                        width: parent.width
+                        height: 80
+                        color: "#2b2b2b"
+                        radius: 12
+                        border.width: 0
+
+                        // Shadow
+                        Rectangle {
+                            anchors.fill: parent
+                            anchors.margins: -4
+                            color: "rgba(0, 0, 0, 0.5)"
+                            radius: parent.radius + 4
+                            z: -1
+                        }
+
+                        // Search input
+                        Column {
+                            anchors.centerIn: parent
+
+                            // Main input
+                            RowLayout {
+                                width: searchContainer.width - 40
+                                spacing: 10
+
+                                TextField {
+                                    id: startSearchField
+                                    placeholderText: "Ask anything, find anything..."
+                                    implicitWidth: parent.width - 100
+                                    font.pixelSize: 18
+                                    color: "#ffffff"
+                                    selectByMouse: true
+                                    clip: true
+
+                                    onAccepted: {
+                                        if (text.trim().length > 0) {
+                                            var resolvedUrl = browserController.resolveNavigationTarget(text)
+                                            if (resolvedUrl !== "") {
+                                                browserRoot.navigateActive(resolvedUrl)
+                                                text = ""
+                                            }
+                                        }
+                                    }
+                                }
+
+                                // Search button
+                                ToolButton {
+                                    text: "⬆"
+                                    implicitWidth: 40
+                                    implicitHeight: 40
+                                    color: "#ffffff"
+                                    onClicked: {
+                                        if (startSearchField.text.trim().length > 0) {
+                                            var resolvedUrl = browserController.resolveNavigationTarget(startSearchField.text)
+                                            if (resolvedUrl !== "") {
+                                                browserRoot.navigateActive(resolvedUrl)
+                                                startSearchField.text = ""
+                                            }
+                                        }
+                                    }
+                                }
+                            }
+
+                            // Bottom controls
+                            RowLayout {
+                                width: searchContainer.width - 40
+                                spacing: 10
+
+                                // Search engine icon
+                                Rectangle {
+                                    width: 24; height: 24
+                                    radius: 4
+                                    color: "#4a4a4a"
+                                    Text {
+                                        anchors.centerIn: parent
+                                        text: "🔍"
+                                        font.pixelSize: 12
+                                        color: "#ffffff"
+                                    }
+                                }
+
+                                // Search engine selection
+                                ComboBox {
+                                    model: ["Google", "Bing", "DuckDuckGo"]
+                                    implicitWidth: 120
+                                    implicitHeight: 30
+                                    font.pixelSize: 12
+                                    editable: false
+                                    color: "#ffffff"
+                                    background: Rectangle {
+                                        color: "#3c3c3c"
+                                        radius: 4
+                                    }
+                                }
+
+                                // Search action
+                                ToolButton {
+                                    text: "Search"
+                                    implicitWidth: 80
+                                    implicitHeight: 30
+                                    color: "#ffffff"
+                                    onClicked: {
+                                        if (startSearchField.text.trim().length > 0) {
+                                            var resolvedUrl = browserController.resolveNavigationTarget(startSearchField.text)
+                                            if (resolvedUrl !== "") {
+                                                browserRoot.navigateActive(resolvedUrl)
+                                                startSearchField.text = ""
+                                            }
+                                        }
+                                    }
+                                }
+
+                                Spacer { }
+                            }
+                        }
+                    }
+
+                    // Add site button (floating above search)
+                    Rectangle {
+                        id: addSiteButton
+                        width: 40
+                        height: 40
+                        radius: 8
+                        color: "#3c3c3c"
+                        anchors.horizontalCenter: parent.horizontalCenter
+                        anchors.top: searchContainer.top
+                        anchors.topMargin: -60
+
+                        Text {
+                            text: "+"
+                            anchors.centerIn: parent
+                            font.pixelSize: 24
+                            color: "#ffffff"
+                        }
+
+                        MouseArea {
+                            anchors.fill: parent
+                            cursor: Qt.PointingHandCursor
+                            onClicked: {
+                                // Add site functionality - open dialog or add to model
+                            }
+                        }
+                    }
+                }
+
+                // Instructions
+                Text {
+                    anchors.bottom: parent.bottom
+                    anchors.horizontalCenter: parent.horizontalCenter
+                    text: "Browse the web and download files"
+                    color: "#ffffff"
+                    font.pixelSize: 14
+                    opacity: 0.8
+                }
+            }
+
+            // Web content (when not on new tab page)
+            Item {
+                id: webContent
+                anchors.fill: parent
+                visible: !browserRoot.showNewTabPage
+
+                // Per-tab Qt WebEngine renderer
                 Repeater {
                     id: webEngineRepeater
                     model: browserController.webEngineEnabled ? browserController.tabs.length : 0
@@ -340,11 +594,13 @@ Screen {
                     height: 44
                     color: "#eff6ff"
                     z: 15
+
                     Row {
                         anchors.fill: parent
                         anchors.leftMargin: 12
                         anchors.rightMargin: 12
                         spacing: 10
+
                         Text {
                             anchors.verticalCenter: parent.verticalCenter
                             width: Math.max(120, parent.width - 150)
@@ -353,6 +609,7 @@ Screen {
                             font.pixelSize: 12
                             elide: Text.ElideRight
                         }
+
                         Rectangle {
                             anchors.verticalCenter: parent.verticalCenter
                             width: 58; height: 26; radius: 4; color: "#0078d4"
@@ -368,6 +625,7 @@ Screen {
                                 }
                             }
                         }
+
                         Rectangle {
                             anchors.verticalCenter: parent.verticalCenter
                             width: 58; height: 26; radius: 4; color: "#e5e7eb"
@@ -384,6 +642,7 @@ Screen {
                             }
                         }
                     }
+
                     Rectangle { anchors.left: parent.left; anchors.right: parent.right; anchors.bottom: parent.bottom; height: 1; color: "#bfdbfe" }
                 }
 
@@ -398,101 +657,6 @@ Screen {
                     z: 10
                 }
 
-                // Start / Home Page when no URL is loaded (integrated from D:\browser StartPage)
-                Column {
-                    visible: (browserRoot.activeUrl.length === 0 || browserRoot.activeUrl === "about:blank") && !browserRoot.activeLoading
-                    anchors.centerIn: parent
-                    width: Math.min(520, parent.width - 48)
-                    spacing: 16
-                    z: 5
-
-                    Text {
-                        anchors.horizontalCenter: parent.horizontalCenter
-                        text: browserController.privateMode ? "Browser (Private)" : "Browser"
-                        color: "#0f172a"
-                        font.pixelSize: 26
-                        font.weight: Font.Bold
-                    }
-
-                    Rectangle {
-                        width: parent.width
-                        height: 46
-                        radius: 23
-                        color: "#f8fafc"
-                        border.width: 1
-                        border.color: startSearchField.activeFocus ? "#0078d4" : "#cbd5e1"
-
-                        Row {
-                            anchors.fill: parent
-                            anchors.leftMargin: 16
-                            anchors.rightMargin: 8
-                            spacing: 8
-
-                            TextField {
-                                id: startSearchField
-                                width: parent.width - 54
-                                height: parent.height
-                                verticalAlignment: TextInput.AlignVCenter
-                                placeholderText: "Enter address or search..."
-                                placeholderTextColor: "#94a3b8"
-                                color: "#0f172a"
-                                font.pixelSize: 14
-                                background: Item {}
-                                Keys.onReturnPressed: function(event) {
-                                    event.accepted = true
-                                    if (text.trim().length > 0) {
-                                        browserRoot.navigateActive(text)
-                                        text = ""
-                                    }
-                                }
-                                Keys.onEnterPressed: function(event) {
-                                    event.accepted = true
-                                    if (text.trim().length > 0) {
-                                        browserRoot.navigateActive(text)
-                                        text = ""
-                                    }
-                                }
-                            }
-
-                            Rectangle {
-                                width: 38; height: 32; radius: 16
-                                anchors.verticalCenter: parent.verticalCenter
-                                color: startGoMouse.containsMouse ? "#0066b8" : "#0078d4"
-                                Text { anchors.centerIn: parent; text: "Go"; color: "#ffffff"; font.pixelSize: 12; font.weight: Font.Medium }
-                                MouseArea {
-                                    id: startGoMouse
-                                    anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor
-                                    onClicked: {
-                                        if (startSearchField.text.trim().length > 0) {
-                                            browserRoot.navigateActive(startSearchField.text)
-                                            startSearchField.text = ""
-                                        }
-                                    }
-                                }
-                            }
-                        }
-                    }
-
-                    Text {
-                        width: parent.width
-                        horizontalAlignment: Text.AlignHCenter
-                        wrapMode: Text.WordWrap
-                        text: browserRoot.useWebEngine
-                              ? "Browse the web and download files • Qt WebEngine (Chromium) active"
-                              : "Running in lightweight HTTP fallback mode. Install qt6-webengine-dev and qml6-module-qtwebengine for full HTML5/JS rendering."
-                        color: browserRoot.useWebEngine ? "#15803d" : "#b45309"
-                        font.pixelSize: 12
-                        lineHeight: 1.4
-                    }
-
-                    Text {
-                        anchors.horizontalCenter: parent.horizontalCenter
-                        text: "Downloads Folder: " + fileIndexService.downloadsDir
-                        color: "#0078d4"
-                        font.pixelSize: 11
-                    }
-                }
-
                 // Error Page
                 Column {
                     visible: browserRoot.activeError.length > 0 && !browserRoot.activeLoading
@@ -505,7 +669,7 @@ Screen {
                     Text { width: parent.width; wrapMode: Text.WordWrap; text: browserRoot.activeError; color: "#4b5563"; font.pixelSize: 13 }
                 }
 
-                // Loaded Page Content + Clickable Links (Fallback ONLY when WebEngine is not compiled in)
+                // Fallback content when WebEngine not available
                 Flickable {
                     visible: !browserController.webEngineEnabled && browserController.currentUrl.length > 0 && browserController.currentError.length === 0
                     anchors.fill: parent
@@ -580,11 +744,11 @@ Screen {
                                         }
 
                                         Rectangle {
-                                            width: 68; height: 22; radius: 4
-                                            color: "#ffffff"; border.width: 1; border.color: "#d1d5db"
+                                            width: 68; height: 22; radius: 4; color: "#ffffff"; border.width: 1; border.color: "#d1d5db"
                                             Text { anchors.centerIn: parent; text: "Save"; color: "#374151"; font.pixelSize: 10 }
                                             MouseArea {
-                                                anchors.fill: parent; cursorShape: Qt.PointingHandCursor
+                                                anchors.fill: parent
+                                                cursorShape: Qt.PointingHandCursor
                                                 onClicked: {
                                                     browserController.downloadUrl(modelData.url)
                                                     browserRoot.downloadsOpen = true
@@ -615,105 +779,108 @@ Screen {
                     }
                 }
             }
+        }
 
-            // Downloads Side Panel
-            Rectangle {
-                visible: browserRoot.downloadsOpen
-                width: 280
-                height: parent.height
-                color: "#f9fafb"
+        // Downloads Side Panel - Dark theme
+        Rectangle {
+            visible: browserRoot.downloadsOpen
+            width: 280
+            height: contentArea.height
+            color: "#1a1a1a"
 
-                Rectangle { anchors.top: parent.top; anchors.bottom: parent.bottom; anchors.left: parent.left; width: 1; color: "#e5e7eb" }
+            Rectangle { anchors.top: parent.top; anchors.bottom: parent.bottom; anchors.left: parent.left; width: 1; color: "#3d3d3d" }
 
-                Column {
-                    anchors.fill: parent
-                    anchors.margins: 12
-                    spacing: 10
+            Column {
+                anchors.fill: parent
+                anchors.margins: 12
+                spacing: 10
 
-                    Text { text: "Downloads"; color: "#111827"; font.pixelSize: 14; font.weight: Font.DemiBold }
+                Text { text: "Downloads"; color: "#e5e7eb"; font.pixelSize: 14; font.weight: Font.DemiBold }
 
-                    Text {
-                        visible: browserController.downloads.length === 0
-                        text: "No downloads yet."
-                        color: "#6b7280"; font.pixelSize: 12
-                    }
+                Text {
+                    visible: browserController.downloads.length === 0
+                    text: "No downloads yet."
+                    color: "#9ca3af"; font.pixelSize: 12
+                }
 
-                    ListView {
-                        width: parent.width
-                        height: parent.height - 34
-                        clip: true
-                        spacing: 8
-                        model: browserController.downloads
+                ListView {
+                    width: parent.width
+                    height: parent.height - 34
+                    clip: true
+                    spacing: 8
+                    model: browserController.downloads
 
-                        delegate: Rectangle {
-                            width: parent ? parent.width : 250
-                            height: dlCol.implicitHeight + 16
-                            radius: 6
-                            color: "#ffffff"
-                            border.width: 1
-                            border.color: "#e5e7eb"
+                    delegate: Rectangle {
+                        width: parent ? parent.width : 250
+                        height: dlCol.implicitHeight + 16
+                        radius: 6
+                        color: "#2d2d2d"
+                        border.width: 1
+                        border.color: "#3d3d3d"
 
-                            Column {
-                                id: dlCol
-                                anchors.left: parent.left; anchors.right: parent.right; anchors.top: parent.top; anchors.margins: 8
-                                spacing: 4
+                        Column {
+                            id: dlCol
+                            anchors.left: parent.left; anchors.right: parent.right; anchors.top: parent.top; anchors.margins: 8
+                            spacing: 4
 
-                                Text { width: parent.width; text: modelData.fileName; color: "#111827"; font.pixelSize: 12; font.weight: Font.Medium; elide: Text.ElideRight }
+                            Text { width: parent.width; text: modelData.fileName; color: "#e5e7eb"; font.pixelSize: 12; font.weight: Font.Medium; elide: Text.ElideRight }
 
+                            Rectangle {
+                                visible: modelData.status === "downloading" || modelData.status === "paused"
+                                width: parent.width; height: 4; radius: 2; color: "#3d3d3d"
+                                Rectangle { width: parent.width * modelData.progress; height: parent.height; radius: 2; color: modelData.status === "paused" ? "#f59e0b" : "#0078d4" }
+                            }
+
+                            Text {
+                                width: parent.width
+                                text: modelData.status === "completed"
+                                      ? ("Saved • Category: " + modelData.category)
+                                      : (modelData.status === "failed"
+                                         ? ("Failed: " + modelData.errorText)
+                                         : (modelData.status === "paused"
+                                            ? ("Paused • " + Math.round(modelData.progress * 100) + "%")
+                                            : (modelData.status === "cancelled" ? "Cancelled" : Math.round(modelData.progress * 100) + "%")))
+                                color: modelData.status === "failed" ? "#dc2626" : "#9ca3af"
+                                font.pixelSize: 11
+                                elide: Text.ElideRight
+                            }
+
+                            Row {
+                                spacing: 8
+                                Rectangle {
+                                    visible: modelData.status === "completed"
+                                    width: 60; height: 22; radius: 4; color: "#0078d4"
+                                    Text { anchors.centerIn: parent; text: "Open"; color: "#ffffff"; font.pixelSize: 11 }
+                                    MouseArea {
+                                        anchors.fill: parent
+                                        cursorShape: Qt.PointingHandCursor
+                                        onClicked: browserController.openDownload(modelData.id)
+                                    }
+                                }
+                                Rectangle {
+                                    visible: browserRoot.useWebEngine && (modelData.status === "downloading" || modelData.status === "paused")
+                                    width: 60; height: 22; radius: 4; color: "#fef3c7"
+                                    Text { anchors.centerIn: parent; text: modelData.status === "paused" ? "Resume" : "Pause"; color: "#92400e"; font.pixelSize: 11 }
+                                    MouseArea {
+                                        anchors.fill: parent
+                                        cursorShape: Qt.PointingHandCursor
+                                        onClicked: {
+                                            if (!browserRoot.currentWebItem) return
+                                            if (modelData.status === "paused") browserRoot.currentWebItem.resumeDownload(modelData.id)
+                                            else browserRoot.currentWebItem.pauseDownload(modelData.id)
+                                        }
+                                    }
+                                }
                                 Rectangle {
                                     visible: modelData.status === "downloading" || modelData.status === "paused"
-                                    width: parent.width; height: 4; radius: 2; color: "#e5e7eb"
-                                    Rectangle { width: parent.width * modelData.progress; height: parent.height; radius: 2; color: modelData.status === "paused" ? "#f59e0b" : "#0078d4" }
-                                }
-
-                                Text {
-                                    width: parent.width
-                                    text: modelData.status === "completed"
-                                          ? ("Saved • Category: " + modelData.category)
-                                          : (modelData.status === "failed"
-                                             ? ("Failed: " + modelData.errorText)
-                                             : (modelData.status === "paused"
-                                                ? ("Paused • " + Math.round(modelData.progress * 100) + "%")
-                                                : (modelData.status === "cancelled" ? "Cancelled" : Math.round(modelData.progress * 100) + "%")))
-                                    color: modelData.status === "failed" ? "#dc2626" : "#6b7280"
-                                    font.pixelSize: 11
-                                    elide: Text.ElideRight
-                                }
-
-                                Row {
-                                    spacing: 8
-                                    Rectangle {
-                                        visible: modelData.status === "completed"
-                                        width: 60; height: 22; radius: 4; color: "#0078d4"
-                                        Text { anchors.centerIn: parent; text: "Open"; color: "#ffffff"; font.pixelSize: 11 }
-                                        MouseArea {
-                                            anchors.fill: parent; cursorShape: Qt.PointingHandCursor
-                                            onClicked: browserController.openDownload(modelData.id)
-                                        }
-                                    }
-                                    Rectangle {
-                                        visible: browserRoot.useWebEngine && (modelData.status === "downloading" || modelData.status === "paused")
-                                        width: 60; height: 22; radius: 4; color: "#fef3c7"
-                                        Text { anchors.centerIn: parent; text: modelData.status === "paused" ? "Resume" : "Pause"; color: "#92400e"; font.pixelSize: 11 }
-                                        MouseArea {
-                                            anchors.fill: parent; cursorShape: Qt.PointingHandCursor
-                                            onClicked: {
-                                                if (!browserRoot.currentWebItem) return
-                                                if (modelData.status === "paused") browserRoot.currentWebItem.resumeDownload(modelData.id)
-                                                else browserRoot.currentWebItem.pauseDownload(modelData.id)
-                                            }
-                                        }
-                                    }
-                                    Rectangle {
-                                        visible: modelData.status === "downloading" || modelData.status === "paused"
-                                        width: 60; height: 22; radius: 4; color: "#fee2e2"
-                                        Text { anchors.centerIn: parent; text: "Cancel"; color: "#dc2626"; font.pixelSize: 11 }
-                                        MouseArea {
-                                            anchors.fill: parent; cursorShape: Qt.PointingHandCursor
-                                            onClicked: {
-                                                if (browserRoot.currentWebItem) browserRoot.currentWebItem.cancelDownload(modelData.id)
-                                                browserController.cancelDownload(modelData.id)
-                                            }
+                                    width: 60; height: 22; radius: 4; color: "#fee2e2"
+                                    Text { anchors.centerIn: parent; text: "Cancel"; color: "#dc2626"; font.pixelSize: 11 }
+                                    MouseArea {
+                                        anchors.fill: parent
+                                        cursorShape: Qt.PointingHandCursor
+                                        onClicked: {
+                                            if (browserRoot.currentWebItem) browserRoot.currentWebItem.cancelDownload(modelData.id)
+                                            browserController.cancelDownload(modelData.id)
                                         }
                                     }
                                 }
@@ -722,105 +889,149 @@ Screen {
                     }
                 }
             }
+        }
 
-            // Settings & Privacy Side Panel
-            Rectangle {
-                visible: browserRoot.settingsOpen
-                width: 280
-                height: parent.height
-                color: "#f9fafb"
+        // Settings & Privacy Side Panel - Dark theme
+        Rectangle {
+            visible: browserRoot.settingsOpen
+            width: 280
+            height: contentArea.height
+            color: "#1a1a1a"
 
-                Rectangle { anchors.top: parent.top; anchors.bottom: parent.bottom; anchors.left: parent.left; width: 1; color: "#e5e7eb" }
+            Rectangle { anchors.top: parent.top; anchors.bottom: parent.bottom; anchors.left: parent.left; width: 1; color: "#3d3d3d" }
+
+            Column {
+                anchors.fill: parent
+                anchors.margins: 12
+                spacing: 14
+
+                Text { text: "Browser Settings"; color: "#e5e7eb"; font.pixelSize: 14; font.weight: Font.DemiBold }
 
                 Column {
-                    anchors.fill: parent
-                    anchors.margins: 12
-                    spacing: 14
-
-                    Text { text: "Browser Settings"; color: "#111827"; font.pixelSize: 14; font.weight: Font.DemiBold }
-
-                    Column {
-                        width: parent.width
+                    width: parent.width
+                    spacing: 6
+                    Text { text: "Default Search Engine"; color: "#9ca3af"; font.pixelSize: 12; font.weight: Font.Medium }
+                    Row {
                         spacing: 6
-                        Text { text: "Default Search Engine"; color: "#374151"; font.pixelSize: 12; font.weight: Font.Medium }
-                        Row {
-                            spacing: 6
-                            Repeater {
-                                model: [
-                                    { id: "google", label: "Google" },
-                                    { id: "duckduckgo", label: "DuckDuckGo" },
-                                    { id: "bing", label: "Bing" }
-                                ]
-                                Rectangle {
-                                    width: 78; height: 26; radius: 5
-                                    color: browserController.searchEngine === modelData.id ? "#0078d4" : "#e5e7eb"
-                                    Text {
-                                        anchors.centerIn: parent
-                                        text: modelData.label
-                                        color: browserController.searchEngine === modelData.id ? "#ffffff" : "#111827"
-                                        font.pixelSize: 11
-                                    }
-                                    MouseArea {
-                                        anchors.fill: parent; cursorShape: Qt.PointingHandCursor
-                                        onClicked: browserController.searchEngine = modelData.id
-                                    }
+                        Repeater {
+                            model: [
+                                { id: "google", label: "Google" },
+                                { id: "duckduckgo", label: "DuckDuckGo" },
+                                { id: "bing", label: "Bing" }
+                            ]
+                            Rectangle {
+                                width: 78; height: 26; radius: 5
+                                color: browserController.searchEngine === modelData.id ? "#0078d4" : "#2d2d2d"
+                                Text {
+                                    anchors.centerIn: parent
+                                    text: modelData.label
+                                    color: browserController.searchEngine === modelData.id ? "#ffffff" : "#e5e7eb"
+                                    font.pixelSize: 11
+                                }
+                                MouseArea {
+                                    anchors.fill: parent
+                                    cursorShape: Qt.PointingHandCursor
+                                    onClicked: browserController.searchEngine = modelData.id
                                 }
                             }
                         }
                     }
+                }
 
+                Rectangle {
+                    width: parent.width; height: 34; radius: 6
+                    color: browserController.privateMode ? "#1a1a2e" : "#2d2d2d"
+                    border.width: 1; border.color: browserController.privateMode ? "#6366f1" : "#3d3d3d"
+                    Text {
+                        anchors.centerIn: parent
+                        text: browserController.privateMode ? "Private Browsing: ON" : "Private Browsing: OFF"
+                        color: browserController.privateMode ? "#818cf8" : "#e5e7eb"
+                        font.pixelSize: 12; font.weight: Font.Medium
+                    }
+                    MouseArea {
+                        anchors.fill: parent
+                        cursorShape: Qt.PointingHandCursor
+                        onClicked: browserController.privateMode = !browserController.privateMode
+                    }
+                }
+
+                Column {
+                    width: parent.width
+                    spacing: 8
+                    Text { text: "Privacy & Data"; color: "#9ca3af"; font.pixelSize: 12; font.weight: Font.Medium }
                     Rectangle {
-                        width: parent.width; height: 34; radius: 6
-                        color: browserController.privateMode ? "#eef2ff" : "#ffffff"
-                        border.width: 1; border.color: browserController.privateMode ? "#6366f1" : "#d1d5db"
-                        Text {
-                            anchors.centerIn: parent
-                            text: browserController.privateMode ? "Private Browsing: ON" : "Private Browsing: OFF"
-                            color: browserController.privateMode ? "#4338ca" : "#111827"
-                            font.pixelSize: 12; font.weight: Font.Medium
-                        }
+                        width: parent.width; height: 30; radius: 6; color: "#2d2d2d"; border.width: 1; border.color: "#3d3d3d"
+                        Text { anchors.centerIn: parent; text: "Clear Browsing History"; color: "#e5e7eb"; font.pixelSize: 12 }
                         MouseArea {
-                            anchors.fill: parent; cursorShape: Qt.PointingHandCursor
-                            onClicked: browserController.privateMode = !browserController.privateMode
+                            anchors.fill: parent
+                            cursorShape: Qt.PointingHandCursor
+                            onClicked: browserController.clearHistory()
                         }
                     }
-
-                    Column {
-                        width: parent.width
-                        spacing: 8
-                        Text { text: "Privacy & Data"; color: "#374151"; font.pixelSize: 12; font.weight: Font.Medium }
-                        Rectangle {
-                            width: parent.width; height: 30; radius: 6; color: "#ffffff"; border.width: 1; border.color: "#d1d5db"
-                            Text { anchors.centerIn: parent; text: "Clear Browsing History"; color: "#111827"; font.pixelSize: 12 }
-                            MouseArea {
-                                anchors.fill: parent; cursorShape: Qt.PointingHandCursor
-                                onClicked: browserController.clearHistory()
-                            }
-                        }
-                        Rectangle {
-                            width: parent.width; height: 30; radius: 6; color: "#ffffff"; border.width: 1; border.color: "#d1d5db"
-                            Text { anchors.centerIn: parent; text: "Clear Cookies & Cache"; color: "#dc2626"; font.pixelSize: 12 }
-                            MouseArea {
-                                anchors.fill: parent; cursorShape: Qt.PointingHandCursor
-                                onClicked: {
-                                    if (browserRoot.currentWebItem) {
-                                        browserRoot.currentWebItem.clearBrowserData()
-                                    }
+                    Rectangle {
+                        width: parent.width; height: 30; radius: 6; color: "#2d2d2d"; border.width: 1; border.color: "#3d3d3d"
+                        Text { anchors.centerIn: parent; text: "Clear Cookies & Cache"; color: "#dc2626"; font.pixelSize: 12 }
+                        MouseArea {
+                            anchors.fill: parent
+                            cursorShape: Qt.PointingHandCursor
+                            onClicked: {
+                                if (browserRoot.currentWebItem) {
+                                    browserRoot.currentWebItem.clearBrowserData()
                                 }
                             }
                         }
                     }
+                }
 
-                    Column {
+                Column {
+                    width: parent.width
+                    spacing: 4
+                    Text { text: "Download Location"; color: "#9ca3af"; font.pixelSize: 12; font.weight: Font.Medium }
+                    Text {
                         width: parent.width
-                        spacing: 4
-                        Text { text: "Download Location"; color: "#374151"; font.pixelSize: 12; font.weight: Font.Medium }
-                        Text {
-                            width: parent.width
-                            text: fileIndexService.downloadsDir
-                            color: "#0078d4"
-                            font.pixelSize: 11
-                            wrapMode: Text.WrapAnywhere
+                        text: fileIndexService.downloadsDir
+                        color: "#0078d4"
+                        font.pixelSize: 11
+                        wrapMode: Text.WrapAnywhere
+                    }
+                }
+
+                // New Tab Customization
+                Column {
+                    width: parent.width
+                    spacing: 8
+                    Text { text: "New Tab Customization"; color: "#9ca3af"; font.pixelSize: 12; font.weight: Font.Medium }
+                    Rectangle {
+                        width: parent.width; height: 30; radius: 6; color: "#2d2d2d"; border.width: 1; border.color: "#3d3d3d"
+                        Text { anchors.centerIn: parent; text: "Change Wallpaper"; color: "#e5e7eb"; font.pixelSize: 12 }
+                        MouseArea {
+                            anchors.fill: parent
+                            cursorShape: Qt.PointingHandCursor
+                            onClicked: {
+                                // Open wallpaper picker dialog
+                            }
+                        }
+                    }
+                    Rectangle {
+                        width: parent.width; height: 30; radius: 6; color: "#2d2d2d"; border.width: 1; border.color: "#3d3d3d"
+                        Text { anchors.centerIn: parent; text: "Manage Shortcuts"; color: "#e5e7eb"; font.pixelSize: 12 }
+                        MouseArea {
+                            anchors.fill: parent
+                            cursorShape: Qt.PointingHandCursor
+                            onClicked: {
+                                // Open shortcut manager
+                            }
+                        }
+                    }
+                    Rectangle {
+                        width: parent.width; height: 30; radius: 6; color: "#2d2d2d"; border.width: 1; border.color: "#3d3d3d"
+                        Text { anchors.centerIn: parent; text: "Reset New Tab"; color: "#e5e7eb"; font.pixelSize: 12 }
+                        MouseArea {
+                            anchors.fill: parent
+                            cursorShape: Qt.PointingHandCursor
+                            onClicked: {
+                                // Reset new tab to defaults
+                            }
                         }
                     }
                 }
