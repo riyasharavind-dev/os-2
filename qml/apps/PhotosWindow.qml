@@ -1,5 +1,4 @@
 import QtQuick
-import QtQuick.Controls
 import "../components"
 
 /**
@@ -758,7 +757,21 @@ Screen {
             Column {
                 anchors.fill: parent; anchors.margins: 16; spacing: 10
                 Text { text: "Add Image Folder"; color: photosRoot.textPrimary; font.pixelSize: 14; font.weight: Font.DemiBold }
-                TextField { id: folderField; width: parent.width; placeholderText: "/home/os/Photos"; font.pixelSize: 12 }
+                Rectangle {
+                    width: parent.width; height: 34; radius: 6
+                    color: photosRoot.bgBase; border.width: 1; border.color: photosRoot.borderClr
+                    Text {
+                        visible: folderField.text.length === 0
+                        anchors.verticalCenter: parent.verticalCenter; anchors.left: parent.left; anchors.leftMargin: 10
+                        text: "/home/os/Pictures"; color: photosRoot.textSecondary; font.pixelSize: 12
+                    }
+                    TextInput {
+                        id: folderField
+                        anchors.fill: parent; anchors.margins: 8
+                        verticalAlignment: TextInput.AlignVCenter
+                        color: photosRoot.textPrimary; font.pixelSize: 12; clip: true
+                    }
+                }
                 Row {
                     anchors.right: parent.right; spacing: 8
                     Rectangle {
@@ -786,7 +799,16 @@ Screen {
             Column {
                 anchors.fill: parent; anchors.margins: 16; spacing: 10
                 Text { text: "Rename Image"; color: photosRoot.textPrimary; font.pixelSize: 14; font.weight: Font.DemiBold }
-                TextField { id: renameField; width: parent.width; font.pixelSize: 12 }
+                Rectangle {
+                    width: parent.width; height: 34; radius: 6
+                    color: photosRoot.bgBase; border.width: 1; border.color: photosRoot.borderClr
+                    TextInput {
+                        id: renameField
+                        anchors.fill: parent; anchors.margins: 8
+                        verticalAlignment: TextInput.AlignVCenter
+                        color: photosRoot.textPrimary; font.pixelSize: 12; clip: true
+                    }
+                }
                 Row {
                     anchors.right: parent.right; spacing: 8
                     Rectangle {
