@@ -5,6 +5,9 @@ All notable changes to **Project OS (`os-2`)** are documented in this file.
 ## [Unreleased]
 
 ### Fixed & Hardened
+- **Photos App Menu Launch & Empty Gallery Fix**:
+  - Fixed non-existent `SearchBar` properties (`query`, `onQueryEdited`, `onCleared`) in `qml/apps/PhotosWindow.qml` that prevented `PhotosWindow.qml` from loading when launched from App Menu (`text` / `onTextChanged`), and added explicit `Component.Error` logging/notification in `DesktopScreen.qml`.
+  - Added branded `"No photos yet"` empty state with `"Open Folder"` action and scanning indicator in `PhotosWindow.qml`, plus `QQmlComponent` instantiation and empty/missing/permission-denied directory tests in `test_photos.cpp`.
 - **Authoritative Build, CI Release Gate & Transactional Update Pipeline**:
   - Fixed `test_browser_and_index.cpp` calling `BrowserController::webEngineEnabled()` without an object instance (`browser.webEngineEnabled()`).
   - Added unified release-readiness script `scripts/verify-release.sh` (wrapped by `scripts/build.sh`) and `.github/workflows/ci.yml` to run clean CMake builds, `ctest`, `DESTDIR` staged install validation, doc link checks, and simulated rollback tests on every push/PR to `main`.

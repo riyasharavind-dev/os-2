@@ -298,9 +298,8 @@ Screen {
                                 anchors.verticalCenter: parent.verticalCenter
                                 lightStyle: !photosRoot.darkTheme
                                 placeholderText: "Search photos, albums, formats..."
-                                query: photosController.searchQuery
-                                onQueryEdited: function(text) { photosController.searchQuery = text }
-                                onCleared: photosController.searchQuery = ""
+                                text: photosController.searchQuery
+                                onTextChanged: photosController.searchQuery = text
                             }
                         }
                     }
@@ -476,25 +475,60 @@ Screen {
                         }
                     }
 
-                    // Empty State
+                    // Empty / Loading State
                     Column {
                         visible: photosController.displayedPhotos.length === 0 && !(photosController.section === "albums" && photosController.selectedAlbumPath.length === 0 && photoIndexService.albums.length > 0)
                         width: parent.width
-                        topPadding: 90
-                        spacing: 10
+                        topPadding: 76
+                        spacing: 12
+
+                        Rectangle {
+                            anchors.horizontalCenter: parent.horizontalCenter
+                            width: 64; height: 64; radius: 18
+                            color: photosRoot.darkTheme ? "#1e293b" : "#e2e8f0"
+                            Text {
+                                anchors.centerIn: parent
+                                text: photoIndexService.scanning ? "↻" : "🖼"
+                                font.pixelSize: 28
+                                color: photosRoot.accentClr
+                            }
+                        }
 
                         Text {
                             anchors.horizontalCenter: parent.horizontalCenter
-                            text: photoIndexService.scanning ? "Scanning user folders for photos..." : "No Photos Found"
+                            text: photoIndexService.scanning ? "Scanning for photos..." : "No photos yet"
                             color: photosRoot.textPrimary
-                            font.pixelSize: 16
+                            font.pixelSize: 18
                             font.weight: Font.DemiBold
                         }
                         Text {
                             anchors.horizontalCenter: parent.horizontalCenter
-                            text: "Images in Pictures, Downloads, Desktop, Documents, or added folders appear here automatically."
+                            width: Math.min(360, parent.width - 48)
+                            horizontalAlignment: Text.AlignHCenter
+                            wrapMode: Text.WordWrap
+                            text: "Images you add to your Pictures folder will appear here."
                             color: photosRoot.textSecondary
-                            font.pixelSize: 12
+                            font.pixelSize: 13
+                        }
+                        Rectangle {
+                            visible: !photoIndexService.scanning
+                            anchors.horizontalCenter: parent.horizontalCenter
+                            width: 124; height: 34; radius: 8
+                            color: openFolderBtnMouse.containsMouse ? "#0066b8" : photosRoot.accentClr
+                            Text {
+                                anchors.centerIn: parent
+                                text: "Open Folder"
+                                color: "#ffffff"
+                                font.pixelSize: 13
+                                font.weight: Font.Medium
+                            }
+                            MouseArea {
+                                id: openFolderBtnMouse
+                                anchors.fill: parent
+                                hoverEnabled: true
+                                cursorShape: Qt.PointingHandCursor
+                                onClicked: photosRoot.addFolderOpen = true
+                            }
                         }
                     }
                 }

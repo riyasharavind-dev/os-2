@@ -211,6 +211,9 @@ Rectangle {
                 photosWindowInstance = win
                 registerWindow(win, "photos")
             }
+        } else {
+            console.error("Failed to load PhotosWindow.qml:", comp.errorString())
+            notificationManager.notify("Photos Launch Failed", comp.errorString(), "SYSTEM")
         }
     }
 

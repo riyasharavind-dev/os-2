@@ -45,6 +45,7 @@ install(TARGETS os-photos
 
 add_executable(os-photos-test
     tests/test_photos.cpp
+    photos.qrc
 )
 
 target_link_libraries(os-photos-test
@@ -52,6 +53,8 @@ target_link_libraries(os-photos-test
         os_photos
         Qt6::Core
         Qt6::Gui
+        Qt6::Qml
+        Qt6::Quick
 )
 
 add_test(NAME photos_test COMMAND os-photos-test)
