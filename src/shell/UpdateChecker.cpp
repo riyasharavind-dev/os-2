@@ -54,7 +54,9 @@ UpdateChecker::UpdateChecker(bool enableAutoCheck, QObject* parent)
       stateDir_(QString::fromLatin1(kDefaultStateDir)),
       installedVersion_(QStringLiteral(OS_BUILD_VERSION)),
       installedCommit_(QStringLiteral(OS_BUILD_COMMIT)),
-      lastCheckedText_(QStringLiteral("Never")) {
+      lastCheckedText_(QStringLiteral("Never")),
+      healthStatusText_(QStringLiteral("Not checked")),
+      logFilePath_(QString::fromLatin1(kDefaultLogFile)) {
     connect(&networkManager_, &QNetworkAccessManager::finished,
             this, &UpdateChecker::handleReply);
 
@@ -86,7 +88,20 @@ QString UpdateChecker::latestCommitShort() const {
 }
 
 QString UpdateChecker::logFilePath() const {
-    return QString::fromLatin1(kDefaultLogFile);
+    return logFilePath_.isEmpty() ? QString::fromLatin1(kDefaultLogFile) : logFilePath_;
+}
+
+void UpdateChecker::refreshLogTail() {
+    QFile f(logFilePath());
+    if (!f.open(QIODevice::ReadOnly | QIODevice::Text)) {
+        logTailText_ = QStringLiteral("Update log not readable at %1").arg(logFilePath());
+        emit stateChanged();
+        return;
+    }
+    const QStringList allLines = QString::fromUtf8(f.readAll()).split(QLatin1Char('\n'));
+    const int start = qMax(0, allLines.size() - 60);
+    logTailText_ = allLines.mid(start).join(QLatin1Char('\n')).trimmed();
+    emit stateChanged();
 }
 
 QString UpdateChecker::statusText() const {
@@ -534,9 +549,31 @@ void UpdateChecker::triggerReboot() {
 }
 
 void UpdateChecker::verifyPendingUpdateOnBoot() {
+    // Check if an automatic rollback occurred before/during boot
+    const QString rollbackPath = QDir(stateDir_).filePath(QStringLiteral("last-rollback"));
+    QFile rollbackFile(rollbackPath);
+    if (rollbackFile.exists() && rollbackFile.open(QIODevice::ReadOnly | QIODevice::Text)) {
+        QString reason;
+        QString prevCommit;
+        QString status;
+        QTextStream rbIn(&rollbackFile);
+        while (!rbIn.atEnd()) {
+            const QString line = rbIn.readLine().trimmed();
+            if (line.startsWith(QStringLiteral("REASON="))) reason = line.mid(7).trimmed();
+            else if (line.startsWith(QStringLiteral("PREVIOUS_COMMIT="))) prevCommit = line.mid(16).trimmed();
+            else if (line.startsWith(QStringLiteral("STATUS="))) status = line.mid(7).trimmed();
+        }
+        rollbackStatusText_ = QStringLiteral("%1 (%2) — %3")
+            .arg(status.isEmpty() ? QStringLiteral("ROLLED_BACK") : status,
+                 prevCommit.isEmpty() ? QStringLiteral("previous") : prevCommit.left(7),
+                 reason.isEmpty() ? QStringLiteral("Recovered previous OS") : reason);
+        healthStatusText_ = QStringLiteral("Recovered via Rollback");
+    }
+
     const QString pendingPath = QDir(stateDir_).filePath(QStringLiteral("pending-verification"));
     QFile pendingFile(pendingPath);
     if (!pendingFile.exists()) {
+        emit stateChanged();
         return;
     }
 
@@ -554,11 +591,29 @@ void UpdateChecker::verifyPendingUpdateOnBoot() {
     }
     pendingFile.close();
 
-    QFile::remove(pendingPath);
-
     if (targetCommit.isEmpty()) {
+        QFile::remove(pendingPath);
         return;
     }
+
+    // Run system health check script when installed and using default OS state directory
+    const QString healthScript = QStringLiteral("/usr/local/bin/os-health-check");
+    if (stateDir_ == QString::fromLatin1(kDefaultStateDir) && QFileInfo::exists(healthScript)) {
+        QProcess hc;
+        hc.start(healthScript);
+        if (hc.waitForFinished(5000) && hc.exitCode() != 0) {
+            healthStatusText_ = QStringLiteral("Health Check Failed");
+            phase_ = Phase::Failed;
+            errorMessage_ = QStringLiteral("Post-update health check failed (exit %1). Logs: %2")
+                                .arg(hc.exitCode())
+                                .arg(logFilePath());
+            updateStageText_ = QStringLiteral("Post-boot health check failed.");
+            emit stateChanged();
+            return;
+        }
+    }
+
+    QFile::remove(pendingPath);
 
     const bool knownInstalled = !installedCommit_.isEmpty() &&
                                 installedCommit_ != QStringLiteral("unknown");
@@ -569,6 +624,7 @@ void UpdateChecker::verifyPendingUpdateOnBoot() {
         rebootRequired_ = false;
         restarting_ = false;
         updateProgress_ = 1.0;
+        healthStatusText_ = QStringLiteral("Healthy (Verified)");
         errorMessage_.clear();
         updateStageText_ = QStringLiteral("Update completed successfully (build %1).")
                                .arg(installedCommitShort());

@@ -2031,13 +2031,82 @@ Screen {
                         }
                     }
 
-                    // Update log & rollback info
-                    Text {
+                    // Health Check & Rollback Status
+                    Rectangle {
                         width: parent.width
-                        wrapMode: Text.WordWrap
-                        text: "Updates are verified before installation, with automatic backup restoration on install failure. Logs: " + updateChecker.logFilePath
-                        color: "#94a3b8"
-                        font.pixelSize: 11
+                        height: healthInfoCol.implicitHeight + 20
+                        radius: 10
+                        color: updateChecker.rollbackStatusText.length > 0 ? "#fffbeb" : "#f8fafc"
+                        border.width: 1
+                        border.color: updateChecker.rollbackStatusText.length > 0 ? "#fde68a" : "#e2e8f0"
+
+                        Column {
+                            id: healthInfoCol
+                            anchors.fill: parent
+                            anchors.margins: 12
+                            spacing: 6
+
+                            Row {
+                                width: parent.width
+                                Text { width: 160; text: "Health Status"; color: "#64748b"; font.pixelSize: 12 }
+                                Text { text: updateChecker.healthStatusText; color: "#0f172a"; font.pixelSize: 12; font.weight: Font.Medium }
+                            }
+                            Row {
+                                width: parent.width
+                                visible: updateChecker.rollbackStatusText.length > 0
+                                Text { width: 160; text: "Recovery / Rollback"; color: "#b45309"; font.pixelSize: 12 }
+                                Text { width: Math.max(120, parent.width - 160); wrapMode: Text.WordWrap; text: updateChecker.rollbackStatusText; color: "#92400e"; font.pixelSize: 12 }
+                            }
+                        }
+                    }
+
+                    // Update log & rollback info + inline Log Viewer
+                    Row {
+                        width: parent.width
+                        spacing: 10
+                        Text {
+                            width: Math.max(120, parent.width - 120)
+                            wrapMode: Text.WordWrap
+                            text: "Updates are verified before installation, with persistent snapshot rollback on install/health failure. Logs: " + updateChecker.logFilePath
+                            color: "#94a3b8"
+                            font.pixelSize: 11
+                        }
+                        Rectangle {
+                            width: 108; height: 28; radius: 6
+                            color: "#f1f5f9"; border.width: 1; border.color: "#cbd5e1"
+                            Text { anchors.centerIn: parent; text: "View Logs"; color: "#334155"; font.pixelSize: 11; font.weight: Font.Medium }
+                            MouseArea {
+                                anchors.fill: parent
+                                cursorShape: Qt.PointingHandCursor
+                                onClicked: updateChecker.refreshLogTail()
+                            }
+                        }
+                    }
+
+                    Rectangle {
+                        visible: updateChecker.logTailText.length > 0
+                        width: parent.width
+                        height: 150
+                        radius: 8
+                        color: "#0f172a"
+                        border.width: 1
+                        border.color: "#334155"
+
+                        Flickable {
+                            anchors.fill: parent
+                            anchors.margins: 10
+                            contentHeight: logTailLabel.implicitHeight
+                            clip: true
+                            Text {
+                                id: logTailLabel
+                                width: parent.width
+                                wrapMode: Text.WrapAnywhere
+                                text: updateChecker.logTailText
+                                color: "#e2e8f0"
+                                font.pixelSize: 11
+                            }
+                        }
+                    }
                         lineHeight: 1.35
                     }
                 }

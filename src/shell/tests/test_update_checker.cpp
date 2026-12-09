@@ -158,6 +158,38 @@ void testFailureStageReporting() {
     CHECK(checker.updateStageText().contains(QStringLiteral("Previous OS preserved")));
 }
 
+void testRollbackAndLogTailReporting() {
+    QTemporaryDir tmpDir;
+    CHECK(tmpDir.isValid());
+
+    {
+        QFile rb(tmpDir.filePath(QStringLiteral("last-rollback")));
+        CHECK(rb.open(QIODevice::WriteOnly | QIODevice::Text));
+        QTextStream out(&rb);
+        out << "STATUS=ROLLED_BACK\n"
+            << "REASON=Health check failed\n"
+            << "PREVIOUS_COMMIT=1111111aaaaaaa\n";
+    }
+    const QString logPath = tmpDir.filePath(QStringLiteral("os-update.log"));
+    {
+        QFile lf(logPath);
+        CHECK(lf.open(QIODevice::WriteOnly | QIODevice::Text));
+        QTextStream out(&lf);
+        out << "[OS-UPDATE] Line 1\n[ROLLBACK] Restored previous OS snapshot\n";
+    }
+
+    UpdateChecker checker(false);
+    checker.setStateDir(tmpDir.path());
+    checker.setLogFileForTesting(logPath);
+    checker.verifyPendingUpdateOnBoot();
+    CHECK(checker.rollbackStatusText().contains(QStringLiteral("ROLLED_BACK")));
+    CHECK(checker.rollbackStatusText().contains(QStringLiteral("1111111")));
+    CHECK(checker.healthStatusText() == QStringLiteral("Recovered via Rollback"));
+
+    checker.refreshLogTail();
+    CHECK(checker.logTailText().contains(QStringLiteral("Restored previous OS snapshot")));
+}
+
 } // namespace
 
 int main(int argc, char** argv) {
@@ -167,6 +199,7 @@ int main(int argc, char** argv) {
     testPostBootVerificationMismatch();
     testRebootCallbackHandling();
     testFailureStageReporting();
+    testRollbackAndLogTailReporting();
     std::cout << "test_update_checker: all assertions passed\n";
     return 0;
 }

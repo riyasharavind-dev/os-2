@@ -5,6 +5,9 @@ All notable changes to **Project OS (`os-2`)** are documented in this file.
 ## [Unreleased]
 
 ### Fixed & Hardened
+- **WifiService Qt 6 Container Conversion & Production Update Pipeline**:
+  - Fixed `WifiService.cpp:188` converting `QMap<QString, QVariantMap>::values()` directly to `QVariantList` (`QList<QVariant>`).
+  - Added prebuilt release packaging (`scripts/build-release-package.sh`), manifest + SHA-256 + Ed25519 verification (`scripts/verify-package.sh`), post-update health checks (`scripts/os-health-check.sh`), bounded persistent snapshot rollback (`scripts/os-rollback.sh`), failure-injection tests (`scripts/test-update-pipeline.sh` + `test_update_checker.cpp`), and inline log/health/rollback diagnostics in `UpdateChecker` & `SettingsWindow.qml`.
 - **Photos App Menu Launch & Empty Gallery Fix**:
   - Fixed non-existent `SearchBar` properties (`query`, `onQueryEdited`, `onCleared`) in `qml/apps/PhotosWindow.qml` that prevented `PhotosWindow.qml` from loading when launched from App Menu (`text` / `onTextChanged`), and added explicit `Component.Error` logging/notification in `DesktopScreen.qml`.
   - Added branded `"No photos yet"` empty state with `"Open Folder"` action and scanning indicator in `PhotosWindow.qml`, plus `QQmlComponent` instantiation and empty/missing/permission-denied directory tests in `test_photos.cpp`.

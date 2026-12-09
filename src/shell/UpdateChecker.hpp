@@ -39,6 +39,9 @@ class UpdateChecker : public QObject {
     Q_PROPERTY(QString updateStageText READ updateStageText NOTIFY stateChanged)
     Q_PROPERTY(QString downloadSizeText READ downloadSizeText NOTIFY stateChanged)
     Q_PROPERTY(QString estimatedSizeText READ estimatedSizeText NOTIFY stateChanged)
+    Q_PROPERTY(QString healthStatusText READ healthStatusText NOTIFY stateChanged)
+    Q_PROPERTY(QString rollbackStatusText READ rollbackStatusText NOTIFY stateChanged)
+    Q_PROPERTY(QString logTailText READ logTailText NOTIFY stateChanged)
     Q_PROPERTY(QString logFilePath READ logFilePath CONSTANT)
 
 public:
@@ -62,6 +65,7 @@ public:
     void setShellController(ShellController* controller) { shellController_ = controller; }
     void setRebootCallback(std::function<QString()> callback) { rebootCallback_ = std::move(callback); }
     void setStateDir(const QString& dir) { stateDir_ = dir; }
+    void setLogFileForTesting(const QString& path) { logFilePath_ = path; }
     void setInstalledCommitForTesting(const QString& commit) { installedCommit_ = commit; }
 
     QString installedVersion() const { return installedVersion_; }
@@ -83,12 +87,16 @@ public:
     QString updateStageText() const { return updateStageText_; }
     QString downloadSizeText() const { return downloadSizeText_; }
     QString estimatedSizeText() const { return estimatedSizeText_; }
+    QString healthStatusText() const { return healthStatusText_; }
+    QString rollbackStatusText() const { return rollbackStatusText_; }
+    QString logTailText() const { return logTailText_; }
     QString logFilePath() const;
     Phase phase() const { return phase_; }
 
     Q_INVOKABLE void checkForUpdates();
     Q_INVOKABLE void installUpdate();
     Q_INVOKABLE void triggerReboot();
+    Q_INVOKABLE void refreshLogTail();
 
     void verifyPendingUpdateOnBoot();
     void processInstallLine(const QString& rawLine);
@@ -127,6 +135,10 @@ private:
     QString estimatedSizeText_;
     QString lastStageLabel_;
     QString lastInstallErrorLine_;
+    QString healthStatusText_;
+    QString rollbackStatusText_;
+    QString logTailText_;
+    QString logFilePath_;
 
     Phase phase_ = Phase::Idle;
     bool checking_ = false;

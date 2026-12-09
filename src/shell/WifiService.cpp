@@ -185,7 +185,11 @@ QVariantList WifiService::parseWifiScanOutput(const QString& output, const QSet<
         });
     }
 
-    QVariantList result = deduped.values();
+    QVariantList result;
+    result.reserve(deduped.size());
+    for (auto it = deduped.cbegin(); it != deduped.cend(); ++it) {
+        result.append(it.value());
+    }
     std::sort(result.begin(), result.end(), [](const QVariant& va, const QVariant& vb) {
         const QVariantMap a = va.toMap();
         const QVariantMap b = vb.toMap();

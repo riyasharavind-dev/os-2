@@ -22,6 +22,24 @@ ASSETS_DIR="${OS_UPDATE_ASSETS_DIR:-/usr/share/os/assets}"
 APPS_DIR="${OS_UPDATE_APPS_DIR:-/usr/share/applications}"
 DRY_RUN="${OS_UPDATE_DRY_RUN:-0}"
 MIN_FREE_KB="${OS_UPDATE_MIN_FREE_KB:-262144}" # 256 MB
+PACKAGE_FILE=""
+MANIFEST_FILE=""
+SIG_FILE=""
+REQUIRE_SIGNATURE="${OS_UPDATE_REQUIRE_SIGNATURE:-0}"
+ALLOW_RECOVERY_DOWNGRADE=0
+SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+
+while [[ $# -gt 0 ]]; do
+    case "$1" in
+        --package) PACKAGE_FILE="$2"; shift 2 ;;
+        --manifest) MANIFEST_FILE="$2"; shift 2 ;;
+        --sig) SIG_FILE="$2"; shift 2 ;;
+        --require-signature) REQUIRE_SIGNATURE=1; shift ;;
+        --allow-recovery-downgrade) ALLOW_RECOVERY_DOWNGRADE=1; shift ;;
+        --source-build) shift ;; # explicit developer source build mode
+        *) echo "Unknown option: $1" >&2; exit 2 ;;
+    esac
+done
 
 mkdir -p "$(dirname "${LOG_FILE}")" "${CACHE_DIR}" "${STATE_DIR}" "$(dirname "${LOCK_FILE}")"
 exec > >(tee -a "${LOG_FILE}") 2>&1
@@ -36,45 +54,27 @@ if ! flock -n 9; then
     exit 1
 fi
 
+SNAPSHOT_DIR="${STATE_DIR}/rollback-snapshot"
+TX_FILE="${STATE_DIR}/update-transaction"
 INSTALL_ACTIVE=0
 BACKUP_READY=0
 
 rollback_on_error() {
     local exit_code=$?
-    if [[ ${INSTALL_ACTIVE} -eq 1 && ${BACKUP_READY} -eq 1 && -d "${BACKUP_DIR}" ]]; then
-        echo "[OS-UPDATE] Installation failed (exit ${exit_code}); restoring previous OS files from backup..." >&2
-        if [[ -d "${BACKUP_DIR}/bin" ]]; then
-            mkdir -p "${INSTALL_PREFIX}/bin"
-            cp -a "${BACKUP_DIR}/bin/." "${INSTALL_PREFIX}/bin/" || true
+    if [[ ${INSTALL_ACTIVE} -eq 1 && ${BACKUP_READY} -eq 1 ]]; then
+        echo "[OS-UPDATE] Installation failed (exit ${exit_code}); restoring previous OS files from snapshot..." >&2
+        if [[ -x "${SCRIPT_DIR}/os-rollback.sh" ]]; then
+            OS_UPDATE_STATE_DIR="${STATE_DIR}" \
+            OS_UPDATE_CACHE_DIR="${CACHE_DIR}" \
+            OS_UPDATE_INSTALL_PREFIX="${INSTALL_PREFIX}" \
+            OS_UPDATE_ETC_OS_DIR="${ETC_OS_DIR}" \
+            OS_UPDATE_SYSTEMD_DIR="${SYSTEMD_DIR}" \
+            OS_UPDATE_PAM_DIR="${PAM_DIR}" \
+            OS_UPDATE_PLYMOUTH_DIR="${PLYMOUTH_DIR}" \
+            OS_UPDATE_ASSETS_DIR="${ASSETS_DIR}" \
+            OS_UPDATE_APPS_DIR="${APPS_DIR}" \
+            "${SCRIPT_DIR}/os-rollback.sh" "Installation failed (exit ${exit_code})" || true
         fi
-        if [[ -d "${BACKUP_DIR}/etc_os" ]]; then
-            mkdir -p "${ETC_OS_DIR}"
-            cp -a "${BACKUP_DIR}/etc_os/." "${ETC_OS_DIR}/" || true
-        fi
-        if [[ -f "${BACKUP_DIR}/os-session.service" ]]; then
-            mkdir -p "${SYSTEMD_DIR}"
-            cp -a "${BACKUP_DIR}/os-session.service" "${SYSTEMD_DIR}/os-session.service" || true
-        fi
-        if [[ -f "${BACKUP_DIR}/os-login" ]]; then
-            mkdir -p "${PAM_DIR}"
-            cp -a "${BACKUP_DIR}/os-login" "${PAM_DIR}/os-login" || true
-        fi
-        if [[ -d "${BACKUP_DIR}/assets" ]]; then
-            mkdir -p "${ASSETS_DIR}"
-            cp -a "${BACKUP_DIR}/assets/." "${ASSETS_DIR}/" || true
-        fi
-        if [[ -d "${BACKUP_DIR}/plymouth" ]]; then
-            mkdir -p "${PLYMOUTH_DIR}"
-            cp -a "${BACKUP_DIR}/plymouth/." "${PLYMOUTH_DIR}/" || true
-        fi
-        if [[ -d "${BACKUP_DIR}/apps" ]]; then
-            mkdir -p "${APPS_DIR}"
-            cp -a "${BACKUP_DIR}/apps/." "${APPS_DIR}/" || true
-        fi
-        if [[ "${OS_UPDATE_SYSTEMCTL_DISABLE:-0}" != "1" ]]; then
-            systemctl daemon-reload 2>/dev/null || true
-        fi
-        sync
         echo "[OS-UPDATE] Rollback to previous OS files completed. Logs preserved at ${LOG_FILE}." >&2
     else
         echo "[OS-UPDATE] Update aborted before system installation (exit ${exit_code}). Running OS was not modified. Logs: ${LOG_FILE}" >&2
@@ -142,8 +142,47 @@ check_free_space "${CACHE_DIR}"
 check_free_space "${INSTALL_PREFIX}"
 
 OLD_COMMIT="$(record_previous_commit)"
+PACKAGE_MODE=0
+STAGED_ROOT="${CACHE_DIR}/staged-root"
 
-echo "[STAGE:20] Downloading update..."
+if [[ -n "${PACKAGE_FILE}" || -n "${MANIFEST_FILE}" ]]; then
+    PACKAGE_MODE=1
+    echo "[STAGE:20] Verifying prebuilt release package..."
+    VERIFY_SCRIPT="${SCRIPT_DIR}/verify-package.sh"
+    if [[ ! -x "${VERIFY_SCRIPT}" ]] && command -v os-verify-package >/dev/null 2>&1; then
+        VERIFY_SCRIPT="$(command -v os-verify-package)"
+    fi
+    VERIFY_ARGS=(--manifest "${MANIFEST_FILE}" --package "${PACKAGE_FILE}")
+    if [[ -n "${SIG_FILE}" ]]; then
+        VERIFY_ARGS+=(--sig "${SIG_FILE}")
+    fi
+    if [[ "${REQUIRE_SIGNATURE}" == "1" ]]; then
+        VERIFY_ARGS+=(--require-signature)
+    fi
+    if [[ "${ALLOW_RECOVERY_DOWNGRADE}" == "1" ]]; then
+        VERIFY_ARGS+=(--allow-recovery-downgrade)
+    fi
+    "${VERIFY_SCRIPT}" "${VERIFY_ARGS[@]}"
+
+    NEW_COMMIT="$(python3 -c 'import json,sys; print(json.load(open(sys.argv[1])).get("commit","pkg"))' "${MANIFEST_FILE}")"
+    REQ_KB="$(python3 -c 'import json,sys; print(json.load(open(sys.argv[1])).get("required_disk_kb", 262144))' "${MANIFEST_FILE}")"
+    MIN_FREE_KB="${REQ_KB}"
+    check_free_space "${CACHE_DIR}"
+    check_free_space "${INSTALL_PREFIX}"
+
+    echo "[STAGE:45] Extracting verified package to staging area..."
+    rm -rf "${STAGED_ROOT}"
+    mkdir -p "${STAGED_ROOT}"
+    tar -xzf "${PACKAGE_FILE}" -C "${STAGED_ROOT}"
+
+    for req_bin in "${STAGED_ROOT}/usr/local/bin/os-shell" "${STAGED_ROOT}/usr/local/bin/os-boot-renderer" "${STAGED_ROOT}/usr/local/bin/os-display-probe"; do
+        if [[ ! -s "${req_bin}" ]] || ! head -c 4 "${req_bin}" | grep -q $'\x7fELF'; then
+            echo "Error: Staged package binary invalid or missing: ${req_bin}" >&2
+            exit 1
+        fi
+    done
+else
+    echo "[STAGE:20] Downloading update (developer source mode)..."
 GIT_BEFORE_BYTES="$(du -sb "${SRC_DIR}/.git" 2>/dev/null | awk '{print $1}' || echo 0)"
 if [[ ! -d "${SRC_DIR}/.git" ]]; then
     rm -rf "${SRC_DIR}"
@@ -223,6 +262,7 @@ for b in "${BUILT_BINS[@]}"; do
         exit 1
     fi
 done
+fi # end developer source mode
 
 if [[ "${DRY_RUN}" == "1" ]]; then
     echo "[REBOOT_REQUIRED:0]"
@@ -230,10 +270,10 @@ if [[ "${DRY_RUN}" == "1" ]]; then
     exit 0
 fi
 
-echo "[STAGE:70] Creating recoverable backup..."
-rm -rf "${BACKUP_DIR}"
+echo "[STAGE:70] Creating persistent recoverable snapshot..."
+rm -rf "${BACKUP_DIR}" "${SNAPSHOT_DIR}"
 mkdir -p "${BACKUP_DIR}/bin" "${BACKUP_DIR}/etc_os" "${BACKUP_DIR}/assets" "${BACKUP_DIR}/plymouth" "${BACKUP_DIR}/apps"
-for bin_name in os-shell os-boot-renderer os-display-probe os-apply-update; do
+for bin_name in os-shell os-boot-renderer os-display-probe os-photos os-system-monitor os-apply-update os-verify-package os-health-check os-rollback; do
     if [[ -f "${INSTALL_PREFIX}/bin/${bin_name}" ]]; then
         cp -a "${INSTALL_PREFIX}/bin/${bin_name}" "${BACKUP_DIR}/bin/"
     fi
@@ -258,7 +298,17 @@ for desktop_file in "${APPS_DIR}"/os-*.desktop; do
         cp -a "${desktop_file}" "${BACKUP_DIR}/apps/" || true
     fi
 done
+cp -a "${BACKUP_DIR}" "${SNAPSHOT_DIR}"
 BACKUP_READY=1
+
+cat > "${TX_FILE}" <<EOF
+STATE=INSTALLING
+TARGET_COMMIT=${NEW_COMMIT}
+PREVIOUS_COMMIT=${OLD_COMMIT}
+RECOVERY_ATTEMPTS=0
+TIMESTAMP=$(date -Is)
+EOF
+sync
 
 echo "[STAGE:80] Installing verified update..."
 INSTALL_ACTIVE=1
@@ -272,8 +322,33 @@ if [[ "${OS_UPDATE_SIMULATE_INSTALL_FAIL:-0}" == "1" ]]; then
     false
 fi
 
-cmake --install "${SRC_DIR}/build" --prefix "${INSTALL_PREFIX}"
-install -m 0755 "${SRC_DIR}/scripts/apply-update.sh" "${INSTALL_PREFIX}/bin/os-apply-update"
+if [[ "${PACKAGE_MODE}" -eq 1 ]]; then
+    mkdir -p "${INSTALL_PREFIX}" "${ETC_OS_DIR}" "${SYSTEMD_DIR}" "${PAM_DIR}" "${ASSETS_DIR}" "${APPS_DIR}"
+    if [[ -d "${STAGED_ROOT}/usr/local" ]]; then
+        cp -a "${STAGED_ROOT}/usr/local/." "${INSTALL_PREFIX}/"
+    fi
+    if [[ -d "${STAGED_ROOT}/etc/os" ]]; then
+        cp -a "${STAGED_ROOT}/etc/os/." "${ETC_OS_DIR}/"
+    fi
+    if [[ -f "${STAGED_ROOT}/etc/systemd/system/os-session.service" ]]; then
+        cp -a "${STAGED_ROOT}/etc/systemd/system/os-session.service" "${SYSTEMD_DIR}/os-session.service"
+    fi
+    if [[ -f "${STAGED_ROOT}/etc/pam.d/os-login" ]]; then
+        cp -a "${STAGED_ROOT}/etc/pam.d/os-login" "${PAM_DIR}/os-login"
+    fi
+    if [[ -d "${STAGED_ROOT}/usr/local/share/os/assets" ]]; then
+        cp -a "${STAGED_ROOT}/usr/local/share/os/assets/." "${ASSETS_DIR}/"
+    fi
+    if [[ -d "${STAGED_ROOT}/usr/share/applications" ]]; then
+        cp -a "${STAGED_ROOT}/usr/share/applications/." "${APPS_DIR}/"
+    fi
+else
+    cmake --install "${SRC_DIR}/build" --prefix "${INSTALL_PREFIX}"
+    install -m 0755 "${SRC_DIR}/scripts/apply-update.sh" "${INSTALL_PREFIX}/bin/os-apply-update"
+    install -m 0755 "${SRC_DIR}/scripts/verify-package.sh" "${INSTALL_PREFIX}/bin/os-verify-package"
+    install -m 0755 "${SRC_DIR}/scripts/os-health-check.sh" "${INSTALL_PREFIX}/bin/os-health-check"
+    install -m 0755 "${SRC_DIR}/scripts/os-rollback.sh" "${INSTALL_PREFIX}/bin/os-rollback"
+fi
 sync
 
 echo "[STAGE:90] Verifying installed components and services..."
@@ -335,11 +410,14 @@ if [[ "${OS_UPDATE_SYSTEMCTL_DISABLE:-0}" != "1" ]]; then
 fi
 
 printf '%s\n' "${NEW_COMMIT}" > "${STATE_DIR}/installed-commit"
+sed -i 's/^STATE=.*/STATE=PENDING_HEALTH_CHECK/' "${TX_FILE}" 2>/dev/null || true
 sync
 INSTALL_ACTIVE=0
 
 REBOOT_REQUIRED=0
-if [[ -f /run/reboot-required ]]; then
+if [[ "${PACKAGE_MODE}" -eq 1 ]]; then
+    REBOOT_REQUIRED=1
+elif [[ -f /run/reboot-required ]]; then
     REBOOT_REQUIRED=1
 elif [[ -z "${OLD_COMMIT}" ]] || [[ "${OLD_COMMIT}" == "${NEW_COMMIT}" ]]; then
     REBOOT_REQUIRED=1

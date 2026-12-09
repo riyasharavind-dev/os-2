@@ -112,6 +112,24 @@ install(PROGRAMS
     RENAME os-apply-update
 )
 
+install(PROGRAMS
+    scripts/verify-package.sh
+    DESTINATION bin
+    RENAME os-verify-package
+)
+
+install(PROGRAMS
+    scripts/os-health-check.sh
+    DESTINATION bin
+    RENAME os-health-check
+)
+
+install(PROGRAMS
+    scripts/os-rollback.sh
+    DESTINATION bin
+    RENAME os-rollback
+)
+
 install(FILES
     plymouth/os-minimal/os-minimal.plymouth
     plymouth/os-minimal/os-minimal.script

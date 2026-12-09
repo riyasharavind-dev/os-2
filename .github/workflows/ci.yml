@@ -26,8 +26,27 @@ jobs:
 
       - name: Run authoritative clean build, CTest, staged install, and doc checks
         run: |
-          chmod +x scripts/verify-release.sh scripts/build.sh scripts/apply-update.sh
+          chmod +x scripts/*.sh
           ./scripts/verify-release.sh --clean
+
+      - name: Build and cryptographically verify release package + manifest
+        run: |
+          ./scripts/build-release-package.sh build dist
+          PKG_FILE="$(ls dist/os-2-release-*.tar.gz | head -n1)"
+          ./scripts/verify-package.sh --manifest dist/manifest.json --package "${PKG_FILE}"
+          if command -v openssl >/dev/null 2>&1; then
+            TMP_KEY_DIR="$(mktemp -d)"
+            openssl genpkey -algorithm ed25519 -out "${TMP_KEY_DIR}/priv.pem"
+            openssl pkey -in "${TMP_KEY_DIR}/priv.pem" -pubout -out "${TMP_KEY_DIR}/pub.pem"
+            OS_RELEASE_SIGNING_KEY="${TMP_KEY_DIR}/priv.pem" ./scripts/build-release-package.sh build dist
+            PKG_FILE="$(ls dist/os-2-release-*.tar.gz | head -n1)"
+            ./scripts/verify-package.sh --manifest dist/manifest.json --package "${PKG_FILE}" --sig dist/manifest.sig --public-key "${TMP_KEY_DIR}/pub.pem" --require-signature
+            rm -rf "${TMP_KEY_DIR}"
+          fi
+
+      - name: Run failure-injection update pipeline tests
+        run: |
+          ./scripts/test-update-pipeline.sh
 
       - name: Verify update rollback on simulated install failure
         run: |
