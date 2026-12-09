@@ -155,8 +155,6 @@ add_executable(os-browser-and-index-test
     tests/test_browser_and_index.cpp
     BrowserController.cpp
     BrowserController.hpp
-    ControlCenterController.cpp
-    ControlCenterController.hpp
     FileIndexService.cpp
     FileIndexService.hpp
     FilesController.cpp
