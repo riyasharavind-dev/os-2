@@ -37,6 +37,8 @@ class UpdateChecker : public QObject {
     Q_PROPERTY(bool updateCompleted READ updateCompleted NOTIFY stateChanged)
     Q_PROPERTY(double updateProgress READ updateProgress NOTIFY stateChanged)
     Q_PROPERTY(QString updateStageText READ updateStageText NOTIFY stateChanged)
+    Q_PROPERTY(QString downloadSizeText READ downloadSizeText NOTIFY stateChanged)
+    Q_PROPERTY(QString estimatedSizeText READ estimatedSizeText NOTIFY stateChanged)
     Q_PROPERTY(QString logFilePath READ logFilePath CONSTANT)
 
 public:
@@ -79,6 +81,8 @@ public:
     bool updateCompleted() const { return updateCompleted_; }
     double updateProgress() const { return updateProgress_; }
     QString updateStageText() const { return updateStageText_; }
+    QString downloadSizeText() const { return downloadSizeText_; }
+    QString estimatedSizeText() const { return estimatedSizeText_; }
     QString logFilePath() const;
     Phase phase() const { return phase_; }
 
@@ -119,6 +123,8 @@ private:
     QString lastNotifiedCommit_;
     QString lastEtag_;
     QString updateStageText_;
+    QString downloadSizeText_;
+    QString estimatedSizeText_;
     QString lastStageLabel_;
     QString lastInstallErrorLine_;
 

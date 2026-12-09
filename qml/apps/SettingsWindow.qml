@@ -1547,6 +1547,13 @@ Screen {
                         }
                     }
 
+                    Text {
+                        visible: (updateChecker.updating || updateChecker.restarting) && updateChecker.downloadSizeText.length > 0
+                        text: "Downloaded: " + updateChecker.downloadSizeText
+                        color: "#475569"
+                        font.pixelSize: 12
+                    }
+
                     // Network / Error feedback if any
                     Text {
                         visible: updateChecker.errorMessage.length > 0
@@ -1603,6 +1610,25 @@ Screen {
                                     text: updateChecker.latestCommitShort + " (main)"
                                     color: "#0f172a"
                                     font.pixelSize: 13
+                                    font.weight: Font.Medium
+                                }
+                            }
+
+                            Row {
+                                width: parent.width
+                                visible: updateChecker.updateAvailable || updateChecker.updating || updateChecker.estimatedSizeText.length > 0
+                                Text {
+                                    width: 160
+                                    text: "Download Size"
+                                    color: "#64748b"
+                                    font.pixelSize: 13
+                                }
+                                Text {
+                                    text: updateChecker.estimatedSizeText.length > 0
+                                          ? updateChecker.estimatedSizeText
+                                          : "Source delta + pending OS packages (calculated on download)"
+                                    color: "#0f172a"
+                                    font.pixelSize: 12
                                     font.weight: Font.Medium
                                 }
                             }

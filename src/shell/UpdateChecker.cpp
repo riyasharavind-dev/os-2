@@ -19,6 +19,20 @@
 namespace os::shell {
 
 namespace {
+
+QString formatByteSize(qint64 bytes) {
+    if (bytes <= 0) {
+        return QStringLiteral("0 KB");
+    }
+    if (bytes < 1024LL * 1024LL) {
+        return QStringLiteral("%1 KB").arg(qMax<qint64>(1, bytes / 1024));
+    }
+    if (bytes < 1024LL * 1024LL * 1024LL) {
+        return QStringLiteral("%1 MB").arg(static_cast<double>(bytes) / (1024.0 * 1024.0), 0, 'f', 1);
+    }
+    return QStringLiteral("%1 GB").arg(static_cast<double>(bytes) / (1024.0 * 1024.0 * 1024.0), 0, 'f', 2);
+}
+
 constexpr const char* kGitHubCommitsApi =
     "https://api.github.com/repos/riyasharavind-dev/os-2/commits/main";
 constexpr const char* kDefaultStateDir = "/var/lib/os-update";
@@ -294,6 +308,8 @@ void UpdateChecker::installUpdate() {
     }
 
     errorMessage_.clear();
+    downloadSizeText_.clear();
+    estimatedSizeText_.clear();
     lastStageLabel_.clear();
     lastInstallErrorLine_.clear();
     updating_ = true;
@@ -342,6 +358,33 @@ void UpdateChecker::processInstallLine(const QString& rawLine) {
             rebootRequired_ = (val == QStringLiteral("1") ||
                                val.compare(QStringLiteral("true"), Qt::CaseInsensitive) == 0);
             emit stateChanged();
+        }
+        return;
+    }
+
+    if (line.startsWith(QStringLiteral("[DOWNLOAD_BYTES:"))) {
+        const int endBracket = line.indexOf(']');
+        if (endBracket > 16) {
+            const QString payload = line.mid(16, endBracket - 16).trimmed();
+            const QStringList parts = payload.split('/');
+            if (parts.size() == 2) {
+                bool okRx = false;
+                bool okTot = false;
+                const qint64 rx = parts[0].toLongLong(&okRx);
+                const qint64 tot = parts[1].toLongLong(&okTot);
+                if (okRx && okTot) {
+                    if (tot > 0) {
+                        estimatedSizeText_ = formatByteSize(tot);
+                        downloadSizeText_ = QStringLiteral("%1 / %2")
+                                                .arg(formatByteSize(rx), formatByteSize(tot));
+                    } else if (rx > 0) {
+                        downloadSizeText_ = QStringLiteral("%1 downloaded").arg(formatByteSize(rx));
+                    } else {
+                        downloadSizeText_ = QStringLiteral("0 KB");
+                    }
+                    emit stateChanged();
+                }
+            }
         }
         return;
     }

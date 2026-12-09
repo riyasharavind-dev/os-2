@@ -35,6 +35,10 @@ void testStageAndRebootParsing() {
     CHECK(checker.phase() == UpdateChecker::Phase::Building);
     CHECK(checker.statusText() == QStringLiteral("Building update..."));
 
+    checker.processInstallLine(QStringLiteral("[DOWNLOAD_BYTES:5242880/10485760]"));
+    CHECK(checker.estimatedSizeText() == QStringLiteral("10.0 MB"));
+    CHECK(checker.downloadSizeText() == QStringLiteral("5.0 MB / 10.0 MB"));
+
     checker.processInstallLine(QStringLiteral("[STAGE:60] Running all automated tests..."));
     CHECK(checker.phase() == UpdateChecker::Phase::Testing);
     CHECK(checker.statusText() == QStringLiteral("Testing update..."));
@@ -140,6 +144,10 @@ void testRebootCallbackHandling() {
 
 void testFailureStageReporting() {
     UpdateChecker checker(false);
+    checker.processInstallLine(QStringLiteral("[DOWNLOAD_BYTES:5242880/10485760]"));
+    CHECK(checker.estimatedSizeText() == QStringLiteral("10.0 MB"));
+    CHECK(checker.downloadSizeText() == QStringLiteral("5.0 MB / 10.0 MB"));
+
     checker.processInstallLine(QStringLiteral("[STAGE:60] Running all automated tests..."));
     checker.processInstallLine(QStringLiteral("CHECK failed at test_browser_and_index.cpp:138"));
     checker.handleInstallFinished(8, QProcess::NormalExit);

@@ -109,6 +109,7 @@ for tool in cmake git c++ ctest; do
         exit 1
     fi
 done
+APT_DL_BYTES=0
 if [[ "${EUID}" -eq 0 ]] && command -v dpkg >/dev/null 2>&1 && command -v apt-get >/dev/null 2>&1; then
     MISSING_PKGS=()
     for pkg in qt6-webengine-dev qml6-module-qtwebengine qt6-image-formats-plugins qt6-svg-dev pipewire pipewire-pulse wireplumber pipewire-alsa libspa-0.2-modules pulseaudio-utils alsa-utils playerctl; do
@@ -117,9 +118,23 @@ if [[ "${EUID}" -eq 0 ]] && command -v dpkg >/dev/null 2>&1 && command -v apt-ge
         fi
     done
     if [[ "${#MISSING_PKGS[@]}" -gt 0 ]]; then
-        echo "[OS-UPDATE] Installing Qt6 WebEngine packages: ${MISSING_PKGS[*]}..."
+        echo "[OS-UPDATE] Checking download size for missing packages: ${MISSING_PKGS[*]}..."
         DEBIAN_FRONTEND=noninteractive apt-get update -qq
-        DEBIAN_FRONTEND=noninteractive apt-get install -y -qq "${MISSING_PKGS[@]}"
+        APT_DL_BYTES="$(apt-get -qq --print-uris install "${MISSING_PKGS[@]}" 2>/dev/null | awk '{s+=$3} END {printf "%.0f", s+0}')"
+        echo "[DOWNLOAD_BYTES:0/${APT_DL_BYTES}]"
+        echo "[OS-UPDATE] Installing missing packages (${APT_DL_BYTES} bytes)..."
+        (
+            while true; do
+                RX_PART="$(du -sb /var/cache/apt/archives/partial 2>/dev/null | awk '{print $1}' || echo 0)"
+                echo "[DOWNLOAD_BYTES:${RX_PART}/${APT_DL_BYTES}]"
+                sleep 1
+            done
+        ) &
+        APT_MON_PID=$!
+        DEBIAN_FRONTEND=noninteractive apt-get install -y -qq "${MISSING_PKGS[@]}" || { kill "${APT_MON_PID}" 2>/dev/null || true; false; }
+        kill "${APT_MON_PID}" 2>/dev/null || true
+        wait "${APT_MON_PID}" 2>/dev/null || true
+        echo "[DOWNLOAD_BYTES:${APT_DL_BYTES}/${APT_DL_BYTES}]"
         rm -f "${SRC_DIR}/build/CMakeCache.txt"
     fi
 fi
@@ -129,6 +144,7 @@ check_free_space "${INSTALL_PREFIX}"
 OLD_COMMIT="$(record_previous_commit)"
 
 echo "[STAGE:20] Downloading update..."
+GIT_BEFORE_BYTES="$(du -sb "${SRC_DIR}/.git" 2>/dev/null | awk '{print $1}' || echo 0)"
 if [[ ! -d "${SRC_DIR}/.git" ]]; then
     rm -rf "${SRC_DIR}"
     git clone --branch main --single-branch "${REPO_URL}" "${SRC_DIR}"
@@ -137,6 +153,10 @@ else
     git -c safe.directory="${SRC_DIR}" -C "${SRC_DIR}" fetch origin main
     git -c safe.directory="${SRC_DIR}" -C "${SRC_DIR}" reset --hard origin/main
 fi
+GIT_AFTER_BYTES="$(du -sb "${SRC_DIR}/.git" 2>/dev/null | awk '{print $1}' || echo 0)"
+GIT_DELTA_BYTES=$(( GIT_AFTER_BYTES > GIT_BEFORE_BYTES ? GIT_AFTER_BYTES - GIT_BEFORE_BYTES : 0 ))
+TOTAL_DL_BYTES=$(( APT_DL_BYTES + GIT_DELTA_BYTES ))
+echo "[DOWNLOAD_BYTES:${TOTAL_DL_BYTES}/${TOTAL_DL_BYTES}]"
 chmod +x "${SRC_DIR}/scripts/"*.sh 2>/dev/null || true
 
 echo "[STAGE:30] Verifying source and commit..."
