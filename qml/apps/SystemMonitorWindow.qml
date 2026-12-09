@@ -930,7 +930,8 @@ Screen {
                                     width: parent.width
                                     height: 98
                                     property var series: systemMonitorController.cpuHistory
-                                    onSeriesChanged: requestPaint()
+                                    onSeriesChanged: if (visible) requestPaint()
+                                    onVisibleChanged: if (visible) requestPaint()
                                     onPaint: {
                                         var ctx = getContext("2d")
                                         ctx.clearRect(0, 0, width, height)
@@ -975,7 +976,8 @@ Screen {
                                     width: parent.width
                                     height: 98
                                     property var series: systemMonitorController.ramHistory
-                                    onSeriesChanged: requestPaint()
+                                    onSeriesChanged: if (visible) requestPaint()
+                                    onVisibleChanged: if (visible) requestPaint()
                                     onPaint: {
                                         var ctx = getContext("2d")
                                         ctx.clearRect(0, 0, width, height)

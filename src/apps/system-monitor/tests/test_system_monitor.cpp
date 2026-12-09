@@ -202,6 +202,7 @@ int main(int argc, char* argv[]) {
 
     // 8. SystemMonitorController lifecycle & QML instantiation
     {
+        std::cout << "[system_monitor_test] Step 8: controller lifecycle\n" << std::flush;
         QTemporaryDir tmpDir;
         CHECK(tmpDir.isValid());
         SystemMonitorController ctrl;
@@ -212,6 +213,7 @@ int main(int argc, char* argv[]) {
         ctrl.setActive(false);
         CHECK(!ctrl.isTimerRunning());
 
+        std::cout << "[system_monitor_test] Step 8: QML instantiation\n" << std::flush;
         QQmlEngine engine;
         engine.rootContext()->setContextProperty(QStringLiteral("systemMonitorController"), &ctrl);
         QQmlComponent comp(&engine, QUrl(QStringLiteral("qrc:/qml/apps/SystemMonitorWindow.qml")));
@@ -222,7 +224,9 @@ int main(int argc, char* argv[]) {
         QObject* obj = comp.create();
         CHECK(obj != nullptr);
         CHECK(ctrl.isTimerRunning());
+        QCoreApplication::processEvents();
         delete obj;
+        QCoreApplication::processEvents();
     }
 
     std::cout << "All system_monitor_test checks passed.\n";
