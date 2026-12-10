@@ -223,6 +223,21 @@ target_link_libraries(os-control-center-test
 
 add_test(NAME control_center_test COMMAND os-control-center-test)
 
+add_executable(os-control-bar-test
+    tests/test_control_bar.cpp
+    shell.qrc
+)
+
+target_link_libraries(os-control-bar-test
+    PRIVATE
+        Qt6::Core
+        Qt6::Gui
+        Qt6::Qml
+        Qt6::Quick
+)
+
+add_test(NAME control_bar_test COMMAND os-control-bar-test)
+
 add_executable(os-lockscreen-settings-test
     tests/test_lockscreen_settings.cpp
     DepthEffectService.cpp

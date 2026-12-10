@@ -3,13 +3,14 @@ import QtQuick
 /**
  * @brief Crisp vector icon renderer for the desktop Control Bar.
  *
- * Supported iconName values: "wifi", "search", "profile", "controls".
+ * Supported iconName values: "wifi", "search", "profile", "controls", "bell".
  */
 Item {
     id: iconRoot
 
     property string iconName: ""
     property color iconColor: "#0f172a"
+    property color hoverColor: "#220f172a"
     property bool hasBadge: false
     property bool hovered: mouseArea.containsMouse
 
@@ -21,7 +22,7 @@ Item {
     Rectangle {
         anchors.fill: parent
         radius: 6
-        color: iconRoot.hovered ? "#220f172a" : "transparent"
+        color: iconRoot.hovered ? iconRoot.hoverColor : "transparent"
 
         Behavior on color {
             ColorAnimation { duration: 120 }
@@ -34,6 +35,11 @@ Item {
         height: 18
         anchors.centerIn: parent
         antialiasing: true
+        property color paintColor: iconRoot.iconColor
+        property string paintIconName: iconRoot.iconName
+        onPaintColorChanged: requestPaint()
+        onPaintIconNameChanged: requestPaint()
+        Component.onCompleted: requestPaint()
 
         onPaint: {
             var ctx = getContext("2d")

@@ -57,6 +57,12 @@ During a desktop session, `UpdateChecker` checks shortly after startup and every
 
 Settings is registered as an internal app and opened by `DesktopScreen.openSettingsWindow()`. Its `SettingsWindow.qml` is a lightweight native window shell that loads the existing sections from `SettingsWindowContent.qml` through a `Loader`; section-content load errors are logged and leave the window available with an explanatory fallback. Both QML resources are embedded by `src/shell/shell.qrc`.
 
+### Desktop Control Bar
+
+`DesktopScreen.qml` loads `qml/desktop/ControlBar.qml` asynchronously as a QML component. The loader logs component errors and `DesktopScreen.restartControlBarModule()` unloads and recreates it. Destroying the desktop destroys the loaded component and its QML objects. The compact top-right bar has no timer or service process: it binds to the existing `BatteryMonitor`, `NotificationManager`, and `ShellController`, opens the existing Control Center / Settings / Notification Center routes, and creates no duplicate system backends. Launcher and running-window controls remain in `BottomControlBar.qml`.
+
+This provides component-level QML load/error handling only. `os-shell` currently hosts the desktop and Control Bar in one process; a QML `Loader` cannot contain a process crash or blocked GUI event loop. No separate Control Bar service/process boundary exists, and this implementation does not claim one.
+
 The Settings launch regression introduced in commit `309b98b` was a QML parse error in the Update section: a `lineHeight` property was left outside its `Text` element and an extra closing brace followed it. The previous `DesktopScreen.openSettingsWindow()` path silently ignored any component status other than `Ready`, which concealed the parse failure and created no window. The current source removes the malformed tail, reports component/create errors, and logs the App Menu click, internal launch routing, component resolution, and window visibility. This source-level correction must be rebuilt and installed on the target before it can be considered runtime-verified.
 
 ---

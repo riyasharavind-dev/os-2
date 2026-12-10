@@ -21,11 +21,10 @@ This document captures the UI and interaction design of Project OS components al
   - User avatar/monogram, password-only unlock via `--auth-fd`, and Switch User picker.
   - Bottom-left Notification button + privacy-aware drawer and Power button (Sleep, Restart, Shut Down with confirmation dialog).
 
-## 4. Desktop Environment & Unified Bottom Control Panel (`Implemented`)
+## 4. Desktop Environment & Control Bars (`Implemented` — visual/runtime verification pending)
 - **Desktop (`qml/desktop/DesktopScreen.qml`)**: Aspect-fitted configurable wallpaper (`WallpaperManager`), desktop icons (`File Manager`, `Settings`), context menu (`ContextMenu.qml`), and window host.
-- **Unified Bottom Control Panel (`qml/desktop/ControlBar.qml`)**: Edge-aligned bottom taskbar spanning the desktop width (`height: 44px`, zero bottom gap):
-  - **Left**: Launcher button (`appMenuOpen` toggle) + divider + running/minimized application icons with active indicators.
-  - **Right (Control Center)**: Wi-Fi, Settings/Controls, **Circular Battery Indicator** (ring arc + external percentage text from `BatteryMonitor`, handling charging/discharging/full/unavailable), Notification Center bell, and Date/Time. Search has been removed from the Control Center.
+- **Compact Status Control Bar (`qml/desktop/ControlBar.qml`)**: 320×49 px dark translucent strip at the top-right, matching the supplied reference's Controls icon, circular battery ring and percentage, notification bell, and short weekday/date/24-hour clock. Controls opens the existing Control Center, battery opens its existing Settings section, and the bell opens the existing Notification Center. It reads existing service state without adding a backend or polling timer.
+- **Launcher and Running Windows (`qml/desktop/BottomControlBar.qml`)**: The existing launcher and application-window controls remain in a separate bottom-centered bar. `DesktopScreen.qml` loads the status bar through a `Loader`, reports QML load failures, and exposes `restartControlBarModule()` for in-process recovery. Both bars remain in the `os-shell` process; the component boundary does not isolate process crashes or a blocked shell event loop.
 
 ## 5. Full-Screen Launcher & Universal Search (`Implemented` / `Partially Implemented`)
 - **Launcher (`qml/desktop/AppMenu.qml`)**: Full-screen translucent overlay driven dynamically by `AppRegistry` (`.desktop` discovery). Hides the Launcher icon while open, and includes User/Power controls.
