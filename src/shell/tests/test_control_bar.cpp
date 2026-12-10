@@ -34,17 +34,29 @@ static bool waitForReady(QObject* loader) {
     return loader->property("status").toInt() == 1;
 }
 
-static QObject* waitForChild(QObject* parent, const QString& objectName) {
+static QQuickItem* findVisualItem(QQuickItem* parent, const QString& objectName) {
+    for (QQuickItem* child : parent->childItems()) {
+        if (child->objectName() == objectName) {
+            return child;
+        }
+        if (QQuickItem* descendant = findVisualItem(child, objectName)) {
+            return descendant;
+        }
+    }
+    return nullptr;
+}
+
+static QQuickItem* waitForVisualItem(QQuickItem* parent, const QString& objectName) {
     QElapsedTimer timer;
     timer.start();
     while (timer.elapsed() < 3000) {
         QCoreApplication::processEvents();
-        if (QObject* child = parent->findChild<QObject*>(objectName)) {
+        if (QQuickItem* child = findVisualItem(parent, objectName)) {
             return child;
         }
         QThread::msleep(5);
     }
-    return parent->findChild<QObject*>(objectName);
+    return findVisualItem(parent, objectName);
 }
 
 int main(int argc, char** argv) {
@@ -124,10 +136,16 @@ int main(int argc, char** argv) {
     QObject* applicationsSection = applicationsLoader->property("item").value<QObject*>();
     CHECK(applicationsSection != nullptr);
     CHECK(applicationsSection->property("runningWindows").toList().size() == 1);
-    QObject* applicationIcon =
-        waitForChild(applicationsSection, QStringLiteral("runningApplicationIcon"));
-    QObject* fallbackIcon =
-        waitForChild(applicationsSection, QStringLiteral("applicationFallbackIcon"));
+    QQuickItem* applicationsSectionItem = qobject_cast<QQuickItem*>(applicationsSection);
+    CHECK(applicationsSectionItem != nullptr);
+    QQuickItem* applicationDelegate =
+        waitForVisualItem(applicationsSectionItem, QStringLiteral("runningApplicationItem"));
+    CHECK(applicationDelegate != nullptr);
+    CHECK(applicationDelegate->property("focused").toBool());
+    QQuickItem* applicationIcon =
+        findVisualItem(applicationDelegate, QStringLiteral("runningApplicationIcon"));
+    QQuickItem* fallbackIcon =
+        findVisualItem(applicationDelegate, QStringLiteral("applicationFallbackIcon"));
     CHECK(applicationIcon != nullptr);
     CHECK(fallbackIcon != nullptr);
     CHECK(applicationIcon->property("visible").toBool() == false);
@@ -136,8 +154,8 @@ int main(int argc, char** argv) {
         QStringLiteral("qrc:/assets/phosphor/regular/dark/question-mark.svg");
     CHECK(fallbackIcon->property("sourceUrl").toUrl().toString() == applicationFallbackPath);
     CHECK(QFile::exists(QStringLiteral(":/assets/phosphor/regular/dark/question-mark.svg")));
-    QObject* fallbackGlyph =
-        fallbackIcon->findChild<QObject*>(QStringLiteral("phosphorGlyphImage"));
+    QQuickItem* fallbackGlyph =
+        findVisualItem(fallbackIcon, QStringLiteral("phosphorGlyphImage"));
     CHECK(fallbackGlyph != nullptr);
     CHECK(waitForReady(fallbackGlyph));
 
