@@ -239,7 +239,9 @@ void ControlCenterController::probeConnectivity() {
         wifiConnected_ = wifiService_->connected();
         wifiSsid_ = wifiService_->connectedSsid();
         wifiNetworks_ = wifiService_->networks();
-        hotspotAvailable_ = wifiAvailable_;
+        // WifiService does not report whether an active connection is an AP.
+        // Do not expose a toggle whose active state cannot be verified.
+        hotspotAvailable_ = false;
     } else if (probeExternalTools_ && hasExecutable(QStringLiteral("nmcli"))) {
         const auto devRes = runCommand(QStringLiteral("nmcli"),
                                        {QStringLiteral("-t"), QStringLiteral("-f"),
@@ -250,7 +252,6 @@ void ControlCenterController::probeConnectivity() {
                 const QStringList cols = line.split(':');
                 if (cols.size() >= 4 && cols[1] == QStringLiteral("wifi")) {
                     wifiAvailable_ = true;
-                    hotspotAvailable_ = true;
                     if (cols[2] == QStringLiteral("connected")) {
                         wifiConnected_ = true;
                         wifiSsid_ = cols[3];
@@ -280,9 +281,6 @@ void ControlCenterController::probeConnectivity() {
                         } else if (vpnName_.isEmpty()) {
                             vpnName_ = cols[0];
                         }
-                    }
-                    if (cols[0] == QStringLiteral("Hotspot") && cols[2] == QStringLiteral("activated")) {
-                        hotspotActive_ = true;
                     }
                 }
             }
@@ -451,15 +449,7 @@ void ControlCenterController::probePowerAndPrivacy() {
             powerModeAvailable_ = true;
             powerMode_ = res.stdoutText;
         }
-    } else {
-        const QString profPath = sysfsRoot_ + QStringLiteral("/firmware/acpi/platform_profile");
-        const QString prof = readTextFile(profPath);
-        if (!prof.isEmpty()) {
-            powerModeAvailable_ = true;
-            powerMode_ = prof;
-        }
     }
-
     cameraAvailable_ = false;
     const QDir devDir(QStringLiteral("/dev"));
     if (devDir.exists()) {
@@ -495,7 +485,7 @@ void ControlCenterController::setWifiService(WifiService* wifiService) {
             wifiConnected_ = wifiService_->connected();
             wifiSsid_ = wifiService_->connectedSsid();
             wifiNetworks_ = wifiService_->networks();
-            hotspotAvailable_ = wifiAvailable_;
+            hotspotAvailable_ = false;
             emit stateChanged();
         });
     }
@@ -759,12 +749,24 @@ void ControlCenterController::setNightLight(bool enabled) {
         setFeedback(QStringLiteral("Night Light unavailable: install gammastep, redshift, or sct."));
         return;
     }
+    CommandResult result;
     if (hasExecutable(QStringLiteral("sct"))) {
-        runCommand(QStringLiteral("sct"), {enabled ? QStringLiteral("4000") : QStringLiteral("6500")});
+        result = runCommand(QStringLiteral("sct"), {enabled ? QStringLiteral("4000") : QStringLiteral("6500")});
     } else if (hasExecutable(QStringLiteral("redshift"))) {
-        runCommand(QStringLiteral("redshift"),
-                   enabled ? QStringList{QStringLiteral("-O"), QStringLiteral("4000")}
-                           : QStringList{QStringLiteral("-x")});
+        result = runCommand(QStringLiteral("redshift"),
+                            enabled ? QStringList{QStringLiteral("-O"), QStringLiteral("4000")}
+                                    : QStringList{QStringLiteral("-x")});
+    } else if (hasExecutable(QStringLiteral("gammastep"))) {
+        result = runCommand(QStringLiteral("gammastep"),
+                            enabled ? QStringList{QStringLiteral("-O"), QStringLiteral("4000")}
+                                    : QStringList{QStringLiteral("-x")});
+    } else {
+        setFeedback(QStringLiteral("Night Light unavailable: install gammastep, redshift, or sct."));
+        return;
+    }
+    if (!result.started || result.exitCode != 0) {
+        setFeedback(QStringLiteral("Night Light action failed: %1").arg(result.stderrText));
+        return;
     }
     nightLight_ = enabled;
     clearFeedback();
@@ -887,7 +889,7 @@ void ControlCenterController::setPowerMode(const QString& mode) {
         return;
     }
     if (!powerModeAvailable_) {
-        setFeedback(QStringLiteral("Power Mode unavailable: install power-profiles-daemon or ACPI platform_profile."));
+        setFeedback(QStringLiteral("Power Mode unavailable: install power-profiles-daemon."));
         return;
     }
     if (hasExecutable(QStringLiteral("powerprofilesctl"))) {

@@ -238,6 +238,24 @@ target_link_libraries(os-control-bar-test
 
 add_test(NAME control_bar_test COMMAND os-control-bar-test)
 
+add_executable(os-control-center-ui-test
+    tests/test_control_center_ui.cpp
+    shell.qrc
+)
+
+target_link_libraries(os-control-center-ui-test
+    PRIVATE
+        Qt6::Core
+        Qt6::Gui
+        Qt6::Qml
+        Qt6::Quick
+)
+
+add_test(NAME control_center_ui_test COMMAND os-control-center-ui-test)
+set_tests_properties(control_center_ui_test PROPERTIES
+    ENVIRONMENT "QT_QPA_PLATFORM=offscreen"
+)
+
 add_executable(os-lockscreen-settings-test
     tests/test_lockscreen_settings.cpp
     DepthEffectService.cpp

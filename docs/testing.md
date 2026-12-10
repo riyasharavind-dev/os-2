@@ -19,6 +19,7 @@ Project OS combines automated C++ unit tests (`CTest`) with structured manual ve
 | `battery_monitor_test` | `src/shell/tests/test_battery_monitor.cpp` | Charging/discharging/full/unavailable sysfs states and `chargingStarted`/`chargingStopped` edge triggers | `Needs Verification` (run `ctest` on VM) |
 | `browser_and_index_test` | `src/shell/tests/test_browser_and_index.cpp` | `AddressResolver` (URL/IPv4/localhost/domain/path vs Google/DuckDuckGo/Bing search), single-physical-file categorization, `.part`/`.crdownload` exclusion, File Manager sync, `download.bin` guard, privacy/pause/history | `Needs Verification` (run `ctest` on CI / VM) |
 | `control_center_test` | `src/shell/tests/test_control_center.cpp` | Sysfs backlight/ethernet/sensor probing, unsupported hardware feedback, DND/NotificationManager integration, Dark Mode & Quick Actions layout persistence | `Needs Verification` (run `ctest` on CI / VM) |
+| `control_center_ui_test` | `src/shell/tests/test_control_center_ui.cpp` | Offscreen panel/module creation, dimensions, 12 grid slots, missing Wi-Fi adapter state, semantic Phosphor mapping, Theme invalid-mode fallback, and independent slider failure fallback | `Needs Verification` (run `ctest` on VM) |
 | `control_bar_test` | `src/shell/tests/test_control_bar.cpp` | Loads the unified bar in an offscreen `QQuickWindow` scene, traverses Repeater delegates through `QQuickItem` visual children, and verifies the registered Phosphor fallback SVG reaches `Ready` | `Needs Verification` (run `ctest` on VM) |
 | `photos_test` | `src/photos/tests/test_photos.cpp` | `PhotoDecoder` format detection & corrupt-file safety, `PhotoIndexService` recursive discovery/exclusions/empty/missing/permission-denied handling/albums/favourites, `PhotosController` viewer/file ops/wallpaper signal, and `PhotosWindow.qml` QML instantiation; CTest sets `QT_QPA_PLATFORM=offscreen` for this target only | `Needs Verification` (run `ctest` on CI / VM) |
 | `audio_test` | `src/audio/tests/test_audio.cpp` | ALSA `/proc/asound/cards` hardware detection (including VirtualBox ICH AC97), unavailable audio server error handling, Browser media session detection & stale state cleanup | `Needs Verification` (run `ctest` on CI / VM) |
@@ -58,6 +59,7 @@ For the Unified Bottom Bar, compare its right-side Status section with the suppl
 - **Previously Observed Issue (Resolved in Commit `1d3a3e0`)**: Running `systemctl restart os-shell` failed because the service unit is `os-session.service`.
 - **`system_monitor_test` (`src/apps/system-monitor/tests/test_system_monitor.cpp`)**: Verifies `/proc/{stat,meminfo,loadavg,diskstats,net/dev}` and `/etc/os-release` parsing, `/proc/<pid>/stat` parsing (including parentheses/spaces), protected-PID termination guards, `ResourceHistoryManager` bounded ring-buffer and pause behaviour, `ServiceStartupMonitor` unit-name validation and output parsing, `SystemAuditEngine` diagnostics, cancellation, JSON/TXT/HTML export, deletion, and `SystemMonitorController` + `SystemMonitorWindow.qml` instantiation and timer lifecycle.
 - **`control_center_test` (`src/shell/tests/test_control_center.cpp`)**: Verifies `ControlCenterController` persistence, quick actions, and `WifiService` escaped `nmcli` parsing, SSID validation, deduplication, and shared `WifiService` ↔ `ControlCenterController` state synchronization. (Note: VirtualBox VMs without an attached wireless adapter report `hardwareAvailable = false` for Wi-Fi rather than simulating networks.)
+- **`control_center_ui_test` (`src/shell/tests/test_control_center_ui.cpp`)**: Loads the Control Center and its independent connectivity/media/slider modules under Qt's offscreen platform, checks the 279×454 layout and 12 grid slots, verifies the explicit no-Wi-Fi-adapter state and semantic icon mapping/resources, checks light/dark Theme fallback, and forces one slider load failure to confirm its local fallback appears while the other modules remain loaded. This verifies component-level QML fallback, not process-level isolation or physical hardware.
 - **`update_checker_test` & `scripts/test-update-pipeline.sh`**: Verifies `UpdateChecker` stage/reboot/failure/rollback/log-tail reporting, controlled API fixtures for update/current-version detection and fallback-start errors, duplicate notification suppression, and the Settings → Update notification action. The script also covers corrupted SHA-256 packages, wrong architecture, anti-downgrade enforcement, tampered Ed25519 signatures, simulated install rollback preserving `/home`, and bounded recovery attempts (`MAX_RECOVERY_ATTEMPTS=2`).
 - **`lockscreen_settings_test` (`src/shell/tests/test_lockscreen_settings.cpp`)**: Verifies the honest unavailable-depth fallback, settings snapshot cancellation without intermediate writes, and persistence/restoration of clock, Control Center, charging, and depth settings after Apply.
 
@@ -70,6 +72,16 @@ cmake -S . -B build
 cmake --build build --target os-lockscreen-settings-test
 ctest --test-dir build -R lockscreen_settings_test --output-on-failure
 ```
+
+### Control Center UI component test
+
+```sh
+cmake -S . -B build
+cmake --build build --target os-control-center-ui-test
+ctest --test-dir build -R control_center_ui_test --output-on-failure
+```
+
+The test sets `QT_QPA_PLATFORM=offscreen` specifically for the CTest target. It does not change the platform used by `os-shell` and does not verify a physical Wi-Fi adapter, real Bluetooth/audio devices, brightness hardware, or visual appearance on the target desktop.
 
 Also manually verify the existing Settings → Lock Screen page: select a wallpaper and confirm its preview updates; Apply, Cancel, and navigate away with unapplied changes; exercise clock style, position, font, size, date/time formats and reload the shell; check that unsupported Depth Effect reports unavailable; toggle Control Center visibility separately from its locked-access permission; check battery state with and without available telemetry; hide notification previews and sensitive content; then lock and unlock using the normal password/PAM path. These UI, hardware, and reboot-persistence checks require a running target and are not covered by the unit test.
 

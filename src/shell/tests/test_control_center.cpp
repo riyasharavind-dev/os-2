@@ -76,6 +76,7 @@ int main(int argc, char** argv) {
 
     const QString cfgPath = tempDir.path() + QStringLiteral("/control-center.conf");
     const QString sysRoot = tempDir.path() + QStringLiteral("/sys");
+    writeFile(sysRoot + QStringLiteral("/firmware/acpi/platform_profile"), QStringLiteral("balanced\n"));
 
     BatteryMonitor battery;
     battery.setSysfsRootForTesting(tempDir.path() + QStringLiteral("/power_supply"));
@@ -95,6 +96,7 @@ int main(int argc, char** argv) {
         CHECK(!cc.brightnessAvailable());
         CHECK(!cc.audioAvailable());
         CHECK(!cc.nightLightAvailable());
+        CHECK(!cc.powerModeAvailable()); // A readable sysfs profile is not writable by this user.
         CHECK(!cc.autoRotateAvailable());
         CHECK(!cc.recordingAvailable());
 
@@ -307,6 +309,9 @@ int main(int argc, char** argv) {
         CHECK(ccShared.wifiConnected());
         CHECK(ccShared.wifiSsid() == QStringLiteral("Nanba"));
         CHECK(ccShared.wifiNetworks().size() == 3);
+        CHECK(!ccShared.hotspotAvailable()); // Wi-Fi presence does not prove a verified AP state.
+        ccShared.setHotspotActive(true);
+        CHECK(!ccShared.lastFeedback().isEmpty());
         CHECK(wifi.statusText() == QStringLiteral("Connected to Nanba"));
 
         snap.connected = false;

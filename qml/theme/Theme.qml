@@ -21,7 +21,14 @@ QtObject {
         indicatorTrack: "#88f8fafc",
         border: "#33ffffff",
         disabled: "#64748b",
-        error: "#f87171"
+        error: "#f87171",
+        controlCenterPanel: "#80000000",
+        controlCenterCard: "#a6000000",
+        controlCenterTile: "#9c000000",
+        controlCenterTileHover: "#bdffffff",
+        controlCenterTileActive: "#334285f4",
+        controlCenterSliderTrack: "#d9ffffff",
+        controlCenterSliderFill: "#f8fafc"
     })
     readonly property var lightColors: ({
         background: "#f8fafc",
@@ -35,7 +42,14 @@ QtObject {
         indicatorTrack: "#880f172a",
         border: "#330f172a",
         disabled: "#94a3b8",
-        error: "#b91c1c"
+        error: "#b91c1c",
+        controlCenterPanel: "#e6f8fafc",
+        controlCenterCard: "#d9ffffff",
+        controlCenterTile: "#dbe3ee",
+        controlCenterTileHover: "#cbd5e1",
+        controlCenterTileActive: "#bfdbfe",
+        controlCenterSliderTrack: "#b80f172a",
+        controlCenterSliderFill: "#0f172a"
     })
     readonly property var colors: mode === "light" ? lightColors : darkColors
 
@@ -57,11 +71,44 @@ QtObject {
         iconMedium: 20,
         controlSize: 28,
         cornerSmall: 6,
-        borderWidth: 1
+        controlCenterWidth: 279,
+        controlCenterHeight: 454,
+        controlCenterPanelRadius: 12,
+        controlCenterCardRadius: 12,
+        controlCenterTileSize: 50,
+        controlCenterTileRadius: 8,
+        borderWidth: 1,
+        controlCenterRightMargin: 9,
+        controlCenterBottomMargin: 59,
+        controlCenterCardX: 14,
+        controlCenterCardY: 12,
+        controlCenterCardWidth: 117,
+        controlCenterCardHeight: 100,
+        controlCenterCardGap: 17,
+        controlCenterGridX: 19,
+        controlCenterGridY: 126,
+        controlCenterGridColumnGap: 17,
+        controlCenterGridRowGap: 14,
+        controlCenterStatusX: 19,
+        controlCenterStatusY: 306,
+        controlCenterStatusWidth: 251,
+        controlCenterStatusHeight: 20,
+        controlCenterSliderX: 20,
+        controlCenterSliderWidth: 250,
+        controlCenterSliderHeight: 22,
+        controlCenterBrightnessY: 332,
+        controlCenterVolumeY: 365,
+        controlCenterFooterRightMargin: 8,
+        controlCenterFooterBottomMargin: 6,
+        controlCenterFallbackHeight: 96,
+        controlCenterConnectivityTileWidth: 50,
+        controlCenterConnectivityTileHeight: 44,
+        controlCenterConnectivityIconSize: 22
     })
     readonly property var effects: ({
         hoverDuration: 100,
         pressDuration: 70,
+        controlCenterTransitionDuration: 120,
         overlayOpacity: 0.90,
         shadowOpacity: 0.18
     })

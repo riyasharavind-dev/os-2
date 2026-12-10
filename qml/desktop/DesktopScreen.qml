@@ -619,12 +619,51 @@ Rectangle {
         target: typeof controlCenter !== "undefined" ? controlCenter : null
         function onDarkModeChanged() { Design.Theme.setMode(controlCenter.darkMode ? "dark" : "light") }
     }
-    // Right-edge Control Center (exact visual match to Notification Center)
-    ControlCenter {
-        id: controlCenterPanel
+    // Load the Control Center only while open. A QML parse/creation error is
+    // contained here, with a local fallback, so DesktopScreen still renders.
+    Loader {
+        id: controlCenterModule
+        objectName: "controlCenterModule"
         z: 955
-        open: desktopRoot.controlCenterOpen
-        onCloseRequested: desktopRoot.controlCenterOpen = false
+        anchors.fill: parent
+        active: desktopRoot.controlCenterOpen
+        asynchronous: true
+        source: "ControlCenter.qml"
+        onLoaded: item.open = true
+        onStatusChanged: {
+            if (status === Loader.Error) {
+                console.warn("Control Center module failed to load")
+            }
+        }
+    }
+    Connections {
+        target: controlCenterModule.item
+        function onCloseRequested() { desktopRoot.controlCenterOpen = false }
+    }
+    Rectangle {
+        objectName: "controlCenterModuleFallback"
+        z: 955
+        width: Design.Theme.dimensions.controlCenterWidth
+        height: Design.Theme.dimensions.controlCenterFallbackHeight
+        anchors.right: parent.right
+        anchors.bottom: parent.bottom
+        anchors.rightMargin: Design.Theme.dimensions.controlCenterRightMargin
+        anchors.bottomMargin: Design.Theme.dimensions.controlCenterBottomMargin
+        radius: Design.Theme.dimensions.controlCenterPanelRadius
+        color: Design.Theme.colors.surface
+        border.width: Design.Theme.dimensions.borderWidth
+        border.color: Design.Theme.colors.border
+        visible: desktopRoot.controlCenterOpen && controlCenterModule.status === Loader.Error
+        Text {
+            anchors.fill: parent
+            anchors.margins: Design.Theme.spacing.large
+            text: "Control Center is temporarily unavailable. Close it and try again."
+            color: Design.Theme.colors.textPrimary
+            wrapMode: Text.WordWrap
+            verticalAlignment: Text.AlignVCenter
+            font.family: Design.Theme.typography.family
+            font.pixelSize: Design.Theme.typography.body
+        }
     }
 
     Connections {
