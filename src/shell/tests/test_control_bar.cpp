@@ -1,26 +1,41 @@
 #include <QCoreApplication>
+#include <QElapsedTimer>
 #include <QGuiApplication>
 #include <QQmlComponent>
 #include <QQmlContext>
 #include <QQmlEngine>
+#include <QThread>
 #include <QVariantMap>
 
 #include <cstdlib>
 #include <iostream>
 
-#define CHECK(condition)                                                                            \
-    do {                                                                                            \
-        if (!(condition)) {                                                                         \
-            std::cerr << "CHECK failed at line " << __LINE__ << ": " #condition << "\n";          \
-            return EXIT_FAILURE;                                                                    \
-        }                                                                                           \
+#define CHECK(condition)                                                                          \
+    do {                                                                                          \
+        if (!(condition)) {                                                                       \
+            std::cerr << "CHECK failed at line " << __LINE__ << ": " #condition "\n";           \
+            return EXIT_FAILURE;                                                                  \
+        }                                                                                         \
     } while (false)
+
+static bool waitForReady(QObject* loader) {
+    QElapsedTimer timer;
+    timer.start();
+    while (timer.elapsed() < 3000) {
+        QCoreApplication::processEvents();
+        if (loader->property("status").toInt() == 1) {
+            return true; // QQuickLoader::Ready
+        }
+        QThread::msleep(5);
+    }
+    return loader->property("status").toInt() == 1;
+}
 
 int main(int argc, char** argv) {
     qputenv("QT_QPA_PLATFORM", "offscreen");
     QGuiApplication app(argc, argv);
-
     QQmlEngine engine;
+
     engine.rootContext()->setContextProperty(
         QStringLiteral("shellController"),
         QVariantMap{{QStringLiteral("clockWeekdayText"), QStringLiteral("Monday")},
@@ -29,11 +44,9 @@ int main(int argc, char** argv) {
     engine.rootContext()->setContextProperty(
         QStringLiteral("batteryMonitor"),
         QVariantMap{{QStringLiteral("available"), true},
-                    {QStringLiteral("percentage"), 100},
-                    {QStringLiteral("charging"), false},
-                    {QStringLiteral("full"), true}});
+                    {QStringLiteral("percentage"), 100}});
 
-    QQmlComponent component(&engine, QUrl(QStringLiteral("qrc:/qml/desktop/ControlBar.qml")));
+    QQmlComponent component(&engine, QUrl(QStringLiteral("qrc:/qml/desktop/BottomControlBar.qml")));
     if (component.status() != QQmlComponent::Ready) {
         std::cerr << component.errorString().toStdString() << "\n";
         return EXIT_FAILURE;
@@ -41,27 +54,99 @@ int main(int argc, char** argv) {
 
     QObject* bar = component.create();
     CHECK(bar != nullptr);
-    CHECK(bar->objectName() == QStringLiteral("controlBarRoot"));
-    CHECK(bar->property("width").toInt() == 320);
+    CHECK(bar->objectName() == QStringLiteral("unifiedBottomBar"));
     CHECK(bar->property("height").toInt() == 49);
 
-    QObject* clock = bar->findChild<QObject*>(QStringLiteral("controlBarClock"));
-    QObject* batteryPercentage = bar->findChild<QObject*>(QStringLiteral("controlBarBatteryPercentage"));
-    QObject* controls = bar->findChild<QObject*>(QStringLiteral("controlBarControls"));
-    QObject* notifications = bar->findChild<QObject*>(QStringLiteral("controlBarNotifications"));
-    CHECK(clock != nullptr);
-    CHECK(clock->property("text").toString() == QStringLiteral("Mon Jun 10 9:41"));
-    CHECK(batteryPercentage != nullptr);
-    CHECK(batteryPercentage->property("text").toString() == QStringLiteral("100%"));
-    CHECK(controls != nullptr);
-    CHECK(controls->property("iconName").toString() == QStringLiteral("controls"));
-    CHECK(notifications != nullptr);
-    CHECK(notifications->property("iconName").toString() == QStringLiteral("bell"));
-    bar->setProperty("hasUnreadNotifications", true);
-    CHECK(notifications->property("hasBadge").toBool());
+    QObject* launcherLoader = bar->findChild<QObject*>(QStringLiteral("launcherModule"));
+    QObject* applicationsLoader =
+        bar->findChild<QObject*>(QStringLiteral("runningApplicationsModule"));
+    QObject* statusLoader = bar->findChild<QObject*>(QStringLiteral("statusModule"));
+    CHECK(launcherLoader != nullptr);
+    CHECK(applicationsLoader != nullptr);
+    CHECK(statusLoader != nullptr);
+    CHECK(waitForReady(launcherLoader));
+    CHECK(waitForReady(applicationsLoader));
+    CHECK(waitForReady(statusLoader));
 
+    QObject* status = statusLoader->property("item").value<QObject*>();
+    CHECK(status != nullptr);
+    CHECK(status->objectName() == QStringLiteral("controlBarRoot"));
+    CHECK(status->property("clockLabel").toString() == QStringLiteral("Mon Jun 10 9:41"));
+
+    QObject* battery = status->findChild<QObject*>(QStringLiteral("controlBarBatteryPercentage"));
+    QObject* batteryRing = status->findChild<QObject*>(QStringLiteral("controlBarBatteryIndicator"));
+    QObject* controls = status->findChild<QObject*>(QStringLiteral("controlBarControlsIcon"));
+    QObject* notifications =
+        status->findChild<QObject*>(QStringLiteral("controlBarNotificationsIcon"));
+    CHECK(battery != nullptr);
+    CHECK(battery->property("text").toString() == QStringLiteral("100%"));
+    CHECK(batteryRing != nullptr);
+    CHECK(controls != nullptr);
+    CHECK(controls->property("name").toString() == QStringLiteral("controls"));
+    CHECK(controls->property("weight").toString() == QStringLiteral("regular"));
+    CHECK(notifications != nullptr);
+    CHECK(notifications->property("name").toString() == QStringLiteral("notifications"));
+
+    bar->setProperty("hasUnreadNotifications", true);
+    CHECK(notifications->property("weight").toString() == QStringLiteral("fill"));
+    bar->setProperty("controlsActive", true);
+    CHECK(controls->property("weight").toString() == QStringLiteral("fill"));
+
+    QVariantList windows{QVariantMap{{QStringLiteral("windowId"), 7},
+                                    {QStringLiteral("title"), QStringLiteral("Files")},
+                                    {QStringLiteral("active"), true},
+                                    {QStringLiteral("minimized"), false}}};
+    bar->setProperty("runningWindows", windows);
+    QObject* applicationsSection = applicationsLoader->property("item").value<QObject*>();
+    CHECK(applicationsSection != nullptr);
+    CHECK(applicationsSection->property("runningWindows").toList().size() == 1);
+
+    QQmlComponent probeComponent(&engine, QUrl(QStringLiteral("qrc:/qml/tests/DesignSystemProbe.qml")));
+    if (probeComponent.status() != QQmlComponent::Ready) {
+        std::cerr << probeComponent.errorString().toStdString() << "\n";
+        delete bar;
+        return EXIT_FAILURE;
+    }
+    QObject* probe = probeComponent.create();
+    CHECK(probe != nullptr);
+    CHECK(probe->property("currentMode").toString() == QStringLiteral("dark"));
+    CHECK(probe->property("unknownIcon").toUrl().toString().contains(
+        QStringLiteral("regular/dark/question-mark.svg")));
+    CHECK(QMetaObject::invokeMethod(
+        probe, "setMode", Q_ARG(QVariant, QVariant(QStringLiteral("light")))));
+    CHECK(probe->property("currentMode").toString() == QStringLiteral("light"));
+    CHECK(QMetaObject::invokeMethod(
+        probe, "setMode", Q_ARG(QVariant, QVariant(QStringLiteral("invalid")))));
+    CHECK(probe->property("currentMode").toString() == QStringLiteral("dark"));
+
+    QQmlEngine missingServicesEngine;
+    QQmlComponent missingServicesComponent(
+        &missingServicesEngine, QUrl(QStringLiteral("qrc:/qml/desktop/BottomControlBar.qml")));
+    if (missingServicesComponent.status() != QQmlComponent::Ready) {
+        std::cerr << missingServicesComponent.errorString().toStdString() << "\n";
+        delete probe;
+        delete bar;
+        return EXIT_FAILURE;
+    }
+    QObject* missingServicesBar = missingServicesComponent.create();
+    CHECK(missingServicesBar != nullptr);
+    QObject* missingServicesStatusLoader =
+        missingServicesBar->findChild<QObject*>(QStringLiteral("statusModule"));
+    CHECK(missingServicesStatusLoader != nullptr);
+    CHECK(waitForReady(missingServicesStatusLoader));
+    QObject* missingServicesStatus =
+        missingServicesStatusLoader->property("item").value<QObject*>();
+    CHECK(missingServicesStatus != nullptr);
+    QObject* unavailableBattery =
+        missingServicesStatus->findChild<QObject*>(QStringLiteral("controlBarBatteryPercentage"));
+    CHECK(unavailableBattery != nullptr);
+    CHECK(unavailableBattery->property("text").toString() == QStringLiteral("AC"));
+    CHECK(missingServicesStatus->property("clockLabel").toString().isEmpty());
+
+    delete missingServicesBar;
+    delete probe;
     delete bar;
     QCoreApplication::processEvents();
-    std::cout << "control_bar_test: all assertions passed\n";
+    std::cout << "control_bar_test: unified bar, sections, theme, registry, and fallback checks passed\n";
     return EXIT_SUCCESS;
 }

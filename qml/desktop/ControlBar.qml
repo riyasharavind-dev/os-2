@@ -1,37 +1,32 @@
 import QtQuick
+import "../theme" as Design
+import "../components"
 
-/**
- * @brief Compact desktop status bar matching the supplied OS Control Bar reference.
- *
- * Launching and running-window controls remain in BottomControlBar.qml.
- */
-Rectangle {
-    id: panelRoot
+Item {
+    id: root
     objectName: "controlBarRoot"
 
+    implicitWidth: 320
+    implicitHeight: Design.Theme.dimensions.bottomBarHeight
     property bool hasUnreadNotifications: false
+    property bool controlsActive: false
+
     readonly property string clockLabel: {
-        if (typeof shellController === "undefined") {
+        if (typeof shellController === "undefined" || !shellController.clockDateText
+                || !shellController.clockWeekdayText || !shellController.clockTime24Text) {
             return ""
         }
-        var dateParts = shellController.clockDateText.split(" ")
-        return shellController.clockWeekdayText.substring(0, 3) + " " +
-               dateParts[0].substring(0, 3) + " " + dateParts.slice(1).join(" ") + " " +
-               shellController.clockTime24Text
+        var parts = shellController.clockDateText.split(" ")
+        return shellController.clockWeekdayText.substring(0, 3) + " "
+                + (parts.length ? parts[0].substring(0, 3) : "") + " "
+                + parts.slice(1).join(" ") + " " + shellController.clockTime24Text
     }
 
     signal controlsClicked()
     signal batteryClicked()
     signal bellClicked()
 
-    width: 320
-    height: 49
-    radius: 0
-    color: "#E6080808"
-
-    // Compact status/control row
     Row {
-        id: rightRow
         anchors.left: parent.left
         anchors.leftMargin: 42
         anchors.right: parent.right
@@ -39,112 +34,158 @@ Rectangle {
         anchors.verticalCenter: parent.verticalCenter
         spacing: 7
 
-        ControlBarIcon {
+        Item {
             objectName: "controlBarControls"
             width: 24
-            height: 24
-            anchors.verticalCenter: parent.verticalCenter
-            iconName: "controls"
-            iconColor: "#F8FAFC"
-            hoverColor: "#26FFFFFF"
-            onClicked: panelRoot.controlsClicked()
+            height: 28
+
+            Rectangle {
+                anchors.fill: parent
+                radius: 6
+                color: controlsMouse.containsMouse || root.controlsActive
+                       ? Design.Theme.colors.surfaceHover : "transparent"
+            }
+
+            PhosphorIcon {
+                objectName: "controlBarControlsIcon"
+                anchors.centerIn: parent
+                name: "controls"
+                weight: root.controlsActive ? "fill" : "regular"
+                iconSize: 18
+            }
+
+            MouseArea {
+                id: controlsMouse
+                anchors.fill: parent
+                hoverEnabled: true
+                cursorShape: Qt.PointingHandCursor
+                onClicked: root.controlsClicked()
+            }
         }
 
-        // Circular Battery Indicator + External Percentage
-        Rectangle {
-            width: batteryRowInner.implicitWidth
+        Item {
+            objectName: "controlBarBattery"
+            width: batteryRow.implicitWidth
             height: 26
-            radius: 0
-            anchors.verticalCenter: parent.verticalCenter
-            color: "transparent"
 
             Row {
-                id: batteryRowInner
+                id: batteryRow
                 anchors.centerIn: parent
                 spacing: 7
 
                 Canvas {
                     id: batteryRing
+                    objectName: "controlBarBatteryIndicator"
                     width: 16
                     height: 16
                     anchors.verticalCenter: parent.verticalCenter
                     antialiasing: true
 
-                    readonly property bool avail: typeof batteryMonitor !== "undefined" && batteryMonitor.available
-                    readonly property int pct: avail ? batteryMonitor.percentage : 0
+                    readonly property bool available:
+                        typeof batteryMonitor !== "undefined" && batteryMonitor.available
+                    readonly property int percentage: available ? batteryMonitor.percentage : 0
 
-                    onAvailChanged: requestPaint()
-                    onPctChanged: requestPaint()
+                    onAvailableChanged: requestPaint()
+                    onPercentageChanged: requestPaint()
                     Component.onCompleted: requestPaint()
 
                     onPaint: {
                         var ctx = getContext("2d")
                         ctx.reset()
-                        var cx = 8
-                        var cy = 8
-                        var r = 6
-
-                        ctx.strokeStyle = "#88F8FAFC"
+                        ctx.strokeStyle = Design.Theme.colors.indicatorTrack
                         ctx.lineWidth = 2.1
                         ctx.lineCap = "round"
                         ctx.beginPath()
-                        ctx.arc(cx, cy, r, 0, Math.PI * 2, false)
+                        ctx.arc(8, 8, 6, 0, Math.PI * 2, false)
                         ctx.stroke()
 
-                        if (avail && pct > 0) {
-                            ctx.strokeStyle = "#F8FAFC"
+                        if (available && percentage > 0) {
+                            ctx.strokeStyle = Design.Theme.colors.textPrimary
                             ctx.beginPath()
-                            var start = -Math.PI / 2
-                            var end = start + (Math.PI * 2 * (pct / 100.0))
-                            ctx.arc(cx, cy, r, start, end, false)
+                            ctx.arc(8, 8, 6, -Math.PI / 2,
+                                    -Math.PI / 2 + Math.PI * 2 * Math.min(percentage, 100) / 100,
+                                    false)
                             ctx.stroke()
-
                         }
+                    }
+                }
+
+                Connections {
+                    target: Design.Theme
+                    function onModeChanged() {
+                        batteryRing.requestPaint()
                     }
                 }
 
                 Text {
                     objectName: "controlBarBatteryPercentage"
                     anchors.verticalCenter: parent.verticalCenter
-                    text: (typeof batteryMonitor !== "undefined" && batteryMonitor.available)
-                          ? (batteryMonitor.percentage + "%")
-                          : "AC"
-                    color: "#F8FAFC"
+                    text: typeof batteryMonitor !== "undefined" && batteryMonitor.available
+                          ? batteryMonitor.percentage + "%" : "AC"
+                    color: Design.Theme.colors.textPrimary
+                    font.family: Design.Theme.typography.family
                     font.pixelSize: 12
-                    font.weight: Font.DemiBold
+                    font.weight: Design.Theme.typography.semibold
                 }
             }
 
             MouseArea {
-                id: batMouse
                 anchors.fill: parent
                 hoverEnabled: true
                 cursorShape: Qt.PointingHandCursor
-                onClicked: panelRoot.batteryClicked()
+                onClicked: root.batteryClicked()
             }
         }
 
-        ControlBarIcon {
+        Item {
             objectName: "controlBarNotifications"
             width: 24
-            height: 24
-            anchors.verticalCenter: parent.verticalCenter
-            iconName: "bell"
-            iconColor: "#F8FAFC"
-            hoverColor: "#26FFFFFF"
-            hasBadge: panelRoot.hasUnreadNotifications
-            onClicked: panelRoot.bellClicked()
+            height: 28
+
+            Rectangle {
+                anchors.fill: parent
+                radius: 6
+                color: notificationMouse.containsMouse
+                       ? Design.Theme.colors.surfaceHover : "transparent"
+            }
+
+            PhosphorIcon {
+                objectName: "controlBarNotificationsIcon"
+                anchors.centerIn: parent
+                name: "notifications"
+                weight: root.hasUnreadNotifications ? "fill" : "regular"
+                iconSize: 18
+            }
+
+            Rectangle {
+                visible: root.hasUnreadNotifications
+                width: 6
+                height: 6
+                radius: 3
+                color: Design.Theme.colors.accent
+                anchors.top: parent.top
+                anchors.right: parent.right
+                anchors.topMargin: 3
+                anchors.rightMargin: 3
+            }
+
+            MouseArea {
+                id: notificationMouse
+                anchors.fill: parent
+                hoverEnabled: true
+                cursorShape: Qt.PointingHandCursor
+                onClicked: root.bellClicked()
+            }
         }
 
         Text {
-            id: dateTimeText
             objectName: "controlBarClock"
             anchors.verticalCenter: parent.verticalCenter
-            leftPadding: 0
-            text: panelRoot.clockLabel
-            color: "#F8FAFC"
+            text: root.clockLabel
+            color: Design.Theme.colors.textPrimary
+            font.family: Design.Theme.typography.family
             font.pixelSize: 16
-            font.weight: Font.Medium
+            font.weight: Design.Theme.typography.medium
         }
     }
 }

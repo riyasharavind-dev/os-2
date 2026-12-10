@@ -15,7 +15,7 @@ if [[ ! -x "${BUILD_DIR}/src/shell/os-shell" ]] || [[ ! -s "${BUILD_DIR}/src/she
     exit 1
 fi
 
-echo "[0/5] Ensuring NetworkManager is installed and enabled..."
+echo "[0/5] Ensuring networking and Qt SVG support are installed..."
 if ! command -v apt-get >/dev/null 2>&1 || ! command -v dpkg-query >/dev/null 2>&1; then
     echo "Error: NetworkManager provisioning requires apt-get and dpkg-query on Ubuntu/Debian." >&2
     exit 1
@@ -25,6 +25,11 @@ if ! dpkg-query -W -f='${Status}' network-manager 2>/dev/null | grep -q "install
     DEBIAN_FRONTEND=noninteractive apt-get install -y network-manager
 fi
 systemctl enable --now NetworkManager.service
+
+if ! dpkg-query -W -f='${Status}' libqt6svg6 2>/dev/null | grep -q "install ok installed"; then
+    DEBIAN_FRONTEND=noninteractive apt-get update
+    DEBIAN_FRONTEND=noninteractive apt-get install -y libqt6svg6
+fi
 
 echo "[1/5] Stopping active os-session.service (if running) and installing..."
 systemctl stop os-session.service 2>/dev/null || true

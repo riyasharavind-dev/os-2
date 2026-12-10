@@ -1,151 +1,196 @@
 import QtQuick
+import "../theme" as Design
 
-/**
- * @brief Bottom-center Control Bar containing the Launcher button and
- * dynamically managed running application icons.
- */
 Rectangle {
-    id: bottomBarRoot
+    id: root
+    objectName: "unifiedBottomBar"
 
     property var runningWindows: []
     property bool launcherActive: false
+    property bool controlsActive: false
+    property bool hasUnreadNotifications: false
+    readonly property int barHeight: Design.Theme.dimensions.bottomBarHeight
 
     signal launcherClicked()
     signal windowClicked(int windowId)
+    signal controlsClicked()
+    signal batteryClicked()
+    signal bellClicked()
 
-    height: 36
-    width: barRow.implicitWidth + 16
-    radius: 18
-
-    gradient: Gradient {
-        orientation: Gradient.Horizontal
-        GradientStop { position: 0.0; color: "#D9E8F6FF" }
-        GradientStop { position: 0.55; color: "#CCF2F7FC" }
-        GradientStop { position: 1.0; color: "#BFE0EFFC" }
+    function restartSection(name) {
+        var section = name === "launcher" ? launcherLoader
+                    : name === "applications" ? applicationsLoader
+                    : name === "status" ? statusLoader : null
+        if (!section) {
+            console.warn("Unknown bottom bar section:", name)
+            return
+        }
+        section.active = false
+        section.active = true
     }
 
-    border.width: 1
-    border.color: "#99FFFFFF"
+    implicitWidth: 1024
+    implicitHeight: barHeight
+    height: barHeight
+    color: Design.Theme.colors.barBackground
 
-    Row {
-        id: barRow
-        anchors.centerIn: parent
-        spacing: 6
+    Rectangle {
+        anchors.left: parent.left
+        anchors.right: parent.right
+        anchors.top: parent.top
+        height: 1
+        color: Design.Theme.colors.border
+    }
 
-        // Launcher button at far-left of Bottom Control Bar
-        Rectangle {
-            id: launcherItem
-            width: 28
-            height: 28
-            radius: 14
-            anchors.verticalCenter: parent.verticalCenter
-            color: bottomBarRoot.launcherActive
-                   ? "#280f172a"
-                   : (launcherMouse.containsMouse ? "#1A0f172a" : "transparent")
+    Loader {
+        id: launcherLoader
+        objectName: "launcherModule"
+        x: 12
+        width: 48
+        height: parent.height
+        anchors.verticalCenter: parent.verticalCenter
+        asynchronous: true
+        source: "qrc:/qml/desktop/LauncherSection.qml"
 
-            Grid {
-                anchors.centerIn: parent
-                columns: 3
-                spacing: 2.5
-
-                Repeater {
-                    model: 9
-                    Rectangle {
-                        width: 3
-                        height: 3
-                        radius: 1
-                        color: "#0f172a"
-                    }
-                }
-            }
-
-            MouseArea {
-                id: launcherMouse
-                anchors.fill: parent
-                hoverEnabled: true
-                cursorShape: Qt.PointingHandCursor
-                onClicked: bottomBarRoot.launcherClicked()
+        onStatusChanged: {
+            if (status === Loader.Error) {
+                console.error("Launcher section failed:", source)
             }
         }
+    }
 
-        // Divider between Launcher and running applications
-        Rectangle {
-            visible: bottomBarRoot.runningWindows && bottomBarRoot.runningWindows.length > 0
-            width: 1
-            height: 18
-            anchors.verticalCenter: parent.verticalCenter
-            color: "#260f172a"
-        }
+    Text {
+        visible: launcherLoader.status === Loader.Error
+        x: 12
+        width: 120
+        height: parent.height
+        verticalAlignment: Text.AlignVCenter
+        text: "Launcher unavailable"
+        color: Design.Theme.colors.error
+        font.pixelSize: Design.Theme.typography.small
+    }
 
-        // Dynamic running applications
-        Repeater {
-            model: bottomBarRoot.runningWindows
+    Loader {
+        id: applicationsLoader
+        objectName: "runningApplicationsModule"
+        anchors.horizontalCenter: parent.horizontalCenter
+        anchors.verticalCenter: parent.verticalCenter
+        width: item ? item.implicitWidth : 0
+        height: parent.height
+        asynchronous: true
+        source: "qrc:/qml/desktop/RunningApplicationsSection.qml"
 
-            Item {
-                width: 30
-                height: 30
-                anchors.verticalCenter: parent.verticalCenter
-
-                readonly property bool isFocused: Boolean(modelData.active) && !Boolean(modelData.minimized)
-
-                Rectangle {
-                    anchors.fill: parent
-                    radius: 8
-                    color: parent.isFocused
-                           ? "#220f172a"
-                           : (appMouse.containsMouse ? "#140f172a" : "transparent")
-                }
-
-                // Registered application icon
-                Image {
-                    width: 20
-                    height: 20
-                    anchors.centerIn: parent
-                    anchors.verticalCenterOffset: -1
-                    source: modelData.iconUrl ? modelData.iconUrl : ""
-                    fillMode: Image.PreserveAspectFit
-                    smooth: true
-                    visible: modelData.iconUrl && modelData.iconUrl.length > 0
-                }
-
-                // Fallback monogram if no icon file is registered
-                Rectangle {
-                    width: 20
-                    height: 20
-                    radius: 5
-                    anchors.centerIn: parent
-                    anchors.verticalCenterOffset: -1
-                    color: "#2B0f172a"
-                    visible: !modelData.iconUrl || modelData.iconUrl.length === 0
-
-                    Text {
-                        anchors.centerIn: parent
-                        text: modelData.title ? modelData.title.charAt(0).toUpperCase() : "A"
-                        color: "#0f172a"
-                        font.pixelSize: 11
-                        font.weight: Font.DemiBold
-                    }
-                }
-
-                // Active / running indicator dot
-                Rectangle {
-                    anchors.bottom: parent.bottom
-                    anchors.horizontalCenter: parent.horizontalCenter
-                    anchors.bottomMargin: 1
-                    width: parent.isFocused ? 10 : 4
-                    height: 3
-                    radius: 1.5
-                    color: parent.isFocused ? "#007aff" : "#64748b"
-                }
-
-                MouseArea {
-                    id: appMouse
-                    anchors.fill: parent
-                    hoverEnabled: true
-                    cursorShape: Qt.PointingHandCursor
-                    onClicked: bottomBarRoot.windowClicked(modelData.windowId)
-                }
+        onLoaded: item.runningWindows = root.runningWindows
+        onStatusChanged: {
+            if (status === Loader.Error) {
+                console.error("Running applications section failed:", source)
             }
+        }
+    }
+
+    Text {
+        visible: applicationsLoader.status === Loader.Error
+        anchors.horizontalCenter: parent.horizontalCenter
+        width: 150
+        height: parent.height
+        verticalAlignment: Text.AlignVCenter
+        horizontalAlignment: Text.AlignHCenter
+        text: "Running apps unavailable"
+        color: Design.Theme.colors.error
+        font.pixelSize: Design.Theme.typography.small
+    }
+
+    Loader {
+        id: statusLoader
+        objectName: "statusModule"
+        anchors.right: parent.right
+        anchors.verticalCenter: parent.verticalCenter
+        width: 320
+        height: parent.height
+        asynchronous: true
+        source: "qrc:/qml/desktop/ControlBar.qml"
+
+        onLoaded: {
+            item.hasUnreadNotifications = root.hasUnreadNotifications
+            item.controlsActive = root.controlsActive
+        }
+        onStatusChanged: {
+            if (status === Loader.Error) {
+                console.error("Status section failed:", source)
+            }
+        }
+    }
+
+    Text {
+        visible: statusLoader.status === Loader.Error
+        anchors.right: parent.right
+        anchors.rightMargin: Design.Theme.spacing.medium
+        width: 160
+        height: parent.height
+        verticalAlignment: Text.AlignVCenter
+        horizontalAlignment: Text.AlignRight
+        text: "System status unavailable"
+        color: Design.Theme.colors.error
+        font.pixelSize: Design.Theme.typography.small
+    }
+
+    Connections {
+        target: launcherLoader.item
+        ignoreUnknownSignals: true
+        function onClicked() {
+            root.launcherClicked()
+        }
+    }
+
+    Connections {
+        target: applicationsLoader.item
+        ignoreUnknownSignals: true
+        function onWindowClicked(windowId) {
+            root.windowClicked(windowId)
+        }
+    }
+
+    Connections {
+        target: statusLoader.item
+        ignoreUnknownSignals: true
+        function onControlsClicked() {
+            root.controlsClicked()
+        }
+        function onBatteryClicked() {
+            root.batteryClicked()
+        }
+        function onBellClicked() {
+            root.bellClicked()
+        }
+    }
+
+    onRunningWindowsChanged: {
+        if (applicationsLoader.item) {
+            applicationsLoader.item.runningWindows = runningWindows
+        }
+    }
+    onLauncherActiveChanged: {
+        if (launcherLoader.item) {
+            launcherLoader.item.active = launcherActive
+        }
+    }
+    onControlsActiveChanged: {
+        if (statusLoader.item) {
+            statusLoader.item.controlsActive = controlsActive
+        }
+    }
+    onHasUnreadNotificationsChanged: {
+        if (statusLoader.item) {
+            statusLoader.item.hasUnreadNotifications = hasUnreadNotifications
+        }
+    }
+
+    Component.onCompleted: {
+        if (launcherLoader.item) {
+            launcherLoader.item.active = launcherActive
+        }
+        if (applicationsLoader.item) {
+            applicationsLoader.item.runningWindows = runningWindows
         }
     }
 }

@@ -19,7 +19,7 @@ Project OS combines automated C++ unit tests (`CTest`) with structured manual ve
 | `battery_monitor_test` | `src/shell/tests/test_battery_monitor.cpp` | Charging/discharging/full/unavailable sysfs states and `chargingStarted`/`chargingStopped` edge triggers | `Needs Verification` (run `ctest` on VM) |
 | `browser_and_index_test` | `src/shell/tests/test_browser_and_index.cpp` | `AddressResolver` (URL/IPv4/localhost/domain/path vs Google/DuckDuckGo/Bing search), single-physical-file categorization, `.part`/`.crdownload` exclusion, File Manager sync, `download.bin` guard, privacy/pause/history | `Needs Verification` (run `ctest` on CI / VM) |
 | `control_center_test` | `src/shell/tests/test_control_center.cpp` | Sysfs backlight/ethernet/sensor probing, unsupported hardware feedback, DND/NotificationManager integration, Dark Mode & Quick Actions layout persistence | `Needs Verification` (run `ctest` on CI / VM) |
-| `control_bar_test` | `src/shell/tests/test_control_bar.cpp` | Loads embedded Control Bar QML and checks reference dimensions, clock formatting, battery percentage binding, and Controls/Notification icons | `Needs Verification` (run `ctest` on VM) |
+| `control_bar_test` | `src/shell/tests/test_control_bar.cpp` | Loads the unified bar and three independent sections; checks bindings, running-window handoff, Fill states, theme fallback, and unknown-icon fallback | `Needs Verification` (run `ctest` on VM) |
 | `photos_test` | `src/photos/tests/test_photos.cpp` | `PhotoDecoder` format detection & corrupt-file safety, `PhotoIndexService` recursive discovery/exclusions/empty/missing/permission-denied handling/albums/favourites, `PhotosController` viewer/file ops/wallpaper signal, and `PhotosWindow.qml` QML instantiation | `Needs Verification` (run `ctest` on CI / VM) |
 | `audio_test` | `src/audio/tests/test_audio.cpp` | ALSA `/proc/asound/cards` hardware detection (including VirtualBox ICH AC97), unavailable audio server error handling, Browser media session detection & stale state cleanup | `Needs Verification` (run `ctest` on CI / VM) |
 
@@ -28,7 +28,8 @@ Run command on Ubuntu VM:
 ctest --test-dir build --output-on-failure
 ```
 
-For the Control Bar, visually compare its top-right layout with the supplied 320×49 reference and exercise Controls, battery, and notification clicks. Confirm a missing or invalid QML component is logged without preventing the desktop from loading, then call `DesktopScreen.restartControlBarModule()` in an instrumented test to verify recreation. Loader recovery is in-process only; it does not recover from an `os-shell` process crash or blocked GUI event loop.
+The Status icons are SVG resources. On Ubuntu, scripts/install.sh installs libqt6svg6 so Qt Quick Image can decode them.
+For the Unified Bottom Bar, compare its right-side Status section with the supplied 320x49 crop. Confirm Launcher is bottom-left, actual running windows remain centered and clickable, and Status shows Controls, battery ring, battery percentage/AC, notifications, date/time. Exercise existing routes, selected/unread states, and failed-section recovery. Loader handling is in-process only. Theme tokens apply only to this bar; other screens are intentionally not migrated.
 
 ---
 

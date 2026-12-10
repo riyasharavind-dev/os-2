@@ -1,6 +1,8 @@
 import QtQuick
 import "../apps"
 
+import "../theme" as Design
+
 Rectangle {
     id: desktopRoot
     anchors.fill: parent
@@ -416,7 +418,7 @@ Rectangle {
         anchors.left: parent.left
         anchors.right: parent.right
         anchors.topMargin: 52
-        anchors.bottomMargin: bottomControlBar.height + 8
+        anchors.bottomMargin: bottomControlBar.height
         z: 5
     }
 
@@ -558,88 +560,53 @@ Rectangle {
         }
     }
 
-    // Compact system status/control module. Loader errors stay local to this component.
-    Loader {
-        id: controlBarModule
+    // Unified bar keeps Launcher, running windows, and Status in separate local QML modules.
+    BottomControlBar {
+        id: bottomControlBar
         z: 950
-        width: 320
-        height: 49
-        anchors.top: parent.top
+        anchors.left: parent.left
         anchors.right: parent.right
-        asynchronous: true
-        source: "qrc:/qml/desktop/ControlBar.qml"
-
-        onLoaded: item.hasUnreadNotifications = typeof notificationManager !== "undefined" && notificationManager.unreadCount > 0
-        onStatusChanged: {
-            if (status === Loader.Error) {
-                console.error("Control Bar module failed to load:", controlBarModule.source)
-            }
+        anchors.bottom: parent.bottom
+        launcherActive: desktopRoot.appMenuOpen
+        controlsActive: desktopRoot.controlCenterOpen
+        runningWindows: desktopRoot.runningWindows
+        hasUnreadNotifications: typeof notificationManager !== "undefined" && notificationManager.unreadCount > 0
+        onLauncherClicked: {
+            desktopRoot.contextMenuOpen = false
+            desktopRoot.notificationCenterOpen = false
+            desktopRoot.controlCenterOpen = false
+            if (!desktopRoot.appMenuOpen) appRegistry.refresh()
+            desktopRoot.appMenuOpen = !desktopRoot.appMenuOpen
         }
-    }
-
-    function restartControlBarModule() {
-        controlBarModule.active = false
-        controlBarModule.active = true
-    }
-
-    Connections {
-        target: controlBarModule.item
-        ignoreUnknownSignals: true
-        function onControlsClicked() {
+        onWindowClicked: function(windowId) { desktopRoot.toggleOrFocusWindow(windowId) }
+        onControlsClicked: {
             desktopRoot.contextMenuOpen = false
             desktopRoot.appMenuOpen = false
             desktopRoot.notificationCenterOpen = false
             desktopRoot.controlCenterOpen = !desktopRoot.controlCenterOpen
         }
-        function onBatteryClicked() {
-            desktopRoot.openSettingsWindow("battery")
-        }
-        function onBellClicked() {
+        onBatteryClicked: desktopRoot.openSettingsWindow("battery")
+        onBellClicked: {
             desktopRoot.contextMenuOpen = false
             desktopRoot.appMenuOpen = false
             desktopRoot.controlCenterOpen = false
             desktopRoot.notificationCenterOpen = !desktopRoot.notificationCenterOpen
         }
     }
-
     Connections {
         target: typeof notificationManager !== "undefined" ? notificationManager : null
         function onHistoryChanged() {
-            if (controlBarModule.item && typeof notificationManager !== "undefined") {
-                controlBarModule.item.hasUnreadNotifications = notificationManager.unreadCount > 0
-            }
+            if (typeof notificationManager !== "undefined")
+                bottomControlBar.hasUnreadNotifications = notificationManager.unreadCount > 0
         }
     }
-
-    // Launcher and running-window controls stay in their existing component, separately from the status bar.
-    BottomControlBar {
-        id: bottomControlBar
-        z: 950
-        visible: !desktopRoot.appMenuOpen
-        anchors.horizontalCenter: parent.horizontalCenter
-        anchors.bottom: parent.bottom
-        anchors.bottomMargin: 8
-        launcherActive: desktopRoot.appMenuOpen
-        runningWindows: desktopRoot.runningWindows
-        onLauncherClicked: {
-            desktopRoot.contextMenuOpen = false
-            desktopRoot.notificationCenterOpen = false
-            desktopRoot.controlCenterOpen = false
-            if (!desktopRoot.appMenuOpen) {
-                appRegistry.refresh()
-            }
-            desktopRoot.appMenuOpen = !desktopRoot.appMenuOpen
-        }
-        onWindowClicked: function(windowId) {
-            desktopRoot.toggleOrFocusWindow(windowId)
-        }
-    }
+    function restartControlBarModule() { bottomControlBar.restartSection("status") }
 
     // Outside-click dismiss overlay for right-edge panels (above app windows, below panels)
     MouseArea {
         z: 954
         anchors.fill: parent
-        anchors.bottomMargin: bottomControlBar.height + 8
+        anchors.bottomMargin: bottomControlBar.height
         visible: desktopRoot.controlCenterOpen || desktopRoot.notificationCenterOpen
         onPressed: {
             desktopRoot.controlCenterOpen = false
@@ -647,6 +614,11 @@ Rectangle {
         }
     }
 
+    Component.onCompleted: Design.Theme.setMode(typeof controlCenter !== "undefined" && controlCenter.darkMode ? "dark" : "light")
+    Connections {
+        target: typeof controlCenter !== "undefined" ? controlCenter : null
+        function onDarkModeChanged() { Design.Theme.setMode(controlCenter.darkMode ? "dark" : "light") }
+    }
     // Right-edge Control Center (exact visual match to Notification Center)
     ControlCenter {
         id: controlCenterPanel
