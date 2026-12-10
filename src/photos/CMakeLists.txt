@@ -58,3 +58,6 @@ target_link_libraries(os-photos-test
 )
 
 add_test(NAME photos_test COMMAND os-photos-test)
+set_tests_properties(photos_test PROPERTIES
+    ENVIRONMENT "QT_QPA_PLATFORM=offscreen"
+)

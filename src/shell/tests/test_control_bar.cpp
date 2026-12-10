@@ -1,5 +1,6 @@
 #include <QCoreApplication>
 #include <QElapsedTimer>
+#include <QFile>
 #include <QGuiApplication>
 #include <QQmlComponent>
 #include <QQmlContext>
@@ -29,6 +30,19 @@ static bool waitForReady(QObject* loader) {
         QThread::msleep(5);
     }
     return loader->property("status").toInt() == 1;
+}
+
+static QObject* waitForChild(QObject* parent, const QString& objectName) {
+    QElapsedTimer timer;
+    timer.start();
+    while (timer.elapsed() < 3000) {
+        QCoreApplication::processEvents();
+        if (QObject* child = parent->findChild<QObject*>(objectName)) {
+            return child;
+        }
+        QThread::msleep(5);
+    }
+    return parent->findChild<QObject*>(objectName);
 }
 
 int main(int argc, char** argv) {
@@ -101,13 +115,21 @@ int main(int argc, char** argv) {
     CHECK(applicationsSection != nullptr);
     CHECK(applicationsSection->property("runningWindows").toList().size() == 1);
     QObject* applicationIcon =
-        applicationsSection->findChild<QObject*>(QStringLiteral("runningApplicationIcon"));
+        waitForChild(applicationsSection, QStringLiteral("runningApplicationIcon"));
     QObject* fallbackIcon =
-        applicationsSection->findChild<QObject*>(QStringLiteral("applicationFallbackIcon"));
+        waitForChild(applicationsSection, QStringLiteral("applicationFallbackIcon"));
     CHECK(applicationIcon != nullptr);
     CHECK(fallbackIcon != nullptr);
     CHECK(applicationIcon->property("visible").toBool() == false);
     CHECK(fallbackIcon->property("visible").toBool() == true);
+    const QString applicationFallbackPath =
+        QStringLiteral("qrc:/assets/phosphor/regular/dark/question-mark.svg");
+    CHECK(fallbackIcon->property("sourceUrl").toUrl().toString() == applicationFallbackPath);
+    CHECK(QFile::exists(QStringLiteral(":/assets/phosphor/regular/dark/question-mark.svg")));
+    QObject* fallbackGlyph =
+        fallbackIcon->findChild<QObject*>(QStringLiteral("phosphorGlyphImage"));
+    CHECK(fallbackGlyph != nullptr);
+    CHECK(waitForReady(fallbackGlyph));
 
     QQmlComponent probeComponent(&engine, QUrl(QStringLiteral("qrc:/qml/tests/DesignSystemProbe.qml")));
     if (probeComponent.status() != QQmlComponent::Ready) {
