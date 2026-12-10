@@ -189,17 +189,19 @@ Item {
                         }
                         Rectangle {
                             width: 104; height: 32; radius: 8
-                            color: "#2563eb"
+                            readonly property bool scanAvailable: wifiService.serviceAvailable && wifiService.hardwareAvailable && !wifiService.scanning
+                            color: scanAvailable ? "#2563eb" : "#e2e8f0"
                             Text {
                                 anchors.centerIn: parent
-                                text: wifiService.scanning ? "Scanning..." : "Scan Networks"
-                                color: "#ffffff"
+                                text: wifiService.scanning ? "Scanning..." : (parent.scanAvailable ? "Scan Networks" : "Unavailable")
+                                color: parent.scanAvailable ? "#ffffff" : "#64748b"
                                 font.pixelSize: 12
                                 font.weight: Font.Medium
                             }
                             MouseArea {
                                 anchors.fill: parent
-                                cursorShape: Qt.PointingHandCursor
+                                enabled: parent.scanAvailable
+                                cursorShape: enabled ? Qt.PointingHandCursor : Qt.ArrowCursor
                                 onClicked: wifiService.scanNetworks()
                             }
                         }
@@ -247,7 +249,7 @@ Item {
                                     Text {
                                         text: wifiService.hardwareAvailable
                                               ? ("Interface: " + wifiService.interfaceName + (wifiService.driverName.length > 0 ? ("  |  Driver: " + wifiService.driverName) : "  |  Driver unavailable") + (wifiService.ipAddress.length > 0 ? ("  |  IP: " + wifiService.ipAddress) : ""))
-                                              : "No Wi-Fi adapter detected on this system"
+                                              : "No wireless adapter is exposed to this system. Ethernet connectivity does not provide Wi-Fi scanning. In VirtualBox, attach a wireless adapter through USB passthrough or test with Wi-Fi hardware."
                                         color: "#64748b"
                                         font.pixelSize: 12
                                     }
@@ -357,13 +359,13 @@ Item {
                     Text { text: "Available Networks"; color: "#0f172a"; font.pixelSize: 14; font.weight: Font.DemiBold }
 
                     Text {
-                        visible: wifiService.networks.length === 0
+                        visible: wifiService.networks.length === 0 && !wifiService.scanning
                         width: parent.width
                         wrapMode: Text.WordWrap
                         text: !wifiService.serviceAvailable
                               ? "NetworkManager is unavailable."
                               : (!wifiService.hardwareAvailable
-                                 ? "No Wi-Fi networks can be scanned because no wireless adapter is present."
+                                 ? "No wireless adapter is exposed to this system. Ethernet is separate and cannot be used to scan Wi-Fi. In VirtualBox, pass through a wireless adapter to use Wi-Fi here."
                                  : (!wifiService.enabled ? "Turn on Wi-Fi above to view nearby networks." : "No nearby Wi-Fi networks detected."))
                         color: "#64748b"
                         font.pixelSize: 12

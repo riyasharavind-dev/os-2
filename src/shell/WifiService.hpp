@@ -6,6 +6,8 @@
 #include <QString>
 #include <QVariantList>
 
+#include <functional>
+
 namespace os::shell {
 
 struct WifiScanSnapshot {
@@ -23,6 +25,12 @@ struct WifiScanSnapshot {
     QVariantList networks;
     QVariantList savedNetworks;
     QString errorMessage;
+};
+
+struct WifiDeviceInfo {
+    bool available = false;
+    QString interfaceName;
+    QString state;
 };
 
 struct WifiOpResult {
@@ -59,11 +67,17 @@ class WifiService : public QObject {
     Q_PROPERTY(QString errorMessage READ errorMessage NOTIFY stateChanged)
 
 public:
+    using ScanProbeForTesting = std::function<WifiScanSnapshot(bool)>;
+    using OperationHandlerForTesting = std::function<WifiOpResult(const QString&, const QString&)>;
+
     explicit WifiService(QObject* parent = nullptr);
     ~WifiService() override;
 
     void setProbeExternalToolsForTesting(bool enabled) { probeExternalTools_ = enabled; }
+    void setScanProbeForTesting(ScanProbeForTesting probe) { scanProbeForTesting_ = probe; }
+    void setOperationHandlerForTesting(OperationHandlerForTesting handler) { operationHandlerForTesting_ = handler; }
     void applySnapshotForTesting(const WifiScanSnapshot& snap);
+    void setActivityForTesting(bool scanning, bool connecting, const QString& ssid = QString());
 
     bool serviceAvailable() const { return snapshot_.serviceAvailable; }
     bool hardwareAvailable() const { return snapshot_.hardwareAvailable; }
@@ -94,7 +108,13 @@ public:
 
     // Pure parsers for deterministic unit testing
     static QStringList splitNmcliEscapedLine(const QString& line);
+    static WifiDeviceInfo parseWifiDeviceStatusOutput(const QString& output);
+    static WifiDeviceInfo selectWifiDevice(const QString& nmcliOutput,
+                                           const QStringList& sysfsWirelessInterfaces);
     static QVariantList parseWifiScanOutput(const QString& output, const QSet<QString>& savedNames);
+    static void applyWifiScanResults(WifiScanSnapshot& snapshot,
+                                     const QString& output,
+                                     const QSet<QString>& savedNames);
     static QVariantList parseSavedConnectionsOutput(const QString& output);
     static bool isValidSsid(const QString& ssid);
     static QStringList wifiConnectArguments(const QString& ssid, const QString& profileName, bool secured);
@@ -109,6 +129,8 @@ signals:
 
 private:
     static WifiScanSnapshot probeSystemState(bool triggerRescan);
+    void requestProbe(bool triggerRescan);
+    void startOperation(const QString& operation, const QString& target, std::function<WifiOpResult()> worker);
 
     WifiScanSnapshot snapshot_;
     bool scanning_ = false;
@@ -116,6 +138,14 @@ private:
     QString connectingSsid_;
     QString errorMessage_;
     bool probeExternalTools_ = true;
+    bool scanInFlight_ = false;
+    bool operationInFlight_ = false;
+    bool probePending_ = false;
+    bool pendingRescan_ = false;
+    quint64 stateGeneration_ = 0;
+    quint64 scanGeneration_ = 0;
+    ScanProbeForTesting scanProbeForTesting_;
+    OperationHandlerForTesting operationHandlerForTesting_;
 
     QFutureWatcher<WifiScanSnapshot> scanWatcher_;
     QFutureWatcher<WifiOpResult> opWatcher_;

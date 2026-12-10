@@ -6,12 +6,17 @@
 
 #include <QCoreApplication>
 #include <QDir>
+#include <QEventLoop>
 #include <QFile>
 #include <QTemporaryDir>
+#include <QTimer>
 #include <QTextStream>
 
+#include <atomic>
+#include <chrono>
 #include <cstdlib>
 #include <iostream>
+#include <thread>
 
 #define CHECK(cond)                                                                                \
     do {                                                                                           \
@@ -40,6 +45,25 @@ QString readFile(const QString& path) {
     QFile f(path);
     CHECK(f.open(QIODevice::ReadOnly | QIODevice::Text));
     return QString::fromUtf8(f.readAll()).trimmed();
+}
+
+bool waitForWifiIdle(os::shell::WifiService& wifi) {
+    if (!wifi.scanning() && !wifi.connecting()) {
+        return true;
+    }
+
+    QEventLoop loop;
+    QTimer timeout;
+    timeout.setSingleShot(true);
+    QObject::connect(&timeout, &QTimer::timeout, &loop, &QEventLoop::quit);
+    QObject::connect(&wifi, &os::shell::WifiService::stateChanged, &loop, [&]() {
+        if (!wifi.scanning() && !wifi.connecting()) {
+            loop.quit();
+        }
+    });
+    timeout.start(3000);
+    loop.exec();
+    return !wifi.scanning() && !wifi.connecting();
 }
 
 } // namespace
@@ -198,8 +222,52 @@ int main(int argc, char** argv) {
                   .contains(QStringLiteral("Permission denied by NetworkManager")));
         CHECK(os::shell::WifiService::diagnoseNmcliFailure(QStringLiteral("Could not connect to D-Bus"))
                   .contains(QStringLiteral("D-Bus")));
+        CHECK(os::shell::WifiService::diagnoseNmcliFailure(
+                  QStringLiteral("Secrets were required, but not provided"))
+                  .contains(QStringLiteral("Authentication failed")));
         CHECK(os::shell::WifiService::diagnoseNmcliFailure(QString())
                   .contains(QStringLiteral("Check the service and permissions")));
+
+        const auto ethernetOnly = os::shell::WifiService::parseWifiDeviceStatusOutput(
+            QStringLiteral("enp0s3:ethernet:connected:Wired connection 1\nlo:loopback:connected (externally):lo"));
+        CHECK(!ethernetOnly.available);
+        const auto ethernetPlusSysfsWireless = os::shell::WifiService::selectWifiDevice(
+            QStringLiteral("enp0s3:ethernet:connected:Wired connection 1"),
+            {QStringLiteral("wlp3s0")});
+        CHECK(ethernetPlusSysfsWireless.available);
+        CHECK(ethernetPlusSysfsWireless.interfaceName == QStringLiteral("wlp3s0"));
+        CHECK(ethernetPlusSysfsWireless.state == QStringLiteral("unmanaged"));
+        const auto disabledWifi = os::shell::WifiService::parseWifiDeviceStatusOutput(
+            QStringLiteral("enp0s3:ethernet:connected:Wired connection 1\nwlp2s0:wifi:disconnected:--"));
+        CHECK(disabledWifi.available);
+        CHECK(disabledWifi.interfaceName == QStringLiteral("wlp2s0"));
+        CHECK(disabledWifi.state == QStringLiteral("disconnected"));
+        const auto connectedWifi = os::shell::WifiService::parseWifiDeviceStatusOutput(
+            QStringLiteral("wlp1s0:wifi:disconnected:Office profile\nenp0s3:ethernet:connected:Wired connection 1\n"
+                           "wlp2s0:wifi:connected:Office profile"));
+        CHECK(connectedWifi.available);
+        CHECK(connectedWifi.interfaceName == QStringLiteral("wlp2s0"));
+        CHECK(connectedWifi.state == QStringLiteral("connected"));
+        const auto connectedWifiWithSysfs = os::shell::WifiService::selectWifiDevice(
+            QStringLiteral("wlp1s0:wifi:disconnected:Office profile\nenp0s3:ethernet:connected:Wired connection 1\n"
+                           "wlp2s0:wifi:connected:Office profile"),
+            {QStringLiteral("wlp1s0"), QStringLiteral("wlp2s0")});
+        CHECK(connectedWifiWithSysfs.interfaceName == QStringLiteral("wlp2s0"));
+
+        os::shell::WifiScanSnapshot actualSsidSnapshot;
+        actualSsidSnapshot.serviceAvailable = true;
+        actualSsidSnapshot.hardwareAvailable = true;
+        actualSsidSnapshot.enabled = true;
+        actualSsidSnapshot.connected = true;
+        os::shell::WifiService::applyWifiScanResults(
+            actualSsidSnapshot, QStringLiteral("*:ActualNetwork:88:WPA2"), {});
+        CHECK(actualSsidSnapshot.connectedSsid == QStringLiteral("ActualNetwork"));
+        os::shell::WifiScanSnapshot unknownSsidSnapshot = actualSsidSnapshot;
+        os::shell::WifiService::applyWifiScanResults(unknownSsidSnapshot, QString(), {});
+        CHECK(unknownSsidSnapshot.connectedSsid.isEmpty());
+        os::shell::WifiService unknownSsidService;
+        unknownSsidService.applySnapshotForTesting(unknownSsidSnapshot);
+        CHECK(unknownSsidService.statusText() == QStringLiteral("Connected to Wi-Fi"));
 
         const QString savedOut = QStringLiteral("Nanba:802-11-wireless:wlan0\nWired connection 1:802-3-ethernet:eth0\n");
         const QVariantList saved = os::shell::WifiService::parseSavedConnectionsOutput(savedOut);
@@ -239,6 +307,124 @@ int main(int argc, char** argv) {
         CHECK(ccShared.wifiConnected());
         CHECK(ccShared.wifiSsid() == QStringLiteral("Nanba"));
         CHECK(ccShared.wifiNetworks().size() == 3);
+        CHECK(wifi.statusText() == QStringLiteral("Connected to Nanba"));
+
+        snap.connected = false;
+        snap.connectedSsid.clear();
+        snap.networks.clear();
+        snap.enabled = false;
+        wifi.applySnapshotForTesting(snap);
+        CHECK(wifi.statusText() == QStringLiteral("Wi-Fi is turned off"));
+
+        snap.enabled = true;
+        wifi.applySnapshotForTesting(snap);
+        CHECK(wifi.statusText() == QStringLiteral("Not connected"));
+
+        snap.networks = parsed;
+        wifi.applySnapshotForTesting(snap);
+        CHECK(wifi.statusText() == QStringLiteral("3 Wi-Fi networks available"));
+        wifi.setActivityForTesting(true, false);
+        CHECK(wifi.statusText() == QStringLiteral("Scanning for networks..."));
+        wifi.setActivityForTesting(false, true, QStringLiteral("Nanba"));
+        CHECK(wifi.statusText() == QStringLiteral("Connecting to Nanba..."));
+
+        snap.connected = true;
+        snap.connectedSsid = QStringLiteral("Nanba");
+        snap.networks.clear();
+        wifi.applySnapshotForTesting(snap);
+        CHECK(wifi.statusText() == QStringLiteral("Connected to Nanba"));
+
+        snap.serviceAvailable = false;
+        wifi.applySnapshotForTesting(snap);
+        CHECK(wifi.statusText() == QStringLiteral("NetworkManager unavailable"));
+
+        snap.serviceAvailable = true;
+        snap.hardwareAvailable = false;
+        snap.connected = false;
+        snap.connectedSsid.clear();
+        wifi.applySnapshotForTesting(snap);
+        CHECK(wifi.statusText() == QStringLiteral("No Wi-Fi adapter detected"));
+
+        os::shell::WifiService scanSuccess;
+        scanSuccess.setProbeExternalToolsForTesting(false);
+        scanSuccess.setScanProbeForTesting([](bool rescan) {
+            CHECK(rescan);
+            os::shell::WifiScanSnapshot result;
+            result.serviceAvailable = true;
+            result.hardwareAvailable = true;
+            result.enabled = true;
+            result.networks = os::shell::WifiService::parseWifiScanOutput(
+                QStringLiteral(" :AvailableNetwork:72:WPA2"), {});
+            return result;
+        });
+        scanSuccess.scanNetworks();
+        CHECK(scanSuccess.scanning());
+        CHECK(waitForWifiIdle(scanSuccess));
+        CHECK(!scanSuccess.scanning());
+        CHECK(scanSuccess.networks().size() == 1);
+
+        os::shell::WifiService scanFailure;
+        scanFailure.setProbeExternalToolsForTesting(false);
+        scanFailure.setScanProbeForTesting([](bool) {
+            os::shell::WifiScanSnapshot result;
+            result.serviceAvailable = true;
+            result.hardwareAvailable = true;
+            result.enabled = true;
+            result.errorMessage = QStringLiteral("Permission denied by NetworkManager");
+            return result;
+        });
+        scanFailure.scanNetworks();
+        CHECK(waitForWifiIdle(scanFailure));
+        CHECK(!scanFailure.scanning());
+        CHECK(scanFailure.errorMessage().contains(QStringLiteral("Permission denied")));
+
+        os::shell::WifiService connectionFailure;
+        connectionFailure.setProbeExternalToolsForTesting(false);
+        connectionFailure.applySnapshotForTesting(actualSsidSnapshot);
+        connectionFailure.setOperationHandlerForTesting([](const QString& operation, const QString&) {
+            CHECK(operation == QStringLiteral("connect"));
+            return os::shell::WifiOpResult{false, QStringLiteral("Authentication failed. Check credentials.")};
+        });
+        int failedConnectionSignals = 0;
+        QObject::connect(&connectionFailure, &os::shell::WifiService::connectionFailed,
+                         [&failedConnectionSignals](const QString&) { ++failedConnectionSignals; });
+        connectionFailure.connectToNetwork(QStringLiteral("TargetNetwork"), QStringLiteral("test-password"));
+        CHECK(connectionFailure.connecting());
+        CHECK(waitForWifiIdle(connectionFailure));
+        CHECK(!connectionFailure.connecting());
+        CHECK(failedConnectionSignals == 1);
+        CHECK(connectionFailure.errorMessage().contains(QStringLiteral("Authentication failed")));
+
+        os::shell::WifiService staleScan;
+        staleScan.setProbeExternalToolsForTesting(false);
+        staleScan.applySnapshotForTesting(actualSsidSnapshot);
+        staleScan.setOperationHandlerForTesting([](const QString& operation, const QString&) {
+            CHECK(operation == QStringLiteral("connect"));
+            return os::shell::WifiOpResult{true, {}};
+        });
+        QString succeededSsid;
+        QObject::connect(&staleScan, &os::shell::WifiService::connectionSucceeded,
+                         [&succeededSsid](const QString& ssid) { succeededSsid = ssid; });
+        std::atomic_int scanCount{0};
+        staleScan.setScanProbeForTesting([&scanCount](bool) {
+            const int call = scanCount.fetch_add(1);
+            std::this_thread::sleep_for(std::chrono::milliseconds(call == 0 ? 100 : 1));
+            os::shell::WifiScanSnapshot result;
+            result.serviceAvailable = true;
+            result.hardwareAvailable = true;
+            result.enabled = true;
+            result.connected = true;
+            result.connectedSsid = call == 0 ? QStringLiteral("StaleResult")
+                                               : QStringLiteral("LatestResult");
+            return result;
+        });
+        staleScan.scanNetworks();
+        staleScan.connectToNetwork(QStringLiteral("TargetNetwork"), QStringLiteral("test-password"));
+        CHECK(waitForWifiIdle(staleScan));
+        CHECK(!staleScan.connecting());
+        CHECK(succeededSsid == QStringLiteral("TargetNetwork"));
+        CHECK(scanCount.load() >= 2);
+        CHECK(staleScan.connectedSsid() == QStringLiteral("LatestResult"));
     }
 
     std::cout << "test_control_center: all assertions passed\n";
