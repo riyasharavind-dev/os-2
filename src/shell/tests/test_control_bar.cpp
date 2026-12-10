@@ -100,6 +100,14 @@ int main(int argc, char** argv) {
     QObject* applicationsSection = applicationsLoader->property("item").value<QObject*>();
     CHECK(applicationsSection != nullptr);
     CHECK(applicationsSection->property("runningWindows").toList().size() == 1);
+    QObject* applicationIcon =
+        applicationsSection->findChild<QObject*>(QStringLiteral("runningApplicationIcon"));
+    QObject* fallbackIcon =
+        applicationsSection->findChild<QObject*>(QStringLiteral("applicationFallbackIcon"));
+    CHECK(applicationIcon != nullptr);
+    CHECK(fallbackIcon != nullptr);
+    CHECK(applicationIcon->property("visible").toBool() == false);
+    CHECK(fallbackIcon->property("visible").toBool() == true);
 
     QQmlComponent probeComponent(&engine, QUrl(QStringLiteral("qrc:/qml/tests/DesignSystemProbe.qml")));
     if (probeComponent.status() != QQmlComponent::Ready) {
@@ -115,6 +123,8 @@ int main(int argc, char** argv) {
     CHECK(QMetaObject::invokeMethod(
         probe, "setMode", Q_ARG(QVariant, QVariant(QStringLiteral("light")))));
     CHECK(probe->property("currentMode").toString() == QStringLiteral("light"));
+    CHECK(probe->property("unknownIcon").toUrl().toString().contains(
+        QStringLiteral("regular/light/question-mark.svg")));
     CHECK(QMetaObject::invokeMethod(
         probe, "setMode", Q_ARG(QVariant, QVariant(QStringLiteral("invalid")))));
     CHECK(probe->property("currentMode").toString() == QStringLiteral("dark"));

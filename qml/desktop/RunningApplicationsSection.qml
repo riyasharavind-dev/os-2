@@ -21,8 +21,11 @@ Item {
             model: root.runningWindows
 
             Item {
+                objectName: "runningApplicationItem"
                 width: 32
                 height: 36
+                readonly property string applicationIconUrl:
+                    modelData && typeof modelData.iconUrl === "string" ? modelData.iconUrl : ""
                 readonly property bool focused:
                     Boolean(modelData.active) && !Boolean(modelData.minimized)
 
@@ -39,22 +42,23 @@ Item {
 
                 Image {
                     id: appIcon
+                    objectName: "runningApplicationIcon"
                     width: 20
                     height: 20
                     anchors.centerIn: parent
-                    source: modelData.iconUrl ? modelData.iconUrl : ""
+                    source: parent.applicationIconUrl
                     fillMode: Image.PreserveAspectFit
                     smooth: true
                     asynchronous: true
-                    visible: modelData.iconUrl && modelData.iconUrl.length > 0
-                             && status === Image.Ready
+                    visible: parent.applicationIconUrl.length > 0 && status === Image.Ready
                 }
 
                 PhosphorIcon {
+                    objectName: "applicationFallbackIcon"
                     anchors.centerIn: parent
                     name: "application"
                     iconSize: 20
-                    visible: !modelData.iconUrl || modelData.iconUrl.length === 0
+                    visible: parent.applicationIconUrl.length === 0
                              || appIcon.status === Image.Error
                 }
 
