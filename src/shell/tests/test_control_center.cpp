@@ -163,6 +163,24 @@ int main(int argc, char** argv) {
         CHECK(os::shell::WifiService::isValidSsid(QStringLiteral("Nanba")));
         CHECK(!os::shell::WifiService::isValidSsid(QString()));
         CHECK(!os::shell::WifiService::isValidSsid(QStringLiteral("Bad\nSSID")));
+        const QStringList connectArgs = os::shell::WifiService::wifiConnectArguments(
+            QStringLiteral("Nanba"), QStringLiteral("os-wifi-test"), true);
+        CHECK(connectArgs.contains(QStringLiteral("save")));
+        CHECK(connectArgs.contains(QStringLiteral("no")));
+        CHECK(connectArgs.contains(QStringLiteral("Nanba")));
+        CHECK(!connectArgs.contains(QStringLiteral("sample-secret")));
+        const QStringList activateArgs = os::shell::WifiService::wifiActivateArguments(
+            QStringLiteral("os-wifi-test"), true);
+        CHECK(activateArgs.contains(QStringLiteral("passwd-file")));
+        CHECK(activateArgs.contains(QStringLiteral("/dev/stdin")));
+        CHECK(os::shell::WifiService::wifiPasswordInput(QStringLiteral("sample-secret")) ==
+              QByteArrayLiteral("802-11-wireless-security.psk:sample-secret\n"));
+        CHECK(os::shell::WifiService::diagnoseNmcliFailure(QStringLiteral("Permission denied"))
+                  .contains(QStringLiteral("Permission denied by NetworkManager")));
+        CHECK(os::shell::WifiService::diagnoseNmcliFailure(QStringLiteral("Could not connect to D-Bus"))
+                  .contains(QStringLiteral("D-Bus")));
+        CHECK(os::shell::WifiService::diagnoseNmcliFailure(QString())
+                  .contains(QStringLiteral("Check the service and permissions")));
 
         const QString savedOut = QStringLiteral("Nanba:802-11-wireless:wlan0\nWired connection 1:802-3-ethernet:eth0\n");
         const QVariantList saved = os::shell::WifiService::parseSavedConnectionsOutput(savedOut);

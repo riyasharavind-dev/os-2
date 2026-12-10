@@ -1,5 +1,6 @@
 #pragma once
 
+#include <QByteArray>
 #include <QFutureWatcher>
 #include <QObject>
 #include <QString>
@@ -16,6 +17,7 @@ struct WifiScanSnapshot {
     int connectedSignal = 0;
     QString connectedSecurity;
     QString interfaceName;
+    QString driverName;
     QString ipAddress;
     QString macAddress;
     QVariantList networks;
@@ -45,6 +47,7 @@ class WifiService : public QObject {
     Q_PROPERTY(int connectedSignal READ connectedSignal NOTIFY stateChanged)
     Q_PROPERTY(QString connectedSecurity READ connectedSecurity NOTIFY stateChanged)
     Q_PROPERTY(QString interfaceName READ interfaceName NOTIFY stateChanged)
+    Q_PROPERTY(QString driverName READ driverName NOTIFY stateChanged)
     Q_PROPERTY(QString ipAddress READ ipAddress NOTIFY stateChanged)
     Q_PROPERTY(QString macAddress READ macAddress NOTIFY stateChanged)
     Q_PROPERTY(bool scanning READ scanning NOTIFY stateChanged)
@@ -70,6 +73,7 @@ public:
     int connectedSignal() const { return snapshot_.connectedSignal; }
     QString connectedSecurity() const { return snapshot_.connectedSecurity; }
     QString interfaceName() const { return snapshot_.interfaceName; }
+    QString driverName() const { return snapshot_.driverName; }
     QString ipAddress() const { return snapshot_.ipAddress; }
     QString macAddress() const { return snapshot_.macAddress; }
     bool scanning() const { return scanning_; }
@@ -83,7 +87,7 @@ public:
     Q_INVOKABLE void refresh();
     Q_INVOKABLE void scanNetworks();
     Q_INVOKABLE void setWifiEnabled(bool enabled);
-    Q_INVOKABLE void connectToNetwork(const QString& ssid, const QString& password = QString());
+    Q_INVOKABLE void connectToNetwork(const QString& ssid, QString password = QString());
     Q_INVOKABLE void disconnectCurrent();
     Q_INVOKABLE void forgetNetwork(const QString& name);
     Q_INVOKABLE void clearError();
@@ -93,6 +97,10 @@ public:
     static QVariantList parseWifiScanOutput(const QString& output, const QSet<QString>& savedNames);
     static QVariantList parseSavedConnectionsOutput(const QString& output);
     static bool isValidSsid(const QString& ssid);
+    static QStringList wifiConnectArguments(const QString& ssid, const QString& profileName, bool secured);
+    static QStringList wifiActivateArguments(const QString& profileName, bool secured);
+    static QByteArray wifiPasswordInput(const QString& password);
+    static QString diagnoseNmcliFailure(const QString& message);
 
 signals:
     void stateChanged();

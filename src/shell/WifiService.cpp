@@ -1,11 +1,13 @@
 #include "WifiService.hpp"
 
+#include <QDir>
 #include <QFileInfo>
 #include <QProcess>
 #include <QSet>
 #include <QStandardPaths>
 #include <QtConcurrent/QtConcurrentRun>
 #include <algorithm>
+#include <utility>
 
 namespace os::shell {
 
@@ -17,14 +19,18 @@ struct CmdOutput {
     QString stderrText;
 };
 
-CmdOutput runNmcli(const QStringList& args, int timeoutMs = 6000) {
+CmdOutput runNmcli(const QStringList& args, int timeoutMs = 6000, const QByteArray& input = {}) {
     CmdOutput out;
     QProcess proc;
-    proc.start(QStringLiteral("nmcli"), args);
+    proc.start(QStandardPaths::findExecutable(QStringLiteral("nmcli")), args);
     if (!proc.waitForStarted(2000)) {
         out.stderrText = QStringLiteral("Failed to launch nmcli.");
         return out;
     }
+    if (!input.isEmpty()) {
+        proc.write(input);
+    }
+    proc.closeWriteChannel();
     if (!proc.waitForFinished(timeoutMs)) {
         proc.kill();
         proc.waitForFinished(500);
@@ -39,6 +45,21 @@ CmdOutput runNmcli(const QStringList& args, int timeoutMs = 6000) {
 
 bool hasNmcli() {
     return !QStandardPaths::findExecutable(QStringLiteral("nmcli")).isEmpty();
+}
+
+QString networkManagerServiceState() {
+    const QString systemctl = QStandardPaths::findExecutable(QStringLiteral("systemctl"));
+    if (systemctl.isEmpty()) {
+        return QStringLiteral("unknown");
+    }
+    QProcess proc;
+    proc.start(systemctl, {QStringLiteral("is-active"), QStringLiteral("NetworkManager.service")});
+    if (!proc.waitForStarted(1000) || !proc.waitForFinished(2500)) {
+        proc.kill();
+        proc.waitForFinished(250);
+        return QStringLiteral("unknown");
+    }
+    return QString::fromUtf8(proc.readAllStandardOutput()).trimmed();
 }
 
 } // namespace
@@ -110,6 +131,46 @@ QString WifiService::statusText() const {
         return QStringLiteral("Scanning for networks...");
     }
     return QStringLiteral("Not connected");
+}
+
+QStringList WifiService::wifiConnectArguments(const QString& ssid, const QString& profileName, bool secured) {
+    QStringList args{QStringLiteral("connection"), QStringLiteral("add"), QStringLiteral("save"),
+                     QStringLiteral("no"), QStringLiteral("type"), QStringLiteral("wifi"),
+                     QStringLiteral("con-name"), profileName, QStringLiteral("ssid"), ssid};
+    if (secured) {
+        args << QStringLiteral("wifi-sec.key-mgmt") << QStringLiteral("wpa-psk");
+    }
+    return args;
+}
+
+QStringList WifiService::wifiActivateArguments(const QString& profileName, bool secured) {
+    QStringList args{QStringLiteral("connection"), QStringLiteral("up"), QStringLiteral("id"), profileName};
+    if (secured) {
+        args << QStringLiteral("passwd-file") << QStringLiteral("/dev/stdin");
+    }
+    return args;
+}
+
+QByteArray WifiService::wifiPasswordInput(const QString& password) {
+    QByteArray input = QByteArrayLiteral("802-11-wireless-security.psk:");
+    input.append(password.toUtf8());
+    input.append('\n');
+    return input;
+}
+
+QString WifiService::diagnoseNmcliFailure(const QString& message) {
+    const QString lower = message.toLower();
+    if (lower.contains(QStringLiteral("not authorized")) ||
+        lower.contains(QStringLiteral("permission denied")) ||
+        lower.contains(QStringLiteral("not permitted"))) {
+        return QStringLiteral("Permission denied by NetworkManager. Check the active login session and NetworkManager polkit permissions.");
+    }
+    if (lower.contains(QStringLiteral("could not connect")) ||
+        lower.contains(QStringLiteral("failed to connect to bus")) ||
+        lower.contains(QStringLiteral("no such file or directory"))) {
+        return QStringLiteral("NetworkManager could not be reached over D-Bus. Check that NetworkManager.service and the system D-Bus are running.");
+    }
+    return message.trimmed().isEmpty() ? QStringLiteral("NetworkManager command failed. Check the service and permissions.") : message.trimmed();
 }
 
 QStringList WifiService::splitNmcliEscapedLine(const QString& line) {
@@ -220,18 +281,39 @@ bool WifiService::isValidSsid(const QString& ssid) {
 
 WifiScanSnapshot WifiService::probeSystemState(bool triggerRescan) {
     WifiScanSnapshot snap;
+    if (!snap.hardwareAvailable) {
+        QDir netDir(QStringLiteral("/sys/class/net"));
+        for (const QString& iface : netDir.entryList(QDir::Dirs | QDir::NoDotAndDotDot)) {
+            if (QFileInfo(QStringLiteral("/sys/class/net/%1/wireless").arg(iface)).exists()) {
+                snap.hardwareAvailable = true;
+                snap.interfaceName = iface;
+                const QFileInfo driverInfo(QStringLiteral("/sys/class/net/%1/device/driver").arg(iface));
+                snap.driverName = QFileInfo(driverInfo.symLinkTarget()).fileName();
+                break;
+            }
+        }
+    }
+    if (snap.hardwareAvailable && snap.driverName.isEmpty()) {
+        snap.errorMessage = QStringLiteral("Wireless adapter %1 is present, but its kernel driver could not be identified. Check the driver and firmware.").arg(snap.interfaceName);
+    }
     if (!hasNmcli()) {
         snap.serviceAvailable = false;
-        snap.errorMessage = QStringLiteral("NetworkManager CLI (nmcli) is not installed.");
+        snap.errorMessage = QStringLiteral("NetworkManager is not installed (nmcli is missing). Install the network-manager package.");
         return snap;
     }
 
     const CmdOutput statusRes = runNmcli({QStringLiteral("-t"), QStringLiteral("-f"), QStringLiteral("STATE"), QStringLiteral("general")});
     if (statusRes.exitCode != 0) {
         snap.serviceAvailable = false;
-        snap.errorMessage = statusRes.stderrText.isEmpty()
-            ? QStringLiteral("NetworkManager daemon is not running.")
-            : statusRes.stderrText;
+        const QString state = networkManagerServiceState();
+        if (state == QStringLiteral("inactive") || state == QStringLiteral("failed")) {
+            snap.errorMessage = QStringLiteral("NetworkManager.service is %1. Start it with 'sudo systemctl enable --now NetworkManager.service'.").arg(state);
+        } else if (state == QStringLiteral("unknown") || state == QStringLiteral("not-found")) {
+            snap.errorMessage = QStringLiteral("NetworkManager.service is unavailable. Install the network-manager package and enable the service.");
+        } else {
+            const QString detail = statusRes.stderrText.isEmpty() ? statusRes.stdoutText : statusRes.stderrText;
+            snap.errorMessage = diagnoseNmcliFailure(detail);
+        }
         return snap;
     }
     snap.serviceAvailable = true;
@@ -245,6 +327,8 @@ WifiScanSnapshot WifiService::probeSystemState(bool triggerRescan) {
             if (cols.size() >= 4 && cols.at(1) == QStringLiteral("wifi")) {
                 snap.hardwareAvailable = true;
                 snap.interfaceName = cols.at(0);
+                const QFileInfo driverInfo(QStringLiteral("/sys/class/net/%1/device/driver").arg(snap.interfaceName));
+                snap.driverName = QFileInfo(driverInfo.symLinkTarget()).fileName();
                 if (cols.at(2) == QStringLiteral("connected")) {
                     snap.connected = true;
                     snap.connectedSsid = cols.at(3);
@@ -309,8 +393,8 @@ WifiScanSnapshot WifiService::probeSystemState(bool triggerRescan) {
                     break;
                 }
             }
-        } else if (!listRes.stderrText.isEmpty()) {
-            snap.errorMessage = listRes.stderrText;
+        } else {
+            snap.errorMessage = diagnoseNmcliFailure(listRes.stderrText.isEmpty() ? listRes.stdoutText : listRes.stderrText);
         }
     }
 
@@ -362,13 +446,13 @@ void WifiService::setWifiEnabled(bool enabled) {
             enabled ? QStringLiteral("on") : QStringLiteral("off")
         });
         if (res.exitCode != 0) {
-            return {false, res.stderrText.isEmpty() ? QStringLiteral("Failed to toggle Wi-Fi radio.") : res.stderrText};
+            return {false, WifiService::diagnoseNmcliFailure(res.stderrText.isEmpty() ? QStringLiteral("Failed to toggle Wi-Fi radio.") : res.stderrText)};
         }
         return {true, {}};
     }));
 }
 
-void WifiService::connectToNetwork(const QString& ssid, const QString& password) {
+void WifiService::connectToNetwork(const QString& ssid, QString password) {
     if (!snapshot_.serviceAvailable || !snapshot_.hardwareAvailable) {
         errorMessage_ = QStringLiteral("Wi-Fi hardware or NetworkManager is unavailable.");
         emit connectionFailed(errorMessage_);
@@ -391,15 +475,34 @@ void WifiService::connectToNetwork(const QString& ssid, const QString& password)
     connectingSsid_ = cleanSsid;
     emit stateChanged();
 
-    // Note: password is never logged or persisted in plain text.
-    opWatcher_.setFuture(QtConcurrent::run([cleanSsid, password]() -> WifiOpResult {
-        QStringList args{QStringLiteral("dev"), QStringLiteral("wifi"), QStringLiteral("connect"), cleanSsid};
-        if (!password.isEmpty()) {
-            args << QStringLiteral("password") << password;
+    // The shell never puts a Wi-Fi password in argv or writes one to disk.
+    opWatcher_.setFuture(QtConcurrent::run([cleanSsid, password = std::move(password)]() mutable -> WifiOpResult {
+        CmdOutput res;
+        if (password.isEmpty()) {
+            // Reuse an existing NetworkManager profile (or connect to an open AP).
+            res = runNmcli({QStringLiteral("dev"), QStringLiteral("wifi"),
+                            QStringLiteral("connect"), cleanSsid}, 15000);
+        } else {
+            const QString profileName = cleanSsid;
+            const CmdOutput addRes = runNmcli(
+                WifiService::wifiConnectArguments(cleanSsid, profileName, true), 6000);
+            if (addRes.exitCode != 0) {
+                password.fill(QChar(0));
+                const QString detail = addRes.stderrText.isEmpty() ? addRes.stdoutText : addRes.stderrText;
+                return {false, WifiService::diagnoseNmcliFailure(detail)};
+            }
+
+            QByteArray secretInput = WifiService::wifiPasswordInput(password);
+            password.fill(QChar(0));
+            res = runNmcli(WifiService::wifiActivateArguments(profileName, true), 90000, secretInput);
+            secretInput.fill('\0');
+            if (res.exitCode != 0) {
+                runNmcli({QStringLiteral("connection"), QStringLiteral("delete"),
+                          QStringLiteral("id"), profileName}, 5000);
+            }
         }
-        const CmdOutput res = runNmcli(args, 15000);
         if (res.exitCode != 0) {
-            QString msg = res.stderrText.isEmpty() ? res.stdoutText : res.stderrText;
+            QString msg = WifiService::diagnoseNmcliFailure(res.stderrText.isEmpty() ? res.stdoutText : res.stderrText);
             if (msg.isEmpty()) {
                 msg = QStringLiteral("Failed to connect to %1.").arg(cleanSsid);
             }
@@ -427,7 +530,7 @@ void WifiService::disconnectCurrent() {
     opWatcher_.setFuture(QtConcurrent::run([iface]() -> WifiOpResult {
         const CmdOutput res = runNmcli({QStringLiteral("dev"), QStringLiteral("disconnect"), iface}, 8000);
         if (res.exitCode != 0) {
-            return {false, res.stderrText.isEmpty() ? QStringLiteral("Failed to disconnect Wi-Fi.") : res.stderrText};
+            return {false, WifiService::diagnoseNmcliFailure(res.stderrText.isEmpty() ? QStringLiteral("Failed to disconnect Wi-Fi.") : res.stderrText)};
         }
         return {true, {}};
     }));
@@ -446,7 +549,7 @@ void WifiService::forgetNetwork(const QString& name) {
     opWatcher_.setFuture(QtConcurrent::run([cleanName]() -> WifiOpResult {
         const CmdOutput res = runNmcli({QStringLiteral("connection"), QStringLiteral("delete"), QStringLiteral("id"), cleanName}, 8000);
         if (res.exitCode != 0) {
-            return {false, res.stderrText.isEmpty() ? QStringLiteral("Failed to forget network.") : res.stderrText};
+            return {false, WifiService::diagnoseNmcliFailure(res.stderrText.isEmpty() ? QStringLiteral("Failed to forget network.") : res.stderrText)};
         }
         return {true, {}};
     }));

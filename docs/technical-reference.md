@@ -119,3 +119,13 @@ Managed by `LockScreenSettings` (`wallpaper_path`, clock seconds, Island visibil
 - **Build**: CMake `>= 3.22`, C++20 compiler, Ninja (recommended) or Make, `pkg-config`, `git`.
 - **Libraries**: Qt 6 (`Core`, `Gui`, `Qml`, `Quick`, `Network`), `libdrm`, `libpam` (`security/pam_appl.h`).
 - **Runtime**: `systemd`, `udev`, `sudo`, Mesa EGL/GBM, `libinput`, `plymouth` (optional fallback).
+
+## Networking and Wi-Fi
+
+The shell uses one `os::shell::WifiService` shared by Settings and Control Center. It invokes the Ubuntu `network-manager` package's `nmcli` client through `QProcess` with fixed argument lists; long-running probes and operations execute on QtConcurrent workers. NetworkManager owns scanning, association, and connection profiles. `systemd/os-session.service` wants and is ordered after `NetworkManager.service`. `scripts/install.sh` installs `network-manager` when missing and enables/starts the service. The installer does not disable `systemd-networkd` or rewrite Netplan configuration; hosts that assign a wireless interface to another manager must resolve that ownership in their network configuration.
+
+QML reads backend properties and calls invokable operations. `WifiService` reports missing `nmcli`, inactive/unavailable NetworkManager, D-Bus or authorization errors, absent wireless interfaces, driver identification, scan results, and active connection state. It reads the bound driver from `/sys/class/net/<interface>/device/driver`. A VirtualBox guest exposing only virtual Ethernet reports no wireless adapter; service/backend checks remain possible independently of physical scanning.
+
+For a new secured connection, the shell creates a transient NetworkManager profile (`connection add save no`) and activates it with the password supplied on stdin using `passwd-file /dev/stdin`. The shell does not place the password in process arguments, environment variables, logs, or a temporary file; the transient profile is not written to disk. Existing saved NetworkManager profiles remain managed by NetworkManager under their prior secret policy. NetworkManager and polkit authorize operations; the shell must not run as root to bypass those permissions.
+
+Runtime requirements are Ubuntu/Debian's `network-manager` package (provides `nmcli` and `NetworkManager.service`), systemd, D-Bus, a user session authorized by NetworkManager policy, and hardware-specific kernel drivers/firmware.

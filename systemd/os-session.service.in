@@ -1,6 +1,7 @@
 [Unit]
 Description=OS Graphical Shell (Boot, Login, Wallpaper Desktop)
-After=local-fs.target systemd-user-sessions.service
+Wants=NetworkManager.service
+After=local-fs.target systemd-user-sessions.service NetworkManager.service
 Conflicts=getty@tty1.service plymouth-quit.service plymouth-quit-wait.service
 Before=getty@tty1.service
 
