@@ -49,6 +49,27 @@ static bool waitForStatus(QObject* loader, int expectedStatus) {
     return loader->property("status").toInt() == expectedStatus;
 }
 
+static QQuickItem* findVisualItem(QQuickItem* parent, const QString& objectName) {
+    if (parent == nullptr) return nullptr;
+    for (QQuickItem* child : parent->childItems()) {
+        if (child->objectName() == objectName) return child;
+        if (QQuickItem* match = findVisualItem(child, objectName)) return match;
+    }
+    return nullptr;
+}
+
+static QQuickItem* findVisualItemByProperty(QQuickItem* parent, const char* property,
+                                            const QVariant& expectedValue) {
+    if (parent == nullptr) return nullptr;
+    for (QQuickItem* child : parent->childItems()) {
+        if (child->property(property) == expectedValue) return child;
+        if (QQuickItem* match = findVisualItemByProperty(child, property, expectedValue)) {
+            return match;
+        }
+    }
+    return nullptr;
+}
+
 int main(int argc, char** argv) {
     qputenv("QT_QPA_PLATFORM", "offscreen");
     QGuiApplication app(argc, argv);
@@ -93,16 +114,13 @@ int main(int argc, char** argv) {
     CHECK(mediaItem != nullptr);
     CHECK(connectivityItem->property("wifiStatusMessage").toString()
           == QStringLiteral("No Wi-Fi adapter detected. Ethernet remains available."));
-    QObject* wifiAction = connectivityItem->findChild<QObject*>(QStringLiteral("wifiAction"));
+    auto* connectivityVisual = qobject_cast<QQuickItem*>(connectivityItem);
+    CHECK(connectivityVisual != nullptr);
+    QQuickItem* wifiAction = findVisualItem(connectivityVisual, QStringLiteral("wifiAction"));
     CHECK(wifiAction != nullptr);
     CHECK(!wifiAction->property("available").toBool());
-    QObject* wifiIcon = nullptr;
-    for (QObject* child : wifiAction->findChildren<QObject*>()) {
-        if (child->property("name").toString() == QStringLiteral("wifi")) {
-            wifiIcon = child;
-            break;
-        }
-    }
+    QQuickItem* wifiIcon = findVisualItemByProperty(
+            wifiAction, "name", QVariant(QStringLiteral("wifi")));
     CHECK(wifiIcon != nullptr);
     CHECK(wifiIcon->property("sourceUrl").toUrl().toString()
           == QStringLiteral("qrc:/assets/phosphor/regular/dark/wifi-high.svg"));
