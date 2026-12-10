@@ -24,6 +24,20 @@ Rectangle {
     property var runningWindows: []
     property int nextWindowId: 1
     property int topZ: 10
+    property int topPinnedZ: 1000000
+
+    function updateWindowZOrder(win) {
+        if (!win) {
+            return
+        }
+        if (win.pinned) {
+            topPinnedZ += 1
+            win.z = topPinnedZ
+        } else {
+            topZ += 1
+            win.z = topZ
+        }
+    }
 
     function syncRunningWindows() {
         var next = []
@@ -57,8 +71,13 @@ Rectangle {
         }
         win.minimized = false
         win.active = true
-        topZ += 1
-        win.z = topZ
+        if (win.pinned) {
+            topPinnedZ += 1
+            win.z = topPinnedZ
+        } else {
+            topZ += 1
+            win.z = topZ
+        }
         syncRunningWindows()
     }
 
@@ -70,6 +89,9 @@ Rectangle {
                     return
                 }
                 if (w.minimized || !w.active) {
+                    activateWindow(w)
+                } else if (w.pinned) {
+                    // A pinned window is never minimized by toggling its taskbar entry.
                     activateWindow(w)
                 } else {
                     w.minimized = true
@@ -98,6 +120,10 @@ Rectangle {
 
         win.activated.connect(function() {
             desktopRoot.activateWindow(win)
+        })
+        win.pinnedChanged.connect(function() {
+            desktopRoot.updateWindowZOrder(win)
+            desktopRoot.syncRunningWindows()
         })
         win.minimizeRequested.connect(function() {
             win.active = false

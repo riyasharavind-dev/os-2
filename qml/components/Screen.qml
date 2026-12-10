@@ -1,4 +1,5 @@
 import QtQuick
+import QtQuick.Controls
 
 /**
  * @brief Reusable native application window container styled after Windows 11.
@@ -14,6 +15,7 @@ Item {
     property bool active: true
     property bool minimized: false
     property bool maximized: false
+    property bool pinned: false
 
     property int minWidth: 360
     property int minHeight: 240
@@ -159,7 +161,7 @@ Item {
                 }
             }
 
-            // Right-aligned Windows 11 Caption Controls (Minimize, Maximize/Restore, Close)
+            // Right-aligned caption controls (Minimize, Maximize/Restore, Pin, Close)
             Row {
                 id: controlsRow
                 anchors.right: parent.right
@@ -184,7 +186,8 @@ Item {
                         id: minMouse
                         anchors.fill: parent
                         hoverEnabled: true
-                        cursorShape: Qt.PointingHandCursor
+                        enabled: !screenRoot.pinned
+                        cursorShape: enabled ? Qt.PointingHandCursor : Qt.ArrowCursor
                         onClicked: {
                             screenRoot.minimized = true
                             screenRoot.minimizeRequested()
@@ -236,6 +239,62 @@ Item {
                         hoverEnabled: true
                         cursorShape: Qt.PointingHandCursor
                         onClicked: screenRoot.toggleMaximize()
+                    }
+                }
+
+                // Pin / Unpin (always on top within the application window layer)
+                Rectangle {
+                    width: 42
+                    height: parent.height
+                    color: screenRoot.pinned ? "#dbeafe" : (pinMouse.containsMouse ? "#e5e7eb" : "transparent")
+
+                    Canvas {
+                        id: pinIcon
+                        width: 14
+                        height: 14
+                        anchors.centerIn: parent
+                        antialiasing: true
+                        property bool hovered: pinMouse.containsMouse
+                        property bool isPinned: screenRoot.pinned
+                        property bool winActive: screenRoot.active
+                        onHoveredChanged: requestPaint()
+                        onIsPinnedChanged: requestPaint()
+                        onWinActiveChanged: requestPaint()
+                        Component.onCompleted: requestPaint()
+                        onPaint: {
+                            var ctx = getContext("2d")
+                            ctx.reset()
+                            ctx.strokeStyle = isPinned ? "#1d4ed8" : (hovered || winActive ? "#111827" : "#6b7280")
+                            ctx.fillStyle = ctx.strokeStyle
+                            ctx.lineWidth = 1.4
+                            ctx.lineCap = "round"
+                            ctx.lineJoin = "round"
+                            ctx.beginPath()
+                            ctx.moveTo(4, 1.5); ctx.lineTo(10, 1.5)
+                            ctx.lineTo(9, 5); ctx.lineTo(10.5, 7)
+                            ctx.lineTo(3.5, 7); ctx.lineTo(5, 5)
+                            ctx.closePath()
+                            ctx.fill()
+                            ctx.beginPath()
+                            ctx.moveTo(7, 7); ctx.lineTo(7, 12.5)
+                            ctx.moveTo(7, 12.5); ctx.lineTo(5.5, 11)
+                            ctx.stroke()
+                        }
+                    }
+
+                    ToolTip.visible: pinMouse.containsMouse
+                    ToolTip.text: screenRoot.pinned ? "Unpin Window" : "Pin Window"
+                    ToolTip.delay: 500
+
+                    MouseArea {
+                        id: pinMouse
+                        anchors.fill: parent
+                        hoverEnabled: true
+                        cursorShape: Qt.PointingHandCursor
+                        onClicked: {
+                            screenRoot.activated()
+                            screenRoot.pinned = !screenRoot.pinned
+                        }
                     }
                 }
 
