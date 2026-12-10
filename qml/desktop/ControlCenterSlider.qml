@@ -62,7 +62,9 @@ Item {
         cursorShape: root.available ? Qt.PointingHandCursor : Qt.ArrowCursor
         Accessible.role: Accessible.Slider
         Accessible.name: root.label
-        Accessible.value: root.available ? Math.round(root.previewValue) + "%" : "Unavailable"
+        Accessible.description: root.available
+                                ? root.label + ", " + Math.round(root.previewValue) + " percent"
+                                : root.label + " control is unavailable"
 
         ToolTip.visible: containsMouse && !root.available
         ToolTip.text: root.label + " control is unavailable on this system."
