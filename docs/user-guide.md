@@ -42,10 +42,12 @@ Open **Settings** from the Desktop or Launcher:
 
 ## 5. System Updates
 1. When an update is available, you will receive a notification or see **Update Available** in **Settings → System Update**.
-2. Click **Download & Update**. The OS downloads, verifies, and installs the update safely.
-3. If the update requires a restart, the screen shows **Restart required** → **Restarting...** and automatically reboots into the updated OS.
+2. Click **Download & Install**. The OS downloads, verifies, tests, and installs the update safely.
+3. If the update requires a restart, the screen shows **Restart required**. Choose **Restart Now** when you are ready; the OS does not restart automatically.
 4. After logging back in, a notification confirms **OS Update Completed**.
 5. If an update fails, your previous OS is preserved and an error message points to `/var/log/os-update.log`.
+
+Developers can run `os-update` from a clean source checkout in the Ubuntu VM. It refuses to fetch or update a checkout with local changes and uses the same verified update service as Settings.
 
 ---
 

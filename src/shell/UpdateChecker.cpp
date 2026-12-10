@@ -11,8 +11,8 @@
 #include <QLocale>
 #include <QNetworkReply>
 #include <QNetworkRequest>
-#include <QProcessEnvironment>
 #include <QStandardPaths>
+#include <QStringList>
 #include <QTextStream>
 #include <QUrl>
 
@@ -56,9 +56,11 @@ UpdateChecker::UpdateChecker(bool enableAutoCheck, QObject* parent)
       installedCommit_(QStringLiteral(OS_BUILD_COMMIT)),
       lastCheckedText_(QStringLiteral("Never")),
       healthStatusText_(QStringLiteral("Not checked")),
-      logFilePath_(QString::fromLatin1(kDefaultLogFile)) {
+      logFilePath_(QString::fromLatin1(kDefaultLogFile)),
+      apiUrl_(QUrl(QString::fromLatin1(kGitHubCommitsApi))) {
     connect(&networkManager_, &QNetworkAccessManager::finished,
             this, &UpdateChecker::handleReply);
+    refreshUpdateHistory();
 
     if (enableAutoCheck) {
         QTimer::singleShot(1500, this, &UpdateChecker::verifyPendingUpdateOnBoot);
@@ -95,13 +97,49 @@ void UpdateChecker::refreshLogTail() {
     QFile f(logFilePath());
     if (!f.open(QIODevice::ReadOnly | QIODevice::Text)) {
         logTailText_ = QStringLiteral("Update log not readable at %1").arg(logFilePath());
+        refreshUpdateHistory();
         emit stateChanged();
         return;
     }
     const QStringList allLines = QString::fromUtf8(f.readAll()).split(QLatin1Char('\n'));
     const int start = qMax(0, allLines.size() - 60);
     logTailText_ = allLines.mid(start).join(QLatin1Char('\n')).trimmed();
+    refreshUpdateHistory();
     emit stateChanged();
+}
+
+void UpdateChecker::refreshUpdateHistory() {
+    QFile f(logFilePath());
+    if (!f.open(QIODevice::ReadOnly | QIODevice::Text)) {
+        updateHistoryText_ = QStringLiteral("No update history is available.");
+        return;
+    }
+
+    constexpr qint64 maxHistoryBytes = 64 * 1024;
+    if (f.size() > maxHistoryBytes) {
+        f.seek(f.size() - maxHistoryBytes);
+    }
+    const QStringList lines = QString::fromUtf8(f.readAll()).split(QLatin1Char('\n'));
+    QStringList events;
+    for (const QString& line : lines) {
+        const QString trimmed = line.trimmed();
+        if (trimmed.contains(QStringLiteral("[OS-UPDATE] Started")) ||
+            trimmed.contains(QStringLiteral("[OS-UPDATE] Target commit:")) ||
+            trimmed.contains(QStringLiteral("[OS-UPDATE] Finished cleanly")) ||
+            trimmed.contains(QStringLiteral("[OS-UPDATE] Update aborted")) ||
+            trimmed.contains(QStringLiteral("[OS-UPDATE] Installation failed")) ||
+            trimmed.contains(QStringLiteral("[OS-UPDATE] CRITICAL:")) ||
+            trimmed.contains(QStringLiteral("[ROLLBACK]")) ||
+            trimmed.startsWith(QStringLiteral("Error:"))) {
+            events.append(trimmed);
+        }
+    }
+
+    const int start = qMax(0, events.size() - 12);
+    updateHistoryText_ = events.mid(start).join(QLatin1Char('\n'));
+    if (updateHistoryText_.isEmpty()) {
+        updateHistoryText_ = QStringLiteral("No update history is available.");
+    }
 }
 
 QString UpdateChecker::statusText() const {
@@ -155,7 +193,7 @@ void UpdateChecker::checkForUpdates() {
     errorMessage_.clear();
     emit stateChanged();
 
-    QNetworkRequest request{QUrl{QString::fromLatin1(kGitHubCommitsApi)}};
+    QNetworkRequest request{apiUrl_};
     request.setRawHeader("User-Agent", "ProjectOS-UpdateChecker/0.1");
     request.setRawHeader("Accept", "application/vnd.github+json");
     if (!lastEtag_.isEmpty()) {
@@ -255,7 +293,7 @@ void UpdateChecker::handleReply(QNetworkReply* reply) {
 
     if (updateAvailable_ && lastNotifiedCommit_ != sha) {
         lastNotifiedCommit_ = sha;
-        emit newUpdateDetected();
+        emit newUpdateDetected(latestCommitShort(), latestCommitMessage_);
     }
 }
 
@@ -269,8 +307,12 @@ void UpdateChecker::fallbackGitLsRemote() {
             phase_ = updateCompleted_ ? Phase::Completed : Phase::Idle;
         }
 
+        const bool timedOut = proc->property("updateCheckTimedOut").toBool();
         if (exitStatus != QProcess::NormalExit || exitCode != 0) {
-            errorMessage_ = QStringLiteral("Unable to reach GitHub.");
+            errorMessage_ = timedOut
+                                ? QStringLiteral("GitHub API and git fallback timed out.")
+                                : QStringLiteral("Unable to reach GitHub (API and git fallback failed).");
+            common::Logger::warn("UpdateChecker", errorMessage_.toStdString());
             emit stateChanged();
             return;
         }
@@ -285,6 +327,9 @@ void UpdateChecker::fallbackGitLsRemote() {
 
         errorMessage_.clear();
         latestCommit_ = sha;
+        latestCommitMessage_.clear();
+        latestCommitAuthor_.clear();
+        latestCommitDate_.clear();
         const bool knownInstalled = !installedCommit_.isEmpty() &&
                                     installedCommit_ != QStringLiteral("unknown");
         updateAvailable_ = knownInstalled
@@ -300,11 +345,36 @@ void UpdateChecker::fallbackGitLsRemote() {
         emit stateChanged();
         if (updateAvailable_ && lastNotifiedCommit_ != sha) {
             lastNotifiedCommit_ = sha;
-            emit newUpdateDetected();
+            emit newUpdateDetected(latestCommitShort(), latestCommitMessage_);
         }
     });
 
-    proc->start(QStringLiteral("git"),
+    connect(proc, &QProcess::errorOccurred, this,
+            [this, proc](QProcess::ProcessError error) {
+        if (error != QProcess::FailedToStart) {
+            return;
+        }
+
+        const QString processError = proc->errorString();
+        proc->deleteLater();
+        checking_ = false;
+        if (!updating_ && !restarting_) {
+            phase_ = updateCompleted_ ? Phase::Completed : Phase::Idle;
+        }
+        errorMessage_ = QStringLiteral("GitHub API check failed and git fallback could not start: %1")
+                            .arg(processError);
+        common::Logger::warn("UpdateChecker", errorMessage_.toStdString());
+        emit stateChanged();
+    });
+
+    QTimer::singleShot(15000, proc, [proc]() {
+        if (proc->state() != QProcess::NotRunning) {
+            proc->setProperty("updateCheckTimedOut", true);
+            proc->kill();
+        }
+    });
+
+    proc->start(gitExecutable_,
                 {QStringLiteral("ls-remote"),
                  QStringLiteral("https://github.com/riyasharavind-dev/os-2.git"),
                  QStringLiteral("refs/heads/main")});
@@ -331,6 +401,7 @@ void UpdateChecker::installUpdate() {
     rebootRequired_ = false;
     restarting_ = false;
     updateCompleted_ = false;
+    rollbackFailed_ = false;
     phase_ = Phase::Downloading;
     updateProgress_ = 0.05;
     updateStageText_ = QStringLiteral("Preparing update...");
@@ -344,20 +415,36 @@ void UpdateChecker::installUpdate() {
     installProcess_ = new QProcess(this);
     installProcess_->setProcessChannelMode(QProcess::MergedChannels);
 
-    QProcessEnvironment env = QProcessEnvironment::systemEnvironment();
+    QStringList helperArgs{QStringLiteral("-n"), helperPath};
     if (!latestCommit_.isEmpty()) {
-        env.insert(QStringLiteral("OS_UPDATE_EXPECTED_COMMIT"), latestCommit_);
+        helperArgs << QStringLiteral("--expected-commit") << latestCommit_;
     }
-    installProcess_->setProcessEnvironment(env);
 
     connect(installProcess_, &QProcess::readyReadStandardOutput,
             this, &UpdateChecker::handleInstallOutput);
     connect(installProcess_,
             QOverload<int, QProcess::ExitStatus>::of(&QProcess::finished),
             this, &UpdateChecker::handleInstallFinished);
+    connect(installProcess_, &QProcess::errorOccurred, this,
+            [this](QProcess::ProcessError error) {
+        if (error != QProcess::FailedToStart || !updating_) {
+            return;
+        }
+        updating_ = false;
+        phase_ = Phase::Failed;
+        rebootRequired_ = false;
+        restarting_ = false;
+        updateCompleted_ = false;
+        rollbackFailed_ = false;
+        refreshUpdateHistory();
+        errorMessage_ = QStringLiteral("Unable to start the update helper: %1")
+                            .arg(installProcess_->errorString());
+        updateStageText_ = QStringLiteral("Update failed before installation.");
+        common::Logger::error("UpdateChecker", errorMessage_.toStdString());
+        emit stateChanged();
+    });
 
-    installProcess_->start(QStringLiteral("sudo"),
-                           {QStringLiteral("-n"), helperPath});
+    installProcess_->start(QStringLiteral("sudo"), helperArgs);
 }
 
 void UpdateChecker::processInstallLine(const QString& rawLine) {
@@ -438,6 +525,15 @@ void UpdateChecker::processInstallLine(const QString& rawLine) {
         return;
     }
 
+    if (line.contains(QStringLiteral("CRITICAL: automatic rollback failed"),
+                      Qt::CaseInsensitive) ||
+        line.contains(QStringLiteral("CRITICAL: rollback helper is unavailable"),
+                      Qt::CaseInsensitive)) {
+        rollbackFailed_ = true;
+        lastInstallErrorLine_ = line;
+        return;
+    }
+
     if (line.startsWith(QStringLiteral("[OS-UPDATE]"))) {
         return;
     }
@@ -475,6 +571,7 @@ void UpdateChecker::handleInstallOutput() {
 
 void UpdateChecker::handleInstallFinished(int exitCode, QProcess::ExitStatus exitStatus) {
     updating_ = false;
+    refreshUpdateHistory();
     if (exitStatus != QProcess::NormalExit || exitCode != 0) {
         phase_ = Phase::Failed;
         rebootRequired_ = false;
@@ -483,18 +580,34 @@ void UpdateChecker::handleInstallFinished(int exitCode, QProcess::ExitStatus exi
         const QString stagePrefix = lastStageLabel_.isEmpty()
                                         ? QStringLiteral("Update failed")
                                         : QStringLiteral("Failed during '%1'").arg(lastStageLabel_);
-        errorMessage_ = lastInstallErrorLine_.isEmpty()
-                            ? QStringLiteral("%1 (exit %2). Previous OS version preserved. Logs: %3")
-                                  .arg(stagePrefix)
-                                  .arg(exitCode)
-                                  .arg(logFilePath())
-                            : QStringLiteral("%1 (exit %2): %3 — Logs: %4")
-                                  .arg(stagePrefix)
-                                  .arg(exitCode)
-                                  .arg(lastInstallErrorLine_, logFilePath());
-        updateStageText_ = lastStageLabel_.isEmpty()
-                               ? QStringLiteral("Update failed. Previous OS preserved.")
-                               : QStringLiteral("Failed during %1 Previous OS preserved.").arg(lastStageLabel_);
+        if (rollbackFailed_) {
+            errorMessage_ =
+                QStringLiteral("%1 (exit %2): %3. Automatic rollback failed; manual recovery may be required. Logs: %4")
+                    .arg(stagePrefix)
+                    .arg(exitCode)
+                    .arg(lastInstallErrorLine_, logFilePath());
+            updateStageText_ =
+                QStringLiteral("Update and rollback failed. Manual recovery may be required.");
+        } else if (lastInstallErrorLine_.isEmpty()) {
+            errorMessage_ =
+                QStringLiteral("%1 (exit %2). Previous OS version preserved. Logs: %3")
+                    .arg(stagePrefix)
+                    .arg(exitCode)
+                    .arg(logFilePath());
+            updateStageText_ = lastStageLabel_.isEmpty()
+                                   ? QStringLiteral("Update failed. Previous OS preserved.")
+                                   : QStringLiteral("Failed during %1 Previous OS preserved.")
+                                         .arg(lastStageLabel_);
+        } else {
+            errorMessage_ = QStringLiteral("%1 (exit %2): %3 — Logs: %4")
+                                .arg(stagePrefix)
+                                .arg(exitCode)
+                                .arg(lastInstallErrorLine_, logFilePath());
+            updateStageText_ = lastStageLabel_.isEmpty()
+                                   ? QStringLiteral("Update failed. Previous OS preserved.")
+                                   : QStringLiteral("Failed during %1 Previous OS preserved.")
+                                         .arg(lastStageLabel_);
+        }
         common::Logger::error("UpdateChecker", errorMessage_.toStdString());
         emit stateChanged();
         return;
@@ -503,11 +616,8 @@ void UpdateChecker::handleInstallFinished(int exitCode, QProcess::ExitStatus exi
     if (rebootRequired_) {
         phase_ = Phase::RestartRequired;
         updateProgress_ = 0.98;
-        updateStageText_ = QStringLiteral("Restart required. Preparing automatic reboot...");
+        updateStageText_ = QStringLiteral("Restart required. Choose Restart Now when ready.");
         emit stateChanged();
-        emit rebootRequested();
-
-        QTimer::singleShot(1500, this, &UpdateChecker::triggerReboot);
         return;
     }
 
@@ -541,7 +651,7 @@ void UpdateChecker::triggerReboot() {
     if (!err.isEmpty()) {
         restarting_ = false;
         phase_ = Phase::RestartRequired;
-        errorMessage_ = QStringLiteral("Update installed, but automatic reboot failed: %1").arg(err);
+        errorMessage_ = QStringLiteral("Unable to restart the system: %1").arg(err);
         updateStageText_ = QStringLiteral("Restart required. Please restart manually.");
         common::Logger::error("UpdateChecker", errorMessage_.toStdString());
         emit stateChanged();

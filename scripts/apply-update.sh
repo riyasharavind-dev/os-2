@@ -1,12 +1,8 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
-if [[ "${EUID}" -ne 0 ]] && [[ "${OS_UPDATE_ALLOW_NONROOT:-0}" != "1" ]]; then
-    echo "Error: os-apply-update must run as root." >&2
-    exit 1
-fi
-
 REPO_URL="${OS_UPDATE_REPO_URL:-https://github.com/riyasharavind-dev/os-2.git}"
+UPDATE_BRANCH="main"
 CACHE_DIR="${OS_UPDATE_CACHE_DIR:-/var/cache/os-update}"
 SRC_DIR="${CACHE_DIR}/os-2"
 BACKUP_DIR="${CACHE_DIR}/backup"
@@ -27,19 +23,33 @@ MANIFEST_FILE=""
 SIG_FILE=""
 REQUIRE_SIGNATURE="${OS_UPDATE_REQUIRE_SIGNATURE:-0}"
 ALLOW_RECOVERY_DOWNGRADE=0
+EXPECTED_COMMIT="${OS_UPDATE_EXPECTED_COMMIT:-}"
+PRINT_CONFIG=0
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 
 while [[ $# -gt 0 ]]; do
     case "$1" in
-        --package) PACKAGE_FILE="$2"; shift 2 ;;
-        --manifest) MANIFEST_FILE="$2"; shift 2 ;;
-        --sig) SIG_FILE="$2"; shift 2 ;;
+        --package) [[ $# -ge 2 ]] || { echo "Missing value for --package." >&2; exit 2; }; PACKAGE_FILE="$2"; shift 2 ;;
+        --manifest) [[ $# -ge 2 ]] || { echo "Missing value for --manifest." >&2; exit 2; }; MANIFEST_FILE="$2"; shift 2 ;;
+        --sig) [[ $# -ge 2 ]] || { echo "Missing value for --sig." >&2; exit 2; }; SIG_FILE="$2"; shift 2 ;;
+        --expected-commit) [[ $# -ge 2 ]] || { echo "Missing value for --expected-commit." >&2; exit 2; }; EXPECTED_COMMIT="$2"; shift 2 ;;
         --require-signature) REQUIRE_SIGNATURE=1; shift ;;
         --allow-recovery-downgrade) ALLOW_RECOVERY_DOWNGRADE=1; shift ;;
+        --print-config) PRINT_CONFIG=1; shift ;;
         --source-build) shift ;; # explicit developer source build mode
         *) echo "Unknown option: $1" >&2; exit 2 ;;
     esac
 done
+
+if [[ "${PRINT_CONFIG}" -eq 1 ]]; then
+    printf '%s\n%s\n' "${REPO_URL}" "${UPDATE_BRANCH}"
+    exit 0
+fi
+
+if [[ "${EUID}" -ne 0 ]] && [[ "${OS_UPDATE_ALLOW_NONROOT:-0}" != "1" ]]; then
+    echo "Error: os-apply-update must run as root." >&2
+    exit 1
+fi
 
 mkdir -p "$(dirname "${LOG_FILE}")" "${CACHE_DIR}" "${STATE_DIR}" "$(dirname "${LOCK_FILE}")"
 exec > >(tee -a "${LOG_FILE}") 2>&1
@@ -61,6 +71,7 @@ BACKUP_READY=0
 
 rollback_on_error() {
     local exit_code=$?
+    local rollback_status=0
     if [[ ${INSTALL_ACTIVE} -eq 1 && ${BACKUP_READY} -eq 1 ]]; then
         echo "[OS-UPDATE] Installation failed (exit ${exit_code}); restoring previous OS files from snapshot..." >&2
         if [[ -x "${SCRIPT_DIR}/os-rollback.sh" ]]; then
@@ -73,9 +84,15 @@ rollback_on_error() {
             OS_UPDATE_PLYMOUTH_DIR="${PLYMOUTH_DIR}" \
             OS_UPDATE_ASSETS_DIR="${ASSETS_DIR}" \
             OS_UPDATE_APPS_DIR="${APPS_DIR}" \
-            "${SCRIPT_DIR}/os-rollback.sh" "Installation failed (exit ${exit_code})" || true
+            "${SCRIPT_DIR}/os-rollback.sh" "Installation failed (exit ${exit_code})" || rollback_status=$?
+            if [[ ${rollback_status} -eq 0 ]]; then
+                echo "[OS-UPDATE] Rollback to previous OS files completed. Logs preserved at ${LOG_FILE}." >&2
+            else
+                echo "[OS-UPDATE] CRITICAL: automatic rollback failed (exit ${rollback_status}). Manual recovery may be required. Snapshot: ${SNAPSHOT_DIR}; logs: ${LOG_FILE}." >&2
+            fi
+        else
+            echo "[OS-UPDATE] CRITICAL: rollback helper is unavailable. Manual recovery may be required. Snapshot: ${SNAPSHOT_DIR}; logs: ${LOG_FILE}." >&2
         fi
-        echo "[OS-UPDATE] Rollback to previous OS files completed. Logs preserved at ${LOG_FILE}." >&2
     else
         echo "[OS-UPDATE] Update aborted before system installation (exit ${exit_code}). Running OS was not modified. Logs: ${LOG_FILE}" >&2
     fi
@@ -186,11 +203,11 @@ else
 GIT_BEFORE_BYTES="$(du -sb "${SRC_DIR}/.git" 2>/dev/null | awk '{print $1}' || echo 0)"
 if [[ ! -d "${SRC_DIR}/.git" ]]; then
     rm -rf "${SRC_DIR}"
-    git clone --branch main --single-branch "${REPO_URL}" "${SRC_DIR}"
+    git clone --branch "${UPDATE_BRANCH}" --single-branch "${REPO_URL}" "${SRC_DIR}"
 else
     git -c safe.directory="${SRC_DIR}" -C "${SRC_DIR}" checkout -- scripts/*.sh 2>/dev/null || true
-    git -c safe.directory="${SRC_DIR}" -C "${SRC_DIR}" fetch origin main
-    git -c safe.directory="${SRC_DIR}" -C "${SRC_DIR}" reset --hard origin/main
+    git -c safe.directory="${SRC_DIR}" -C "${SRC_DIR}" fetch origin "${UPDATE_BRANCH}"
+    git -c safe.directory="${SRC_DIR}" -C "${SRC_DIR}" reset --hard "origin/${UPDATE_BRANCH}"
 fi
 GIT_AFTER_BYTES="$(du -sb "${SRC_DIR}/.git" 2>/dev/null | awk '{print $1}' || echo 0)"
 GIT_DELTA_BYTES=$(( GIT_AFTER_BYTES > GIT_BEFORE_BYTES ? GIT_AFTER_BYTES - GIT_BEFORE_BYTES : 0 ))
@@ -205,8 +222,8 @@ if [[ -z "${NEW_COMMIT}" ]]; then
     exit 1
 fi
 
-if [[ -n "${OS_UPDATE_EXPECTED_COMMIT:-}" ]] && [[ "${NEW_COMMIT}" != "${OS_UPDATE_EXPECTED_COMMIT}" ]]; then
-    echo "Error: Downloaded commit (${NEW_COMMIT}) does not match expected commit (${OS_UPDATE_EXPECTED_COMMIT})." >&2
+if [[ -n "${EXPECTED_COMMIT}" ]] && [[ "${NEW_COMMIT}" != "${EXPECTED_COMMIT}" ]]; then
+    echo "Error: Downloaded commit (${NEW_COMMIT}) does not match expected commit (${EXPECTED_COMMIT})." >&2
     exit 1
 fi
 
@@ -264,6 +281,8 @@ for b in "${BUILT_BINS[@]}"; do
 done
 fi # end developer source mode
 
+echo "[OS-UPDATE] Target commit: ${NEW_COMMIT}"
+
 if [[ "${DRY_RUN}" == "1" ]]; then
     echo "[REBOOT_REQUIRED:0]"
     echo "[STAGE:100] Dry-run verification completed."
@@ -273,7 +292,7 @@ fi
 echo "[STAGE:70] Creating persistent recoverable snapshot..."
 rm -rf "${BACKUP_DIR}" "${SNAPSHOT_DIR}"
 mkdir -p "${BACKUP_DIR}/bin" "${BACKUP_DIR}/etc_os" "${BACKUP_DIR}/assets" "${BACKUP_DIR}/plymouth" "${BACKUP_DIR}/apps"
-for bin_name in os-shell os-boot-renderer os-display-probe os-photos os-system-monitor os-apply-update os-verify-package os-health-check os-rollback; do
+for bin_name in os-shell os-boot-renderer os-display-probe os-photos os-system-monitor os-apply-update os-update os-verify-package os-health-check os-rollback; do
     if [[ -f "${INSTALL_PREFIX}/bin/${bin_name}" ]]; then
         cp -a "${INSTALL_PREFIX}/bin/${bin_name}" "${BACKUP_DIR}/bin/"
     fi
@@ -357,6 +376,7 @@ INSTALLED_BINS=(
     "${INSTALL_PREFIX}/bin/os-boot-renderer"
     "${INSTALL_PREFIX}/bin/os-display-probe"
     "${INSTALL_PREFIX}/bin/os-apply-update"
+    "${INSTALL_PREFIX}/bin/os-update"
 )
 for b in "${INSTALLED_BINS[@]}"; do
     if [[ ! -s "${b}" ]]; then
@@ -378,7 +398,7 @@ if [[ ! -s /etc/systemd/system/os-session.service ]] || [[ ! -s /etc/pam.d/os-lo
     fi
 fi
 
-chmod 0755 "${INSTALL_PREFIX}/bin/os-shell" "${INSTALL_PREFIX}/bin/os-boot-renderer" "${INSTALL_PREFIX}/bin/os-display-probe" "${INSTALL_PREFIX}/bin/os-apply-update"
+chmod 0755 "${INSTALL_PREFIX}/bin/os-shell" "${INSTALL_PREFIX}/bin/os-boot-renderer" "${INSTALL_PREFIX}/bin/os-display-probe" "${INSTALL_PREFIX}/bin/os-apply-update" "${INSTALL_PREFIX}/bin/os-update"
 
 if [[ "${OS_UPDATE_SKIP_SUDOERS:-0}" != "1" ]]; then
     POWER_SUDOERS="/etc/sudoers.d/os-power"

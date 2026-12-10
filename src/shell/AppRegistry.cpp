@@ -364,6 +364,15 @@ bool AppRegistry::launch(const QString& execCommand) const {
 
 bool AppRegistry::launchEntry(const QVariantMap& entry) {
     const QString internalId = entry.value(QStringLiteral("internalId")).toString();
+    const QString name = entry.value(QStringLiteral("name")).toString();
+    if (internalId == QStringLiteral("settings") ||
+        name.compare(QStringLiteral("Settings"), Qt::CaseInsensitive) == 0) {
+        common::Logger::info(
+            "AppRegistry",
+            QStringLiteral("Settings launch request received (internalId='%1', exec='%2')")
+                .arg(internalId, entry.value(QStringLiteral("exec")).toString())
+                .toStdString());
+    }
     if (!internalId.isEmpty()) {
         emit internalAppRequested(internalId);
         return true;

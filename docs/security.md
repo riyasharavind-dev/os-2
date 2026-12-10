@@ -44,7 +44,8 @@
 ## 3. Update Integrity & Security Boundaries
 
 - **Implemented**:
-  - Expected commit SHA verification (`OS_UPDATE_EXPECTED_COMMIT`) and `git fsck --connectivity-only` before building.
+  - Expected commit SHA verification (`--expected-commit`; environment fallback for direct helper use) and `git fsck --connectivity-only` before building.
+  - `os-update` checks the source tree as the logged-in user, refuses tracked/untracked local changes and divergent commits, and allows only a fast-forward from the update service's configured remote/branch. Privileged build/deployment remains in the existing update helper; the graphical shell is never elevated.
   - Pre-install build + `ctest` + ELF header verification before modifying `/usr/local/bin/`.
   - Pre-install backup and `ERR`-trap restoration on install failure.
   - Post-boot `OS_BUILD_COMMIT` verification against `/var/lib/os-update/pending-verification`.

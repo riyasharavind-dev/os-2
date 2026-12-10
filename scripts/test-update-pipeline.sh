@@ -113,4 +113,16 @@ if OS_UPDATE_STATE_DIR="${TMP}/state" OS_UPDATE_INSTALL_PREFIX="${TMP}/prefix" O
 fi
 grep -q 'RECOVERY_LIMIT_REACHED' "${TMP}/state/last-rollback"
 
+# 8. Rolling back to a snapshot from before os-update removes the new command
+mkdir -p "${TMP}/old-state/rollback-snapshot/bin" "${TMP}/old-prefix/bin"
+printf 'NEW_OS_UPDATE' > "${TMP}/old-prefix/bin/os-update"
+OS_UPDATE_STATE_DIR="${TMP}/old-state" \
+OS_UPDATE_INSTALL_PREFIX="${TMP}/old-prefix" \
+OS_UPDATE_SYSTEMCTL_DISABLE=1 \
+"${ROOT_DIR}/scripts/os-rollback.sh" "Rollback to an older installation"
+if [[ -e "${TMP}/old-prefix/bin/os-update" ]]; then
+    echo "FAIL: rollback retained os-update absent from the previous snapshot" >&2
+    exit 1
+fi
+
 echo "[TEST-UPDATE-PIPELINE] All package verification, signature, rollback, and loop-bound tests passed."

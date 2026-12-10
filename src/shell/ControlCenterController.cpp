@@ -577,6 +577,10 @@ void ControlCenterController::connectWifi(const QString& ssid, const QString& pa
         wifiService_->connectToNetwork(ssid, password);
         return;
     }
+    if (!password.isEmpty()) {
+        setFeedback(QStringLiteral("Secure Wi-Fi connection is unavailable because the shared Wi-Fi service is not initialized."));
+        return;
+    }
     if (!wifiAvailable_ || ssid.trimmed().isEmpty()) {
         setFeedback(QStringLiteral("Wi-Fi is unavailable or SSID is empty."));
         return;

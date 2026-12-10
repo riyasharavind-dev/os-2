@@ -25,6 +25,13 @@ Window {
             return "qrc:/qml/desktop/DesktopScreen.qml"
         }
 
+        onLoaded: console.info("Loaded session screen:", source)
+        onStatusChanged: {
+            if (status === Loader.Error) {
+                console.error("Failed to load session screen:", source)
+            }
+        }
+
         Behavior on opacity {
             NumberAnimation {
                 duration: 280

@@ -176,25 +176,44 @@ Rectangle {
 
     function openSettingsWindow(sectionId) {
         var targetSection = sectionId ? sectionId : "update"
+        console.info("[Settings] Window request received for section:", targetSection)
         if (settingsWindowInstance) {
             settingsWindowInstance.activeSection = targetSection
             activateWindow(settingsWindowInstance)
+            console.info("[Settings] Existing window focused; visible:", settingsWindowInstance.visible)
             return
         }
         var comp = Qt.createComponent("qrc:/qml/apps/SettingsWindow.qml")
-        if (comp.status === Component.Ready) {
-            var win = comp.createObject(windowLayer, {
-                x: Math.max(24, Math.round((windowLayer.width - 720) / 2)),
-                y: Math.max(16, Math.round((windowLayer.height - 480) / 2)),
-                z: ++topZ,
-                active: true,
-                activeSection: targetSection
-            })
-            if (win) {
-                settingsWindowInstance = win
-                registerWindow(win, "settings")
+        if (comp.status !== Component.Ready) {
+            var loadError = comp.errorString()
+            if (loadError.length === 0) {
+                loadError = "Settings component status: " + comp.status
             }
+            console.error("Failed to load SettingsWindow.qml:", loadError)
+            notificationManager.notify("Settings Launch Failed", loadError, "SYSTEM")
+            return
         }
+        console.info("[Settings] SettingsWindow.qml resolved; creating native window")
+
+        var win = comp.createObject(windowLayer, {
+            x: Math.max(24, Math.round((windowLayer.width - 720) / 2)),
+            y: Math.max(16, Math.round((windowLayer.height - 480) / 2)),
+            z: ++topZ,
+            active: true,
+            activeSection: targetSection
+        })
+        if (!win) {
+            var createError = comp.errorString()
+            if (createError.length === 0) {
+                createError = "Settings window creation returned no object."
+            }
+            console.error("Failed to create SettingsWindow.qml:", createError)
+            notificationManager.notify("Settings Launch Failed", createError, "SYSTEM")
+            return
+        }
+        settingsWindowInstance = win
+        registerWindow(win, "settings")
+        console.info("[Settings] Native window created and shown; visible:", win.visible)
     }
 
     function openPhotosWindow(imagePath) {
@@ -496,6 +515,7 @@ Rectangle {
         target: appRegistry
         function onInternalAppRequested(internalId) {
             if (internalId === "settings") {
+                console.info("[Settings] DesktopScreen received internal launch request")
                 desktopRoot.openSettingsWindow("update")
             } else if (internalId === "files") {
                 desktopRoot.openFilesWindow("")

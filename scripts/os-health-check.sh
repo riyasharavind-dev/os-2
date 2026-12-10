@@ -27,6 +27,10 @@ if [[ ! -x "${INSTALL_PREFIX}/bin/os-apply-update" ]]; then
     echo "[HEALTH-CHECK] Failed: Missing executable ${INSTALL_PREFIX}/bin/os-apply-update" >&2
     exit 22
 fi
+if [[ ! -x "${INSTALL_PREFIX}/bin/os-update" ]]; then
+    echo "[HEALTH-CHECK] Failed: Missing executable ${INSTALL_PREFIX}/bin/os-update" >&2
+    exit 22
+fi
 
 if [[ "${OS_UPDATE_SYSTEMCTL_DISABLE:-0}" != "1" ]]; then
     if [[ ! -s "${SYSTEMD_DIR}/os-session.service" ]] || [[ ! -s "${PAM_DIR}/os-login" ]]; then

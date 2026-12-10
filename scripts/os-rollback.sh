@@ -50,6 +50,10 @@ if [[ ! -d "${SNAPSHOT_DIR}" ]]; then
     exit 31
 fi
 
+if [[ ! -f "${SNAPSHOT_DIR}/bin/os-update" ]]; then
+    rm -f "${INSTALL_PREFIX}/bin/os-update"
+fi
+
 NEXT_ATTEMPTS=$(( ATTEMPTS + 1 ))
 if [[ -f "${TX_FILE}" ]]; then
     sed -i "s/^RECOVERY_ATTEMPTS=.*/RECOVERY_ATTEMPTS=${NEXT_ATTEMPTS}/" "${TX_FILE}" 2>/dev/null || true

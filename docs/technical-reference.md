@@ -51,7 +51,13 @@ D:\os-dev/
 | `userAccounts` | `os::shell::UserAccounts` | Local user discovery (`/etc/passwd`) and avatar resolution |
 | `lockScreenSettings` | `os::shell::LockScreenSettings` | Lock Screen wallpaper & privacy/clock/control persistence |
 | `biometricAuth` | `os::shell::BiometricAuthManager` | V4L2 camera probe/capture, face enrollment/matching, liveness, lockout & activity log |
-| `updateChecker` | `os::shell::UpdateChecker` | GitHub `main` check, `os-apply-update` runner, reboot trigger, post-boot verify |
+| `updateChecker` | `os::shell::UpdateChecker` | Desktop-stage GitHub `main` check, commit comparison and notification signal, `os-apply-update` runner, reboot trigger, post-boot verify |
+
+During a desktop session, `UpdateChecker` checks shortly after startup and every 60 seconds. A new commit emits its short SHA and first-line message; `main.cpp` sends a native Island/Notification Center notification whose action opens Settings → Update. Do Not Disturb suppresses the Island preview while retaining the notification in history. If the API fails, the checker falls back to `git ls-remote`; fallback start failures and timeouts clear the checking state and surface an error in Settings.
+
+Settings is registered as an internal app and opened by `DesktopScreen.openSettingsWindow()`. Its `SettingsWindow.qml` is a lightweight native window shell that loads the existing sections from `SettingsWindowContent.qml` through a `Loader`; section-content load errors are logged and leave the window available with an explanatory fallback. Both QML resources are embedded by `src/shell/shell.qrc`.
+
+The Settings launch regression introduced in commit `309b98b` was a QML parse error in the Update section: a `lineHeight` property was left outside its `Text` element and an extra closing brace followed it. The previous `DesktopScreen.openSettingsWindow()` path silently ignored any component status other than `Ready`, which concealed the parse failure and created no window. The current source removes the malformed tail, reports component/create errors, and logs the App Menu click, internal launch routing, component resolution, and window visibility. This source-level correction must be rebuilt and installed on the target before it can be considered runtime-verified.
 
 ---
 
@@ -88,7 +94,7 @@ Managed by `LockScreenSettings` (`wallpaper_path`, clock seconds, Island visibil
 - **Systemd Unit**: `/etc/systemd/system/os-session.service` (generated from [os-session.service.in](../systemd/os-session.service.in)).
   - `ExecStart=@OS_SHELL_EXEC_PATH@` (`/usr/local/bin/os-shell`)
   - `Restart=always`, `RestartSec=2`, `User=root`, `Group=root`, `TTYPath=/dev/tty1`, `WantedBy=graphical.target`.
-- **PAM Service**: `/etc/pam.d/os-login` ([config/pam/os-login](../config/pam/os-login)) using `pam_unix.so`, `pam_nologin.so`, `pam_limits.so`, `pam_env.so`, and optional `pam_gnome_keyring.so`.
+- **PAM Service**: `/etc/pam.d/os-login` ([config/pam/os-login](../config/pam/os-login)) using `pam_unix.so`, `pam_nologin.so`, `pam_limits.so`, `pam_env.so`, and optional `pam_systemd.so`. No GNOME keyring module is required.
 
 ---
 
@@ -100,6 +106,7 @@ Managed by `LockScreenSettings` (`wallpaper_path`, clock seconds, Island visibil
 | `/usr/local/bin/os-boot-renderer` | Early-boot DRM/KMS renderer |
 | `/usr/local/bin/os-display-probe` | Display & input diagnostic probe |
 | `/usr/local/bin/os-apply-update` | Root OTA update, backup/rollback, and verification helper |
+| `/usr/local/bin/os-update` | Regular-user local source preflight; delegates to `os-apply-update` |
 | `/etc/os/os.conf`, `/etc/os/desktop.conf` | Core OS and desktop configuration |
 | `/etc/os/last-user` | Last authenticated username for Login Screen prioritization |
 | `/etc/pam.d/os-login` | PAM configuration |

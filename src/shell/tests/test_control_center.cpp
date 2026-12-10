@@ -121,6 +121,25 @@ int main(int argc, char** argv) {
         cc.setDoNotDisturb(false);
         CHECK(!notifications.doNotDisturb());
 
+        notifications.clearAll();
+        QString actionType;
+        QString actionTarget;
+        QObject::connect(&notifications, &NotificationManager::navigateRequested,
+                         [&actionType, &actionTarget](const QString& type, const QString& target) {
+            actionType = type;
+            actionTarget = target;
+        });
+        notifications.notifyWithAction(
+            QStringLiteral("System Update Available"),
+            QStringLiteral("Commit abcdef1 is available."),
+            QStringLiteral("SYSTEM UPDATE"),
+            QStringLiteral("settings"),
+            QStringLiteral("update"));
+        CHECK(notifications.hasNotification());
+        notifications.openNotification(notifications.activeId());
+        CHECK(actionType == QStringLiteral("settings"));
+        CHECK(actionTarget == QStringLiteral("update"));
+
         // 4. Quick Actions customization & persistence
         CHECK(cc.activeActionIds().size() == 8);
         cc.removeQuickAction(QStringLiteral("airplane"));

@@ -57,6 +57,9 @@ void NotificationManager::notifyWithAction(const QString& title,
     rebuildHistoryVariant();
 
     if (doNotDisturb_) {
+        common::Logger::info("NotificationManager",
+                             "Visible notification suppressed by Do Not Disturb: " +
+                             item.title.toStdString());
         return;
     }
 

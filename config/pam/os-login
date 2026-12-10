@@ -2,7 +2,6 @@
 # PAM configuration for os-shell graphical login
 
 auth       required     pam_unix.so nullok
-auth       optional     pam_gnome_keyring.so
 
 account    required     pam_nologin.so
 account    required     pam_unix.so

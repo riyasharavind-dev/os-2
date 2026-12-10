@@ -5,6 +5,7 @@
 #include <QProcess>
 #include <QString>
 #include <QTimer>
+#include <QUrl>
 
 #include <functional>
 
@@ -42,6 +43,7 @@ class UpdateChecker : public QObject {
     Q_PROPERTY(QString healthStatusText READ healthStatusText NOTIFY stateChanged)
     Q_PROPERTY(QString rollbackStatusText READ rollbackStatusText NOTIFY stateChanged)
     Q_PROPERTY(QString logTailText READ logTailText NOTIFY stateChanged)
+    Q_PROPERTY(QString updateHistoryText READ updateHistoryText NOTIFY stateChanged)
     Q_PROPERTY(QString logFilePath READ logFilePath CONSTANT)
 
 public:
@@ -67,6 +69,8 @@ public:
     void setStateDir(const QString& dir) { stateDir_ = dir; }
     void setLogFileForTesting(const QString& path) { logFilePath_ = path; }
     void setInstalledCommitForTesting(const QString& commit) { installedCommit_ = commit; }
+    void setApiUrlForTesting(const QUrl& url) { apiUrl_ = url; }
+    void setGitExecutableForTesting(const QString& executable) { gitExecutable_ = executable; }
 
     QString installedVersion() const { return installedVersion_; }
     QString installedCommitShort() const;
@@ -90,6 +94,7 @@ public:
     QString healthStatusText() const { return healthStatusText_; }
     QString rollbackStatusText() const { return rollbackStatusText_; }
     QString logTailText() const { return logTailText_; }
+    QString updateHistoryText() const { return updateHistoryText_; }
     QString logFilePath() const;
     Phase phase() const { return phase_; }
 
@@ -104,7 +109,7 @@ public:
 
 signals:
     void stateChanged();
-    void newUpdateDetected();
+    void newUpdateDetected(const QString& commitShort, const QString& commitMessage);
     void updateCompletedAfterReboot();
     void rebootRequested();
 
@@ -112,6 +117,7 @@ private:
     void handleReply(class QNetworkReply* reply);
     void fallbackGitLsRemote();
     void handleInstallOutput();
+    void refreshUpdateHistory();
 
     QNetworkAccessManager networkManager_;
     QTimer periodicTimer_;
@@ -138,7 +144,10 @@ private:
     QString healthStatusText_;
     QString rollbackStatusText_;
     QString logTailText_;
+    QString updateHistoryText_ = QStringLiteral("No update history available.");
     QString logFilePath_;
+    QUrl apiUrl_;
+    QString gitExecutable_ = QStringLiteral("git");
 
     Phase phase_ = Phase::Idle;
     bool checking_ = false;
@@ -147,6 +156,7 @@ private:
     bool rebootRequired_ = false;
     bool restarting_ = false;
     bool updateCompleted_ = false;
+    bool rollbackFailed_ = false;
     double updateProgress_ = 0.0;
 };
 

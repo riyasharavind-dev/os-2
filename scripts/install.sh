@@ -40,6 +40,7 @@ echo "[2/5] Verifying installed files..."
 REQUIRED_FILES=(
     "/usr/local/bin/os-shell"
     "/usr/local/bin/os-apply-update"
+    "/usr/local/bin/os-update"
     "/etc/os/os.conf"
     "/etc/os/desktop.conf"
     "/usr/share/os/assets/logo.png"
@@ -61,6 +62,7 @@ if ! head -c 4 /usr/local/bin/os-shell | grep -q $'\x7fELF'; then
 fi
 
 chmod 0755 /usr/local/bin/os-shell
+chmod 0755 /usr/local/bin/os-update
 if [[ -f /usr/local/bin/os-apply-update ]]; then
     chmod 0755 /usr/local/bin/os-apply-update
     SUDOERS_FILE="/etc/sudoers.d/os-update"

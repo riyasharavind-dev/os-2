@@ -113,6 +113,12 @@ install(PROGRAMS
 )
 
 install(PROGRAMS
+    scripts/os-update.sh
+    DESTINATION bin
+    RENAME os-update
+)
+
+install(PROGRAMS
     scripts/verify-package.sh
     DESTINATION bin
     RENAME os-verify-package

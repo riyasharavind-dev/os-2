@@ -57,6 +57,8 @@ REQUIRED_FILES=(
     "${ROOT_DIR}/plymouth/os-minimal/os-minimal.plymouth"
     "${ROOT_DIR}/plymouth/os-minimal/os-minimal.script"
     "${ROOT_DIR}/scripts/apply-update.sh"
+    "${ROOT_DIR}/scripts/os-update.sh"
+    "${ROOT_DIR}/scripts/test-os-update.sh"
     "${ROOT_DIR}/scripts/install.sh"
 )
 for f in "${REQUIRED_FILES[@]}"; do
@@ -97,6 +99,10 @@ echo "[VERIFY] Running full CTest suite..."
 export QT_QPA_PLATFORM="${QT_QPA_PLATFORM:-offscreen}"
 ctest --test-dir "${BUILD_DIR}" --output-on-failure
 
+echo "[VERIFY] Checking local updater dirty-tree protection..."
+bash "${ROOT_DIR}/scripts/test-os-update.sh"
+bash "${ROOT_DIR}/scripts/test-update-pipeline.sh"
+
 BUILT_BINS=(
     "${BUILD_DIR}/src/shell/os-shell"
     "${BUILD_DIR}/src/bootgfx/os-boot-renderer"
@@ -121,6 +127,7 @@ if [[ ${SKIP_INSTALL_CHECK} -eq 0 ]]; then
         "${STAGING_DIR}/usr/local/bin/os-boot-renderer"
         "${STAGING_DIR}/usr/local/bin/os-display-probe"
         "${STAGING_DIR}/usr/local/bin/os-apply-update"
+        "${STAGING_DIR}/usr/local/bin/os-update"
         "${STAGING_DIR}/etc/systemd/system/os-session.service"
         "${STAGING_DIR}/etc/pam.d/os-login"
         "${STAGING_DIR}/etc/os/os.conf"
@@ -138,6 +145,10 @@ if [[ ${SKIP_INSTALL_CHECK} -eq 0 ]]; then
             exit 1
         fi
     done
+    if [[ ! -x "${STAGING_DIR}/usr/local/bin/os-update" ]]; then
+        echo "Error: Staged os-update command is not executable." >&2
+        exit 1
+    fi
 
     if ! grep -q '^ExecStart=/usr/local/bin/os-shell' "${STAGING_DIR}/etc/systemd/system/os-session.service"; then
         echo "Error: os-session.service ExecStart mismatch." >&2

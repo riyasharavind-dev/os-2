@@ -34,6 +34,7 @@
 #endif
 #endif
 #include <csignal>
+#include <cerrno>
 #include <cstdlib>
 #include <cstring>
 #include <fcntl.h>
@@ -155,10 +156,15 @@ int runUiProcess(int argc,
     }
 
     QObject::connect(&updateChecker, &os::shell::UpdateChecker::newUpdateDetected,
-                     &notificationManager, [&notificationManager]() {
+                     &notificationManager, [&notificationManager](const QString& commitShort,
+                                                                  const QString& commitMessage) {
+        const QString details = commitMessage.isEmpty()
+                                    ? QStringLiteral("Commit %1 is available.").arg(commitShort)
+                                    : QStringLiteral("Commit %1 is available: %2")
+                                          .arg(commitShort, commitMessage);
         notificationManager.notifyWithAction(
             QStringLiteral("System Update Available"),
-            QStringLiteral("A new update is available for your OS."),
+            details,
             QStringLiteral("SYSTEM UPDATE"),
             QStringLiteral("settings"),
             QStringLiteral("update"));
@@ -352,6 +358,9 @@ int runSupervisor(const char* selfPath,
                 const_cast<char*>(deskFdArg.c_str()),
                 nullptr};
             execv(selfPath, args.data());
+            os::common::Logger::error(
+                "os-shell",
+                "Failed to exec non-root desktop process: " + std::string(std::strerror(errno)));
             _exit(127);
         }
 
@@ -415,7 +424,28 @@ int runSupervisor(const char* selfPath,
         close(deskSv[0]);
 
         int desktopStatus = 0;
-        waitpid(desktopPid, &desktopStatus, 0);
+        pid_t waitedPid = -1;
+        do {
+            waitedPid = waitpid(desktopPid, &desktopStatus, 0);
+        } while (waitedPid < 0 && errno == EINTR);
+        if (waitedPid == desktopPid) {
+            if (WIFEXITED(desktopStatus)) {
+                os::common::Logger::info(
+                    "os-shell",
+                    "Non-root desktop session exited with status " +
+                    std::to_string(WEXITSTATUS(desktopStatus)));
+            } else if (WIFSIGNALED(desktopStatus)) {
+                os::common::Logger::warn(
+                    "os-shell",
+                    "Non-root desktop session terminated by signal " +
+                    std::to_string(WTERMSIG(desktopStatus)));
+            }
+        } else {
+            os::common::Logger::error(
+                "os-shell",
+                "Failed waiting for non-root desktop process: " +
+                std::string(std::strerror(errno)));
+        }
         g_activeChildPid = -1;
 
         displayManager.restoreDisplayAccess();

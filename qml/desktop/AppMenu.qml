@@ -225,7 +225,15 @@ Rectangle {
                         cursorShape: Qt.PointingHandCursor
                         onClicked: {
                             menuRoot.userMenuOpen = false
-                            appRegistry.launchEntry(modelData)
+                            var isSettings = modelData.internalId === "settings" ||
+                                             modelData.name === "Settings"
+                            if (isSettings) {
+                                console.info("[Settings] App Menu item clicked")
+                            }
+                            var accepted = appRegistry.launchEntry(modelData)
+                            if (isSettings) {
+                                console.info("[Settings] AppRegistry launch request accepted:", accepted)
+                            }
                             menuRoot.closeRequested()
                         }
                     }
