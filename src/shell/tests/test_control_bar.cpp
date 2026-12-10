@@ -5,6 +5,8 @@
 #include <QQmlComponent>
 #include <QQmlContext>
 #include <QQmlEngine>
+#include <QQuickItem>
+#include <QQuickWindow>
 #include <QThread>
 #include <QVariantMap>
 
@@ -48,6 +50,8 @@ static QObject* waitForChild(QObject* parent, const QString& objectName) {
 int main(int argc, char** argv) {
     qputenv("QT_QPA_PLATFORM", "offscreen");
     QGuiApplication app(argc, argv);
+    QQuickWindow testWindow;
+    testWindow.setGeometry(0, 0, 1024, 768);
     QQmlEngine engine;
 
     engine.rootContext()->setContextProperty(
@@ -70,6 +74,12 @@ int main(int argc, char** argv) {
     CHECK(bar != nullptr);
     CHECK(bar->objectName() == QStringLiteral("unifiedBottomBar"));
     CHECK(bar->property("height").toInt() == 49);
+    QQuickItem* barItem = qobject_cast<QQuickItem*>(bar);
+    CHECK(barItem != nullptr);
+    barItem->setParentItem(testWindow.contentItem());
+    testWindow.show();
+    QCoreApplication::processEvents();
+    CHECK(barItem->window() == &testWindow);
 
     QObject* launcherLoader = bar->findChild<QObject*>(QStringLiteral("launcherModule"));
     QObject* applicationsLoader =
