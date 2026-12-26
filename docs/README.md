@@ -33,6 +33,16 @@ Welcome to the official engineering and user documentation for **Project OS** (`
 
 ---
 
+### Project Presentation
+
+| Document | Description |
+| --- | --- |
+| [Project Brief](project-brief.md) | Concise explanation of the project's motivation, architecture, engineering challenges, maturity, and showcase evidence |
+| [Public Roadmap](../ROADMAP.md) | Near-term milestones and longer-term research direction |
+| [Contribution Guide](../CONTRIBUTING.md) | How to propose, implement, test, and document changes |
+| [Security Policy](../SECURITY.md) | Private vulnerability reporting guidance |
+| [Support Guide](../SUPPORT.md) | Where to ask questions and report issues |
+
 ## Quick Entry Points
 
 - **New Developer**: Start with [Project Overview](overview.md) → [System Architecture](architecture.md) → [Developer Guide](developer-guide.md).
